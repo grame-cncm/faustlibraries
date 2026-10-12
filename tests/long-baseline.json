@@ -395,12 +395,6 @@
   ],
   "reason": "subnormal: a decay to zero without flushing the denormals (faust -ftz 0)"
  },
- "phasor_modulated_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: the float rounding of f/SR shifts the phase that the test's exactly periodic excitation pins (the phasor is exact)"
- },
  "popFilterDrum_slider_test": {
   "kinds": [
    "subnormal"
