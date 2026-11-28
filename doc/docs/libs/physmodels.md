@@ -4177,7 +4177,10 @@ Where:
 #### Test
 ```
 pm = library("physmodels.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
 SFFormantModelFofSmooth_test = pm.SFFormantModelFofSmooth(0, 0, 220, 0.7);
+SFFormantModelFofSmooth_modulated_test = pm.SFFormantModelFofSmooth(4, 4*tri, 220, 0.7) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 ```
 
 ----
@@ -4210,7 +4213,12 @@ Where:
 #### Test
 ```
 pm = library("physmodels.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
 SFFormantModelBP_test = pm.SFFormantModelBP(0, 0, 0.2, 220, 0.7);
+SFFormantModelBP_modulated_test = pm.SFFormantModelBP(3, 4*tri, 0.2, 220, 0.7) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+SFFormantModelBP_voiceType_modulated_test = pm.SFFormantModelBP(int(5*ba.period(5*P)/(5*P)), 4*tri, 0.2, 220, 0.7) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+SFFormantModelBP_vowel_clamp_test = pm.SFFormantModelBP(0, 5, 0.2, 220, 0.7);
 ```
 
 ----

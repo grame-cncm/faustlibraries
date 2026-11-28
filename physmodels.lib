@@ -81,7 +81,7 @@ closed source license or any other license if you decide so.
 import("stdfaust.lib");
 
 declare name "Faust Physical Models Library";
-declare version "1.2.14";
+declare version "1.2.15";
 
 /*
 TODO:
@@ -4803,6 +4803,21 @@ with {
 };
 
 
+// Interpolates `vowel` (0-4) in a 25-value formant list (5 voice types x 5
+// vowels). A constant voiceType (0-4) keeps the five values of its voice: a
+// 3-point interpolation instead of the 24-point one over the whole list, much
+// faster to compile. Otherwise each voice is interpolated and the voice type
+// selected, its integer part, clamped to 0-4. `vowel` is clamped to 0-4 and
+// never reaches the next voice type.
+_formantInterp(list,0,vowel) = ba.listInterp(ba.subseq(list,0,5),vowel);
+_formantInterp(list,1,vowel) = ba.listInterp(ba.subseq(list,5,5),vowel);
+_formantInterp(list,2,vowel) = ba.listInterp(ba.subseq(list,10,5),vowel);
+_formantInterp(list,3,vowel) = ba.listInterp(ba.subseq(list,15,5),vowel);
+_formantInterp(list,4,vowel) = ba.listInterp(ba.subseq(list,20,5),vowel);
+_formantInterp(list,voiceType,vowel) =
+    par(v,5,_formantInterp(list,v,vowel)) : ba.selectn(5,voiceType);
+
+
 //-------`(pm.)formantFilterFofCycle`--------------
 // Formant filter based on a single FOF filter.
 // Formant parameters are linearly interpolated allowing to go smoothly from
@@ -4842,12 +4857,11 @@ formantFilterFofCycle(voiceType,vowel,nFormants,i,freq) =
     fofCycle(formantFreq(i),formantBw(i),formantSw(i),formantGain(i),n)
 with {
     n = 3; // number of fof filters to cycle between
-    index = (voiceType*nFormants)+vowel; // index of formant values
     // formant center frequency using autobend correction
-    formantFreq(i) = ba.listInterp(formantValues.f(i),index) : autobendFreq(i,freq,voiceType);
+    formantFreq(i) = _formantInterp(formantValues.f(i),voiceType,vowel) : autobendFreq(i,freq,voiceType);
     // formant amplitude using vocal effort correction
-    formantGain(i) = ba.listInterp(formantValues.g(i),index) : vocalEffort(freq,gender);
-    formantBw(i) = ba.listInterp(formantValues.bw(i),index); // formant bandwidth
+    formantGain(i) = _formantInterp(formantValues.g(i),voiceType,vowel) : vocalEffort(freq,gender);
+    formantBw(i) = _formantInterp(formantValues.bw(i),voiceType,vowel); // formant bandwidth
     // formant skirtwidth
     formantSw(i) = skirtWidthMultiplier(vowel,freq,gender)*formantBw(i);
     gender = voiceGender(voiceType); // gender of voice
@@ -4891,12 +4905,11 @@ formantFilterFofSmooth(voiceType,vowel,nFormants,i,freq) =
     fofSmooth(formantFreq(i),formantBw(i),formantSw(i),formantGain(i),tau)
 with {
     tau = 0.001;
-    index = (voiceType*nFormants)+vowel; // index of formant values
     // formant center frequency using autobend correction
-    formantFreq(i) = ba.listInterp(formantValues.f(i),index) : autobendFreq(i,freq,voiceType);
+    formantFreq(i) = _formantInterp(formantValues.f(i),voiceType,vowel) : autobendFreq(i,freq,voiceType);
     // formant amplitude using vocal effort correction
-    formantGain(i) = ba.listInterp(formantValues.g(i),index) : vocalEffort(freq,gender);
-    formantBw(i) = ba.listInterp(formantValues.bw(i),index); // formant bandwidth
+    formantGain(i) = _formantInterp(formantValues.g(i),voiceType,vowel) : vocalEffort(freq,gender);
+    formantBw(i) = _formantInterp(formantValues.bw(i),voiceType,vowel); // formant bandwidth
     // formant skirtwidth
     formantSw(i) = skirtWidthMultiplier(vowel,freq,gender)*formantBw(i);
     gender = voiceGender(voiceType); // gender of voice
@@ -4934,12 +4947,11 @@ formantFilterBP(voiceType,vowel,nFormants,i,freq) =
     fi.resonbp(formantFreq(i),formantFreq(i)/formantBw(i),
            formantGain(i))
 with {
-    index = (voiceType*nFormants)+vowel; // index of formant values
     // formant center frequency using autobend correction
-    formantFreq(i) = ba.listInterp(formantValues.f(i),index) : autobendFreq(i,freq,voiceType);
+    formantFreq(i) = _formantInterp(formantValues.f(i),voiceType,vowel) : autobendFreq(i,freq,voiceType);
     // formant amplitude using vocal effort correction
-    formantGain(i) = ba.listInterp(formantValues.g(i),index) : vocalEffort(freq,gender);
-    formantBw(i) = ba.listInterp(formantValues.bw(i),index); // formant bandwidth
+    formantGain(i) = _formantInterp(formantValues.g(i),voiceType,vowel) : vocalEffort(freq,gender);
+    formantBw(i) = _formantInterp(formantValues.bw(i),voiceType,vowel); // formant bandwidth
     gender = voiceGender(voiceType); // gender of voice
 };
 
@@ -5180,7 +5192,10 @@ formantFilterbankFofCycle,1);
 // #### Test
 // ```
 // pm = library("physmodels.lib");
+// ba = library("basics.lib");
+// ma = library("maths.lib");
 // SFFormantModelFofSmooth_test = pm.SFFormantModelFofSmooth(0, 0, 220, 0.7);
+// SFFormantModelFofSmooth_modulated_test = pm.SFFormantModelFofSmooth(4, 4*tri, 220, 0.7) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 // ```
 //---------------------------------------
 declare SFFormantModelFofSmooth author "Mike Olsen";
@@ -5217,7 +5232,12 @@ formantFilterbankFofSmooth,1);
 // #### Test
 // ```
 // pm = library("physmodels.lib");
+// ba = library("basics.lib");
+// ma = library("maths.lib");
 // SFFormantModelBP_test = pm.SFFormantModelBP(0, 0, 0.2, 220, 0.7);
+// SFFormantModelBP_modulated_test = pm.SFFormantModelBP(3, 4*tri, 0.2, 220, 0.7) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+// SFFormantModelBP_voiceType_modulated_test = pm.SFFormantModelBP(int(5*ba.period(5*P)/(5*P)), 4*tri, 0.2, 220, 0.7) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+// SFFormantModelBP_vowel_clamp_test = pm.SFFormantModelBP(0, 5, 0.2, 220, 0.7);
 // ```
 //---------------------------------------
 SFFormantModelBP(voiceType,vowel,exType,freq,gain) =
