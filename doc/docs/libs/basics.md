@@ -1969,7 +1969,19 @@ sAndH_test = os.tosc(2) : ba.sAndH(ba.pulse(32));
 
 ### `(ba.)tAndH`
 
-Test And Hold: "records" the input when pred(input) is true, outputs a frozen value otherwise.
+Test And Hold: "records" the input when `pred(input)` is true, outputs a frozen
+value otherwise.
+
+`tAndH` is [`sAndH`](#basandh) with a trigger computed from the input itself:
+`x : tAndH(pred)` is `x : sAndH(pred(x))`. The trigger of `sAndH` is an
+independent signal (a clock, a gate); the trigger of `tAndH` is a test on the
+value being held, so the output is always the last input sample that passed
+the test, and 0 before the first one.
+
+A typical use is to skip the samples that must not count. `ma.zc` holds the
+last nonzero value with `tAndH(!=(0))`, so that a zero crossing is still
+detected when the signal stays at 0 for a few samples between a negative and a
+positive value, where `x * x' < 0` misses it.
 
 #### Usage
 
@@ -1979,7 +1991,21 @@ _ : tAndH(pred) : _
 
 Where:
 
-* `pred`: predicate to test the input
+* `pred`: predicate applied to each input sample, a function with one input and
+  one output returning 1 (record the sample) or 0 (hold the previous one), like
+  `>(0)`, `!=(0)` or `abs >= t`
+
+#### Example
+
+Crossing detector with a threshold: outputs 1 when the input goes from below
+`-t` to above `t`, or the other way, and ignores the excursions that stay
+within `[-t, t]`, the noise around zero for example:
+
+```
+import("stdfaust.lib");
+zc_threshold(t) = ba.tAndH(abs >= t) <: *(mem) < 0;
+process = os.osc(5) + 0.2*no.noise : zc_threshold(0.5);
+```
 
 #### Test
 ```
