@@ -65,7 +65,7 @@ pl = library("platform.lib");
 ma = library("maths.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Math Library";
-declare version "2.9.6";
+declare version "2.9.7";
 declare author "GRAME";
 declare copyright "GRAME";
 declare license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
@@ -1270,7 +1270,7 @@ modulo(x,y) = (x % y + y) % y;
 // ```
 // ma = library("maths.lib");
 // os = library("oscillators.lib");
-// isnan_test = (os.tosc(4) - 0.5) : sqrt : ma.isnan;
+// isnan_test = (os.tosc(4) - 0.49) : sqrt : ma.isnan;
 // ```
 //------------------------------------------
 isnan = ffunction(int isnanf|isnan|isnanl (float),<math.h>,"");

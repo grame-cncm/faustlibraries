@@ -224,12 +224,6 @@
    "level": "the loop filter of the string has fixed taps (`bridgeFilter`, h0*x' + h1*(x + x''), or `ksReflexionFilter`, (x + x')/2): its cutoff scales with the rate, so the string is brighter and rings longer at 192 kHz",
    "spectrum": "the loop filter of the string has fixed taps (`bridgeFilter`, h0*x' + h1*(x + x''), or `ksReflexionFilter`, (x + x')/2): its cutoff scales with the rate, so the string is brighter and rings longer at 192 kHz"
   },
-  "hammer_slider_test": {
-   "spectrum": "fault: fd.hammer: `fIn` enters the displacement unscaled, a force of fIn/k^2, and the test fixes k = 1/48000 at every rate. With k = 1/SR alone the level moves by 40 log10(SR/44100), with `in*(48000*k)^2` as well the shapes hold within 0.13 dB. The contact resonance, estimated at 840, 1240, 1754 Hz, gives the octaves that move"
-  },
-  "hammer_test": {
-   "spectrum": "fault: fd.hammer: `fIn` enters the displacement unscaled, a force of fIn/k^2, and the test fixes k = 1/48000 at every rate. With k = 1/SR alone the level moves by 40 log10(SR/44100), with `in*(48000*k)^2` as well the shapes hold within 0.13 dB. The contact resonance, estimated at 840, 1240, 1754 Hz, gives the octaves that move"
-  },
   "hat_slider_test": {
    "spectrum": "the double PM by a noise spreads over several MHz and folds at every rate (white noise law without the lines: -3.47, -6.46 dB), plus an 800 Hz line of about J0(4*pi) that does not move. With an index divided by 100 it passes. The 125 Hz octave still moves by 1.69 dB, cause not tested",
    "level": "the double PM by a noise spreads over several MHz and folds at every rate (white noise law without the lines: -3.47, -6.46 dB), plus an 800 Hz line of about J0(4*pi) that does not move. With an index divided by 100 it passes. The 125 Hz octave still moves by 1.69 dB, cause not tested"

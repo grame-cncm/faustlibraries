@@ -64,7 +64,7 @@ buildScheme1D_test = (1, 0.5, -0.25)
 buildScheme2D_test = (1, 0.5, -0.25)
   : fd.buildScheme2D(1, 1, 0, 0);
 
-hammer_test = os.tosc(5)
+hammer_test = os.tosc(5)*0.001
   : fd.hammer(
       0.1,
       1000,
@@ -73,9 +73,9 @@ hammer_test = os.tosc(5)
       2.0,
       1.0/48000,
       0.001,
-      button("hammer:trigger")
+      button("hammer:trigger")*1e-4
     );
-hammer_slider_test = os.tosc(5) : fd.hammer(hslider("hammer:coeff", 0.1, 0, 1, 0.001), hslider("hammer:omega0Sqr", 1000, 0, 100000, 1), hslider("hammer:sigma0", 10, 0, 100, 0.01), hslider("hammer:kH", 100000.0, 0, 1000000.0, 1), hslider("hammer:alpha", 2.0, 1, 4, 0.01), 1.0/48000, hslider("hammer:offset", 0.001, 0, 0.01, 0.0001), button("hammer:trigger"));
+hammer_slider_test = os.tosc(5)*0.001 : fd.hammer(hslider("hammer:coeff", 0.1, 0, 1, 0.001), hslider("hammer:omega0Sqr", 1000, 0, 100000, 1), hslider("hammer:sigma0", 10, 0, 100, 0.01), hslider("hammer:kH", 100000.0, 0, 1000000.0, 1), hslider("hammer:alpha", 2.0, 1, 4, 0.01), 1.0/48000, hslider("hammer:offset", 0.001, 0, 0.01, 0.0001), button("hammer:trigger")*1e-4);
 
 bow_test = os.tosc(5)
   : fd.bow(0.05, 2.0, 1.0/48000, 0.1);

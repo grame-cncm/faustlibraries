@@ -66,7 +66,7 @@ it = library("interpolators.lib");
 si = library("signals.lib");
 
 declare name "Faust Basic Element Library";
-declare version "1.23.11";
+declare version "1.23.12";
 
 //=============================Conversion Tools===========================================
 //========================================================================================
@@ -3208,7 +3208,7 @@ with {
 // ```
 // ba = library("basics.lib");
 // os = library("oscillators.lib");
-// bitcrusher_test = os.tosc(440) : ba.bitcrusher(8);
+// bitcrusher_test = os.tosc(440) : *(0.99) : ba.bitcrusher(8);
 // ```
 //----------------------------
 declare bitcrusher author "Julius O. Smith III, revised by Stephane Letz";

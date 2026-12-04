@@ -81,7 +81,7 @@ closed source license or any other license if you decide so.
 import("stdfaust.lib");
 
 declare name "Faust Physical Models Library";
-declare version "1.2.15";
+declare version "1.2.16";
 
 /*
 TODO:
@@ -5195,7 +5195,7 @@ formantFilterbankFofCycle,1);
 // ba = library("basics.lib");
 // ma = library("maths.lib");
 // SFFormantModelFofSmooth_test = pm.SFFormantModelFofSmooth(0, 0, 220, 0.7);
-// SFFormantModelFofSmooth_modulated_test = pm.SFFormantModelFofSmooth(4, 4*tri, 220, 0.7) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+// SFFormantModelFofSmooth_modulated_test = pm.SFFormantModelFofSmooth(4, 3.99*tri, 220, 0.7) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 // ```
 //---------------------------------------
 declare SFFormantModelFofSmooth author "Mike Olsen";
