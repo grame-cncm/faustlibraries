@@ -13,6 +13,7 @@ delay_test = os.tosc(440) : de.delay(44100, 22050);
 fdelay_test = os.tosc(440) : de.fdelay(44100, 22050.5);
 fdelay_slider_test = os.tosc(440) : de.fdelay(44100, hslider("fdelay:d", 22050.5, 0, 44100, 0.1));
 fdelay_modulated_test = no.noise : de.fdelay(256, 16 + 112*tri) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+fdelay_negative_test = os.tosc(440) : de.fdelay(256, -0.25);
 sdelay_test = os.tosc(440) : de.sdelay(44100, 1024, 22050.5);
 sdelay_slider_test = os.tosc(440) : de.sdelay(44100, 1024, hslider("sdelay:d", 22050.5, 0, 44100, 0.1));
 sdelay_jump_test = no.noise : de.sdelay(4096, 1024, select2(sq, 1000, 3000)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };

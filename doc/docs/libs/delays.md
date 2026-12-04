@@ -56,7 +56,8 @@ TODO: add MBH np2
 ![fdelay — response plots](../img/de_fdelay.svg)
 
 Simple `d` samples fractional delay based on 2 interpolated delay lines where `n` is
-the maximum delay length as a number of samples.
+the maximum delay length as a number of samples. As with `delay`, a negative `d`
+gives no delay: the output is continuous at `d = 0`.
 
 `fdelay` is a standard Faust function.
 
@@ -81,6 +82,7 @@ no = library("noises.lib");
 fdelay_test = os.tosc(440) : de.fdelay(44100, 22050.5);
 fdelay_slider_test = os.tosc(440) : de.fdelay(44100, hslider("fdelay:d", 22050.5, 0, 44100, 0.1));
 fdelay_modulated_test = no.noise : de.fdelay(256, 16 + 112*tri) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+fdelay_negative_test = os.tosc(440) : de.fdelay(256, -0.25);
 ```
 
 ----
