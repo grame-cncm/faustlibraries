@@ -1770,6 +1770,8 @@ EBU R128: each channel is prefiltered with the K-filter
 is needed), mean-squared over the measurement window, channel-weighted
 (1.0 for the first three channels, 1.41 for surround channels 4 and 5,
 LFE not handled) and summed; loudness is `10*log10` of that sum, in LUFS.
+The loudness range of EBU Tech 3342 is computed from the short-term
+loudness (`loudness_range(3, N)`).
 
 ----
 
@@ -1878,6 +1880,64 @@ loudness_integrated_test = os.tosc(997), os.tosc(997) : an.loudness_integrated(2
 
 * [https://www.itu.int/rec/R-REC-BS.1770](https://www.itu.int/rec/R-REC-BS.1770) (gating: BS.1770-4, section 2)
 * EBU Tech 3341, "Loudness Metering: 'EBU Mode' metering".
+
+----
+
+### `(an.)loudness_range`
+
+Loudness range (LRA) of EBU Tech 3342, in LU: the spread of the
+short-term loudness of an N-channel signal, as the difference between the
+95th and the 10th percentiles of its distribution, after gating.
+`loudness_range(3, N)` is the measure of Tech 3342; `T` sets the window
+of the short-term loudness, for a spread over another time scale.
+
+The loudness over the last `T` seconds (`T` = 3: `loudness_shortterm`) is
+sampled every 100 ms, from the first window filled after power-up: before
+it, the output is 0. A value takes part if it is at least -70 LUFS (absolute
+gate) and no more than 20 LU below the power mean of the values above
+that gate (relative gate, which moves as the measurement goes on). The values
+are counted in a histogram of 0.1 LU bins from -70 to +10 LUFS (a louder
+value counts in the last bin), and the percentiles are taken by nearest
+rank, `round((n-1)*p/100)` of the `n` gated values sorted, as the MATLAB
+reference of Tech 3342. The histogram is scanned twice, one bin per
+sample, so the output is refreshed every 1600 samples (33 ms at 48 kHz),
+independently of the 10 Hz sampling; between two refreshes it holds.
+
+The one difference with the offline measurement of Tech 3342, which
+reads a whole file, is the bins, which round each value to 0.1 LU. On the
+test signals of Tech 3342 (cases 1 to 4) it reads the expected 10, 5, 20
+and 15 LU in double precision, and up to 0.2 LU more in single precision
+(44.1 to 96 kHz); the tolerance is 1 LU.
+
+The measurement starts at power-up and never resets; restart the DSP to
+restart the measurement. A constant signal reads 0 LU, as does a signal
+that never reaches the absolute gate.
+
+#### Usage
+
+```
+si.bus(N) : loudness_range(T,N) : _
+```
+
+Where:
+
+* `T`: window of the short-term loudness in seconds, 3 for EBU Tech 3342, a constant numerical expression
+* `N`: number of channels, in BS.1770 order, a constant numerical expression
+
+#### Test
+```
+an = library("analyzers.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+loudness_range_test = os.tosc(997)*pow(0.1, float(ba.period(Q))/Q) <: an.loudness_range(0.1, 2) with { Q = int(ma.SR); };
+```
+
+#### References
+
+* EBU Tech 3342, "Loudness Range: A measure to supplement EBU R 128
+  loudness normalization" (2023), [https://tech.ebu.ch/docs/tech/tech3342.pdf](https://tech.ebu.ch/docs/tech/tech3342.pdf)
+* [https://www.itu.int/rec/R-REC-BS.1770](https://www.itu.int/rec/R-REC-BS.1770)
 
 ----
 

@@ -36,7 +36,7 @@ os = library("oscillators.lib");
 an = library("analyzers.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Analyzer Library";
-declare version "1.6.5";
+declare version "1.7.0";
 
 /************************************************************************
 FAUST library file, jos section
@@ -2085,6 +2085,8 @@ with { D = int(hop * ma.SR); };
 // is needed), mean-squared over the measurement window, channel-weighted
 // (1.0 for the first three channels, 1.41 for surround channels 4 and 5,
 // LFE not handled) and summed; loudness is `10*log10` of that sum, in LUFS.
+// The loudness range of EBU Tech 3342 is computed from the short-term
+// loudness (`loudness_range(3, N)`).
 //========================================================================================
 
 //---------------`(an.)loudness_momentary`, `(an.)loudness_shortterm`--------------------------
@@ -2207,6 +2209,97 @@ with {
         gr = ga & (z > zthr);
         cr = (gr : +~_) : max(1.0);
         sr = (z*gr : +~_);
+    };
+};
+
+//---------------`(an.)loudness_range`--------------------------
+// Loudness range (LRA) of EBU Tech 3342, in LU: the spread of the
+// short-term loudness of an N-channel signal, as the difference between the
+// 95th and the 10th percentiles of its distribution, after gating.
+// `loudness_range(3, N)` is the measure of Tech 3342; `T` sets the window
+// of the short-term loudness, for a spread over another time scale.
+//
+// The loudness over the last `T` seconds (`T` = 3: `loudness_shortterm`) is
+// sampled every 100 ms, from the first window filled after power-up: before
+// it, the output is 0. A value takes part if it is at least -70 LUFS (absolute
+// gate) and no more than 20 LU below the power mean of the values above
+// that gate (relative gate, which moves as the measurement goes on). The values
+// are counted in a histogram of 0.1 LU bins from -70 to +10 LUFS (a louder
+// value counts in the last bin), and the percentiles are taken by nearest
+// rank, `round((n-1)*p/100)` of the `n` gated values sorted, as the MATLAB
+// reference of Tech 3342. The histogram is scanned twice, one bin per
+// sample, so the output is refreshed every 1600 samples (33 ms at 48 kHz),
+// independently of the 10 Hz sampling; between two refreshes it holds.
+//
+// The one difference with the offline measurement of Tech 3342, which
+// reads a whole file, is the bins, which round each value to 0.1 LU. On the
+// test signals of Tech 3342 (cases 1 to 4) it reads the expected 10, 5, 20
+// and 15 LU in double precision, and up to 0.2 LU more in single precision
+// (44.1 to 96 kHz); the tolerance is 1 LU.
+//
+// The measurement starts at power-up and never resets; restart the DSP to
+// restart the measurement. A constant signal reads 0 LU, as does a signal
+// that never reaches the absolute gate.
+//
+// #### Usage
+//
+// ```
+// si.bus(N) : loudness_range(T,N) : _
+// ```
+//
+// Where:
+//
+// * `T`: window of the short-term loudness in seconds, 3 for EBU Tech 3342, a constant numerical expression
+// * `N`: number of channels, in BS.1770 order, a constant numerical expression
+//
+// #### Test
+// ```
+// an = library("analyzers.lib");
+// ba = library("basics.lib");
+// ma = library("maths.lib");
+// os = library("oscillators.lib");
+// loudness_range_test = os.tosc(997)*pow(0.1, float(ba.period(Q))/Q) <: an.loudness_range(0.1, 2) with { Q = int(ma.SR); };
+// ```
+//
+// #### References
+//
+// * EBU Tech 3342, "Loudness Range: A measure to supplement EBU R 128
+//   loudness normalization" (2023), <https://tech.ebu.ch/docs/tech/tech3342.pdf>
+// * <https://www.itu.int/rec/R-REC-BS.1770>
+//---------------------------------------------------
+declare loudness_range license "MIT";
+loudness_range(T, N) = loudness_meansquare(T, N) : meansquare2lufs : lra
+with {
+    // the first window is full after W samples (a saturating count)
+    W = max(1, int(rint(T*ma.SR)));
+    full = ((+(1) : min(W)) ~ _) >= W;
+    B = 800;                                 // 0.1 LU bins, -70 to +10 LUFS
+    step = max(1, int(rint(ma.SR/10)));      // short-term values at 10 Hz
+    lra(l) = ba.sAndH(k == 2*B - 1, (ng > 0) * (hi - lo) * 0.1)
+    with {
+        gated = (ba.period(step) == 0) & full & (l >= -70.0);
+        bin = int(max(0.0, min(B - 1, floor((l + 70.0)*10.0))));
+        // relative gate: 20 LU below the power mean of the gated values, as a bin
+        cnt = float(gated) : + ~ _;
+        pw = gated * pow(10.0, l/10.0) : + ~ _;
+        thr = floor((10.0*log10(pw/max(1.0, cnt)) + 50.0)*10.0);
+        // histogram: the count of a bin is read on the sample of a value and
+        // written, incremented, on the next; slot B takes the other writes
+        wi = ba.if(gated', bin', B);
+        hist(prev) = rwtable(B + 1, 0.0, wi, ba.if(gated', prev + 1.0, 0.0), bin);
+        cur = hist ~ _;
+        wv = ba.if(gated', cur' + 1.0, 0.0);
+        // two scans of the bins, one per sample: the gated count, then the
+        // cumulative counts that cross the ranks of the two percentiles
+        k = ba.period(2*B);
+        j = k % B;
+        c = rwtable(B + 1, 0.0, wi, wv, j) * (j >= ba.sAndH(k == 0, thr));
+        ng = ba.sAndH(k == B - 1, (*(k != 0) : +(c)) ~ _);
+        after = (*(k != B) : +(c)) ~ _;
+        rank(p) = floor(((ng - 1.0)*p + 50.0)/100.0);
+        at(p) = ba.sAndH((k >= B) & (after - c <= rank(p)) & (after > rank(p)), j);
+        lo = at(10);
+        hi = at(95);
     };
 };
 

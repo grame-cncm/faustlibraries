@@ -322,17 +322,5 @@
    "below-tolerance"
   ],
   "reason": "by definition: these channels are 0, computed as a rounding residue (1e-16)"
- },
- "window_rect_test": {
-  "kinds": [
-   "constant"
-  ],
-  "reason": "constant by definition: a rectangular window is 1 everywhere (the state is os.lf_sawpos)"
- },
- "window_tukey_rect_test": {
-  "kinds": [
-   "constant"
-  ],
-  "reason": "constant by definition: a rectangular window is 1 everywhere (the state is os.lf_sawpos)"
  }
 }

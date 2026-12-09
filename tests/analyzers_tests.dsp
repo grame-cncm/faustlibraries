@@ -91,6 +91,7 @@ rtocv_chrono_ifft_test = an.rtocv_chrono(8, no.noise) : an.fft(8) : an.ifft(8) :
 loudness_momentary_test = os.tosc(997), os.tosc(997) : an.loudness_momentary(2);
 loudness_shortterm_test = os.tosc(997), os.tosc(997) : an.loudness_shortterm(2);
 loudness_integrated_test = os.tosc(997), os.tosc(997) : an.loudness_integrated(2);
+loudness_range_test = os.tosc(997)*pow(0.1, float(ba.period(Q))/Q) <: an.loudness_range(0.1, 2) with { Q = int(ma.SR); };
 true_peak_test = os.tosc(12000)*0.97 : an.true_peak;
 
 // Spectral descriptors (filter-bank based)

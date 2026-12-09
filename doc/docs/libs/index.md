@@ -104,6 +104,7 @@
 [(an.)loudness_momentary, (an.)loudness_shortterm](analyzers.md#anloudness_momentary,-anloudness_shortterm)
 [(an.)loudness_meansquare, (an.)meansquare2lufs](analyzers.md#anloudness_meansquare,-anmeansquare2lufs)
 [(an.)loudness_integrated](analyzers.md#anloudness_integrated)
+[(an.)loudness_range](analyzers.md#anloudness_range)
 [(an.)true_peak](analyzers.md#antrue_peak)
 [(an.)logsweep](analyzers.md#anlogsweep)
 [(an.)linsweep](analyzers.md#anlinsweep)
