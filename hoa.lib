@@ -268,7 +268,6 @@ with {
 // * `lFreq` : a list of frequencies in Herz of update of the random position of each source
 // * `lAngle` : a list of angles in degrees on which each source is centered
 // * `lDeltaAngle` : a list of ranges of angular variation of each source in degrees
-//-----------------------------
 //
 // #### Test
 // ```
@@ -575,7 +574,6 @@ with {
 // Where:
 //
 // * `lAz`: the list of azimuth in degrees
-//-----------------------------
 //
 // #### Test
 // ```
@@ -871,7 +869,6 @@ with {
 // * `N`: the ambisonic order (constant numerical expression)
 // * `rt` : refreshment time in milliseconds
 // * `normalize` : applying normalization (1) or not (0)
-//-----------------------------
 //
 // #### Test
 // ```
@@ -934,7 +931,6 @@ scope(N, rt) = scope2D(N, rt, 1);
 // * `rt` : refreshment time in milliseconds
 // * `elevationFactor` : the factor setting the ratio between azimuth and elevation scanning
 // * `normalize` : applying normalization (1) or not (0)
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1288,7 +1284,6 @@ with {
 // * `ld`: list of delay time (in sample)
 // * `wf`: window frequency (in Hz) for the overlapped delay
 // * `lf`: list of feedback amounts
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1324,7 +1319,6 @@ with{
 // * `ld`: list of delay time (in sample)
 // * `wf`: window frequency (in Hz) for the overlapped delay
 // * `lf`: list of feedback amounts
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1355,7 +1349,6 @@ synDelay(N, ld, wf, lf) = _ <: si.bus(2*N+1) : fxDelay(N, ld, wf, lf);
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `lg`: list of gains
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1385,7 +1378,6 @@ fxGain(N, lg) = par(i, 2*N+1, (_ * ba.take(i+1, lg)));
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `lg`: list of gains
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1590,7 +1582,6 @@ with {
 // * `deltaElevation` : the range of elevation variation of the source in radians
 // * `indA` : the index of the random azimuth generator, used when there are several random encoders, but can be left to 0 when there is only one.
 // * `indE` : the index of the random elevation generator, used when there are several random encoders, but can be left to 1 when there is only one.
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1637,7 +1628,6 @@ aleaEncoder3D(N, freq, azimuth, elevation, deltaAzimuth, deltaElevation, indA, i
 // * `lAz` : a list of azimuth angles in radians on the unit circle to localize the sources (one angle per input signal) when their azimuth speed is 0
 // * `lEl` : a list of elevation angles in radians on the unit circle to localize the sources (one angle per input signal) when their elevation speed is 0
 // * `it` : interpolation time (in milliseconds) between the rotation and the fixed modes.
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1675,7 +1665,6 @@ with {
 // * `lEl` : a list of elevations in degrees on which each source is centered
 // * `lDeltaAz` : a list of ranges of azimuth variation of each source in degrees
 // * `lDeltaEl` : a list of ranges of elevation variation of each source in degrees
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1710,7 +1699,6 @@ with {
 // * `la`: the list of loudspeaker azimut
 // * `le`: the list of loudspeaker elevation
 // * `g` : gain between 0 and 1
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1879,7 +1867,6 @@ with {
 //
 // * `lAz`: the list of azimuth in degrees
 // * `lEl`: the list of elevation in degrees
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1925,7 +1912,6 @@ with {
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `w`: the width value between 0 - 1
-//-----------------------------
 //
 // #### Test
 // ```
@@ -1987,7 +1973,6 @@ with {
 // * `fd`: feedback / level of reinjection (between 0 and 1)
 // * `tf`: type of function of delay distribution (integer, between 0 and 21)
 // * `md`: type of distribution ordering (integer between 0 and 2)
-//-----------------------------
 //
 // #### Test
 // ```
@@ -2059,7 +2044,6 @@ with {
 // * `fd`: feedback / level of reinjection (between 0 and 1)
 // * `tf`: type of function of delay distribution (integer, between 0 and 21)
 // * `md`: type of distribution ordering (integer between 0 and 2)
-//-----------------------------
 //
 // #### Test
 // ```
@@ -2111,7 +2095,6 @@ synDecorrelation3D(N, d, wf, fa, fd, tf, mode) = _ <: fxDecorrelation3D(N, d, wf
 // * `fa`: modulation factor (between 0 and 1)
 // * `tf`: type of function of modulation distribution (integer, between 0 and 21)
 // * `md`: type of distribution ordering (integer between 0 and 2)
-//-----------------------------
 //
 // #### Test
 // ```
@@ -2178,7 +2161,6 @@ with {
 // * `fa`: modulation factor (between 0 and 1)
 // * `tf`: type of function of modulation distribution (integer, between 0 and 21)
 // * `md`: type of distribution ordering (integer between 0 and 2)
-//-----------------------------
 //
 // #### Test
 // ```
