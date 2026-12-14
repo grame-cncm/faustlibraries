@@ -55,7 +55,7 @@ ma = library("maths.lib");
 si = library("signals.lib");
 ba = library("basics.lib");
 os = library("oscillators.lib");
-ho = library("hoa.lib");
+ho = library("hoa.lib"); // only for programs that import this file; its own code uses bare names
 ro = library("routes.lib");
 de = library("delays.lib");
 
