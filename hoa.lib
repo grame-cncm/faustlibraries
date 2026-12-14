@@ -399,6 +399,13 @@ with {
 //-------`(ho.)circularScaledVBAP`----------
 // The function provides a circular scaled VBAP with all loudspeakers and the virtual source on the unit-circle.
 //
+// The loudspeakers must surround the listener: the angle between two neighbouring
+// loudspeakers, the last and the first included, must stay below 180 degrees.
+// In a wider gap the gains are wrong: with a frontal layout such as stereo (-30, 30)
+// or LCR (-45, 0, 45), a source at 0 or 10 degrees gets silence or a single loudspeaker
+// instead of a pair. The same holds for `imlsDecoder` and `iDecoder`, which use this
+// function.
+//
 // #### Usage
 //
 // ```
