@@ -161,28 +161,29 @@ with {
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `freq`: the frequency in Herz of update of the random position of the source
-// * `angle`: the angle in degrees on which the source is centered
-// * `deltaAngle` : the range of angular variation of the source in degrees
-// * `index` : the index of the random decoder, used when there are several random decoders, but can be left to 0 when there is only one.
+// * `angle`: the angle in randians on which the source is centered
+// * `deltaAngle` : the range of angular variation of the source in radians
+// * `index` : the index of the random encoders, used when there are several random encoders, but can be left to 0 when there is only one.
 //
 // #### Test
 // ```
 // ho = library("hoa.lib");
 // os = library("oscillators.lib");
 // monoSignal(freq) = os.tosc(freq);
-//aleaEncoder_test = monoSignal(440) : ho.aleaEncoder(1, 10, 45, 90, 0);
+//aleaEncoder_test = monoSignal(440) : ho.aleaEncoder(1, 10, 0.5, 3.14, 0);
 // ```
 //----------------------------------------------------------------
 aleaEncoder(N, freq, angle, deltaAngle, index) = thisAleaEncoder
 		with {
 			ramp = os.phasor(1, freq);
-			th = (ramp > 0.001) * (ramp@1 <= 0.001);
+            step = abs(freq) / ma.SR;
+			th = (ramp > step) * (ramp@1 <= step);
 			temporalFilter = ba.sAndH(th);
 			//computes the temporal interval taking into account the case when f=0 and when f<0
 			dt = (ma.SR, max(0.00001, freq)) : / : ma.fabs ;
-			randomValue = + (90000 + index * 20) ~ *(1410065407);
+			randomValue = (_ <: select2(th, _, *(1410065407) : +(90000 + index * 20))) ~ _;
 			noiseValue = randomValue / 2147483647.0;
-			randomAngle = noiseValue : *(deltaAngle / 2) : +(angle) : temporalFilter : ba.line(dt) : *(ma.PI) : /(180);
+			randomAngle = noiseValue : *(deltaAngle / 2) : +(angle) : temporalFilter : ba.line(dt);
 			basicEncoder(sig, angle) = encoder(N, sig, angle);
     		thisAleaEncoder = (_, randomAngle) : basicEncoder;
 };
@@ -563,7 +564,7 @@ with {
 //of the rendering. The energy vector is the analog of the velocity vector for frequencies 
 //from 500 Hz to 5 kHz. These localization indices, calculated on the signals sent to the loudspeakers, 
 //enable ambisonic signals to be optimized for the best possible rendering in a given situation. 
-//The function receives post-decodage signals and gives the coordinate of the two vectors.
+//The function receives post-decoding signals and gives the coordinate of the two vectors.
 //
 // #### Usage
 //
@@ -585,26 +586,7 @@ with {
 // ```
 //-----------------------------
 
-vectorVE(lAz) = thisVectorVE
-with{
-    p = outputs(lAz);
-    ang(i) = ba.take(i+1, lAz);
-    //Polar to cartesian coordinates
-    lx(p) = par(i, p, * (cos((ang(i) + 90) / 180 * ma.PI)));
-    ly(p) = par(i, p, * (sin((ang(i) + 90) / 180 * ma.PI)));
-    
-    clip(mini,maxi) = min(maxi, max(mini, _));
-    parSquare(p) = par(i, p, ^(2));
-    sumOfSquare(p) = par(i, p, _ <: (*)) :> _ ;
-    simpleSum(p) = si.bus(p) :> _ ;
-    zeroException =  _ <: (_ == (0)) * ma.MIN, _  : + ;
-
-    vx(p) = si.bus(2*p+2) : par(i, 2, (lx(p):simpleSum(p))), si.bus(2):route(4,4, 1, 1, 2, 3, 3, 4, 4, 2) : /, / : clip(-1, 1), clip(-1,1);
-    vy(p) = si.bus(2*p+2) : par(i, 2, (ly(p):simpleSum(p))), si.bus(2):route(4,4, 1, 1, 2, 3, 3, 4, 4, 2) : /, / : clip(-1, 1), clip(-1,1);
-
-    thisVectorVE = si.bus(p) <: si.bus(p), (parSquare(p)<:si.bus(p), (simpleSum(p):zeroException)), (simpleSum(p):zeroException) <: vx(p), vy(p) : ro.interleave(2, 2);
-};
-
+vectorVE(lAz) = vectorVE3D(lAz, par(i, outputs(lAz), 0)) : (_, _, !, _, _, !);
 
 //=========================2D Optimization Functions======================================
 // Functions to weight the circular harmonics signals depending on the ambisonic optimization.
@@ -967,11 +949,8 @@ scope3D(N, rt, elevationFactor, normalize) = thisScope
 with {
     f1 = 1 / rt;
     f2 = f1 / elevationFactor;
-    step = abs(f1) / ma.SR;
     sig1 = os.phasor(1, f1);
-    //removed the sample and hold to provide continuous variation of the elevation
-    //th_trigger = (sig1 > step) * (sig1@1 <= step);
-    sig2 = os.phasor(1, -f2); //: ba.sAndH((th_trigger));
+    sig2 = os.phasor(1, -f2); 
     //azimuth angle sweeping at a speed corresponding to refresh period between 0 and 2*PI
     az = sig1 * 2 * ma.PI;
     //elevation sweeping elevationFactor times slower
@@ -1059,7 +1038,7 @@ fxDecorrelation(N, d, wf, fa, fd, tf) = fxDelay(N, ld, wf, lf)
 with {
     //number of components
     P = 2*N+1 ; 
-    //list of delay time - I THINK THAT WE CAN DELETE P HERE
+    
     ld = par(i, P, dur(d, i, P, fa, tf));
     //list of feedback level
     lf = par(i, P, (fd*fa*env(fa,i,P)));
@@ -1308,7 +1287,7 @@ with {
 // * `N`: the ambisonic order (constant numerical expression)
 // * `ld`: list of delay time (in sample)
 // * `wf`: window frequency (in Hz) for the overlapped delay
-// * `lf`: list of feedback amont
+// * `lf`: list of feedback amounts
 //-----------------------------
 //
 // #### Test
@@ -1344,7 +1323,7 @@ with{
 // * `N`: the ambisonic order (constant numerical expression)
 // * `ld`: list of delay time (in sample)
 // * `wf`: window frequency (in Hz) for the overlapped delay
-// * `lf`: list of feedback amont
+// * `lf`: list of feedback amounts
 //-----------------------------
 //
 // #### Test
@@ -1392,7 +1371,7 @@ fxGain(N, lg) = par(i, 2*N+1, (_ * ba.take(i+1, lg)));
 //-------`(ho.)synGain`----------
 // Gain controller for ambisonic component in syn mode.
 //
-// `fxGain` generates spatial components in ambisonics from one mono signal.
+// `synGain` generates spatial components in ambisonics from one mono signal.
 // The gain is defined for each spatial component among P=2\*n+1 at the ambisonic order `N`.
 //
 //
@@ -1605,12 +1584,12 @@ with {
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `freq`: the frequency in Herz of update of the random position of the source
-// * `azimuth`: the azimuth in degrees on which the source is centered
-// * `elevation`: the elevation in degrees on which the source is centered
-// * `deltaAzimuth` : the range of azimuth variation of the source in degrees
-// * `deltaElevation` : the range of elevation variation of the source in degrees
-// * `indA` : the index of the random azimuth generator, used when there are several random decoders, but can be left to 0 when there is only one.
-// * `indE` : the index of the random elevation generator, used when there are several random decoders, but can be left to 1 when there is only one.
+// * `azimuth`: the azimuth in radians on which the source is centered
+// * `elevation`: the elevation in radians on which the source is centered
+// * `deltaAzimuth` : the range of azimuth variation of the source in radians
+// * `deltaElevation` : the range of elevation variation of the source in radians
+// * `indA` : the index of the random azimuth generator, used when there are several random encoders, but can be left to 0 when there is only one.
+// * `indE` : the index of the random elevation generator, used when there are several random encoders, but can be left to 1 when there is only one.
 //-----------------------------
 //
 // #### Test
@@ -1618,23 +1597,24 @@ with {
 // ho = library("hoa.lib");
 // os = library("oscillators.lib");
 // monoSignal(freq) = os.tosc(freq);
-// aleaEncoder3D_test = monoSignal(440) : ho.aleaEncoder3D(1, 10, 45, 20, 90, 30, 0, 1);
+// aleaEncoder3D_test = monoSignal(440) : ho.aleaEncoder3D(1, 10, 0.25, 0.25, 3.14, 1.15, 0, 1);
 // ```
 //-----------------------------
 
 aleaEncoder3D(N, freq, azimuth, elevation, deltaAzimuth, deltaElevation, indA, indE) = thisAleaEncoder3D
 		with {
 			ramp = os.phasor(1, freq);
-			th = (ramp > 0.001) * (ramp@1 <= 0.001);
+            step = abs(freq) / ma.SR;
+			th = (ramp > step) * (ramp@1 <= step);
 			temporalFilter = ba.sAndH(th);
 			//computes the temporal interval taking into account the case when f=0 and when f<0
 			dt = (ma.SR, max(0.00001, freq)) : / : ma.fabs ;
-			rndValA = + (90000 + indA * 20) ~ *(1410065407);
-            rndValE = + (90000 + indE * 20) ~ *(1410065407);
+            rndValA = (_ <: select2(th, _, *(1410065407) : +(90000 + indA * 20))) ~ _;
+            rndValE = (_ <: select2(th, _, *(1410065407) : +(90000 + indE * 20))) ~ _;
 			noiseValA = rndValA / 2147483647.0;
             noiseValE = rndValE / 2147483647.0;
-			randomAzimuth = noiseValA : *(deltaAzimuth / 2) : +(azimuth) : temporalFilter : ba.line(dt) : *(ma.PI) : /(180);
-            randomElevation = noiseValE : *(deltaElevation / 2) : +(elevation) : temporalFilter : ba.line(dt) : *(ma.PI) : /(180);
+			randomAzimuth = noiseValA : *(deltaAzimuth / 2) : +(azimuth) : temporalFilter : ba.line(dt);
+            randomElevation = noiseValE : *(deltaElevation / 2) : +(elevation) : temporalFilter : ba.line(dt);
             basic3DEncoder(sig, ang1, ang2) = encoder3D(N, sig, ang1, ang2);
             thisAleaEncoder3D = (_, randomAzimuth, randomElevation) : basic3DEncoder;
 };
@@ -1714,8 +1694,8 @@ with {
 
 //----------------------`(ho.)decoder3D`---------------------------------
 // Regular ambisonic 3D decoder. Decodes an ambisonics sound field for a spherical
-// array of loudspeakers using a direct decoding technic. This decoder uses 
-// SN3D norm and ACN channel ordering. The lenght of the list determines the 
+// array of loudspeakers using a direct decoding technique. This decoder uses 
+// SN3D norm and ACN channel ordering. The length of the list determines the 
 // number of loudspeakers. 
 //
 // #### Usage
@@ -1740,12 +1720,12 @@ with {
 // decoder3D_test = ho.encoder3D(1, monoSignal(440), 0.3, 0.2) : ho.decoder3D(1, (0, 90, 180, 270, 0, 0), (0, 0, 0, 0, 90, -90), 1);
 // ```
 //-----------------------------
-decoder3D(N, la, le, g) = par(i, (N+1)^2, _) <: par(i, P, speaker(N, azim(i), elev(i))) : par(i, P, *(g)) 
+decoder3D(N, la, le, g) = si.bus((N+1)^2) <: par(i, P, speaker(i)) : par(i, P, *(g))
 with {
     P = outputs(la);
-    azim(i) = ba.take(i+1, la) * ma.PI / 180. ; 
-    elev(i) = ba.take(i+1, le) * ma.PI / 180. ; 
-    speaker(N,theta,phi) = _/(2), si.bus(((N+1)^2)-1), encoder3D(N, 2/P, theta, phi) : si.dot((N+1)^2);
+    //spherical harmonics of the ith loudspeaker direction, weighted by (2l+1)/P (SN3D)
+    weights = par(l, N+1, par(m, 2*l+1, *((2*l+1) / P)));
+    speaker(i) = si.bus((N+1)^2), (encoder3D(N, 1, ma.deg2rad(ba.take(i+1, la)), ma.deg2rad(ba.take(i+1, le))) : weights) : si.dot((N+1)^2);
 };
 
 
@@ -1887,7 +1867,7 @@ with {
 //of the rendering. The energy vector is the analog of the velocity vector for frequencies 
 //from 500 Hz to 5 kHz. These localization indices, calculated on the signals sent to the loudspeakers, 
 //enable ambisonic signals to be optimized for the best possible rendering in a given situation. 
-//The function receives post-decodage signals and gives the cartesian coordinate of the two vectors.
+//The function receives post-decoding signals and gives the cartesian coordinate of the two vectors.
 //
 // #### Usage
 //
@@ -1910,27 +1890,24 @@ with {
 // ```
 //-----------------------------
 
-vectorVE3D(lAz, lEl) = thisVectorVE3D
-with{
-    p = outputs(lAz);
-    azim(i) = ba.take(i+1, lAz);
-    elev(i) = ba.take(i+1, lEl);
-    //Polar to cartesian coordinates
-    lx(p) = par(i, p, * (cos((azim(i) + 90) / 180 * ma.PI)));
-    ly(p) = par(i, p, * (sin((azim(i) + 90) / 180 * ma.PI)));
-    lz(p) = par(i, p, * (cos((elev(i) + 90) / 180 * ma.PI)));
-    
-    clip(mini,maxi) = min(maxi, max(mini, _));
-    parSquare(p) = par(i, p, ^(2));
-    sumOfSquare(p) = par(i, p, _ <: (*)) :> _ ;
-    simpleSum(p) = si.bus(p) :> _ ;
-    zeroException =  _ <: (_ == (0)) * ma.MIN, _  : + ;
-
-    vx(p) = si.bus(2*p+2) : par(i, 2, (lx(p):simpleSum(p))), si.bus(2):route(4,4, 1, 1, 2, 3, 3, 4, 4, 2) : /, / : clip(-1, 1), clip(-1,1);
-    vy(p) = si.bus(2*p+2) : par(i, 2, (ly(p):simpleSum(p))), si.bus(2):route(4,4, 1, 1, 2, 3, 3, 4, 4, 2) : /, / : clip(-1, 1), clip(-1,1);
-    vz(p) = si.bus(2*p+2) : par(i, 2, (lz(p):simpleSum(p))), si.bus(2):route(4,4, 1, 1, 2, 3, 3, 4, 4, 2) : /, / : clip(-1, 1), clip(-1,1);
-
-    thisVectorVE3D = si.bus(p) <: si.bus(p), (parSquare(p)<:si.bus(p), (simpleSum(p):zeroException)), (simpleSum(p):zeroException) <: vx(p), vy(p), vz(p) : route(6,6, 1, 1, 2, 4, 3, 2, 4, 5, 5, 3, 6, 6);
+vectorVE3D(lAz, lEl) = si.bus(p) <: (vector(1), vector(2))
+with {
+    p = outputs(laz);
+    az(i) = ma.deg2rad(ba.take(i+1, lAz));
+    el(i) = ma.deg2rad(ba.take(i+1, lEl));
+    //unit vector of the ith loudspeaker (front = +Y, left = -X, top = +Z, as in vectorVE)
+    ux(i) = (0 - sin(az(i))) * cos(el(i));
+    uy(i) = cos(az(i)) * cos(el(i));
+    uz(i) = sin(el(i));
+    //k = 1: velocity vector (gains), k = 2: energy vector (squared gains)
+    w(1) = _;
+    w(2) = _ <: *;
+    //sums of w*ux, w*uy, w*uz and w over the loudspeakers, then division by the sum of w
+    vector(k) = par(i, p, w(k) <: (*(ux(i)), *(uy(i)), *(uz(i)), _)) :> divide
+    with {
+        divide(x, y, z, s) = x / safe(s), y / safe(s), z / safe(s);
+        safe(s) = s + (s == 0);
+    };
 };
 
 //----------------`(ho.)wider3D`-------------------------
@@ -2219,14 +2196,14 @@ synRingMod3D(N, f0, fa, tf, mode) = _ <: fxRingMod3D(N, f0, fa, tf, mode);
 //computes index of the ith spatial component function of channel ordering type
 //H mode 0  H mode 1  H mode 2
 //0         0         0   
-//-1, 1     0, 1     -1, 1
-//0, 1     -1, 1      1, 1
-//1, 1      1, 1      0, 1
-//-2, 2     0, 2     -2, 2
-//-1, 2    -1, 2      2, 2
-//0, 2      1, 2     -1, 2
-//1, 2     -2, 2      1, 2
-//2, 2      2, 2      0, 2
+//-1, 1    -1, 1      0, 1     
+//0, 1      1, 1     -1, 1      
+//1, 1      0, 1      1, 1      
+//-2, 2    -2, 2      0, 2     
+//-1, 2     2, 2     -1, 2      
+//0, 2     -1, 2      1, 2     
+//1, 2      1, 2     -2, 2      
+//2, 2      0, 2      2, 2
 _index(mode, x, y) = (mode==0) * (x^2 + y) + (mode==1) * ((y <= x) * (x^2 + 2 * y) + (y > x) * lastMinus1or2(x, y)) + (mode==2) * ((x != 0) * (((y < x) * lastMinus2(x, y)) + (y >= x) * lastPlus2(x, y))) 
 with {
     
