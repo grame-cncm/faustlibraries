@@ -160,8 +160,8 @@ with {
 // Where:
 //
 // * `N`: the ambisonic order (constant numerical expression)
-// * `freq`: the frequency in Herz of update of the random position of the source
-// * `angle`: the angle in randians on which the source is centered
+// * `freq`: the frequency in Hz of update of the random position of the source
+// * `angle`: the angle in radians on which the source is centered
 // * `deltaAngle` : the range of angular variation of the source in radians
 // * `index` : the index of the random encoders, used when there are several random encoders, but can be left to 0 when there is only one.
 //
@@ -170,7 +170,7 @@ with {
 // ho = library("hoa.lib");
 // os = library("oscillators.lib");
 // monoSignal(freq) = os.tosc(freq);
-//aleaEncoder_test = monoSignal(440) : ho.aleaEncoder(1, 10, 0.5, 3.14, 0);
+// aleaEncoder_test = monoSignal(440) : ho.aleaEncoder(1, 10, 0.5, 3.14, 0);
 // ```
 //----------------------------------------------------------------
 aleaEncoder(N, freq, angle, deltaAngle, index) = thisAleaEncoder
@@ -265,7 +265,7 @@ with {
 // Where:
 //
 // * `N`: the ambisonic order (constant numerical expression)
-// * `lFreq` : a list of frequencies in Herz of update of the random position of each source
+// * `lFreq` : a list of frequencies in Hz of update of the random position of each source
 // * `lAngle` : a list of angles in radians on which each source is centered
 // * `lDeltaAngle` : a list of ranges of angular variation of each source in radians
 //
@@ -943,7 +943,7 @@ with {
 scope(N, rt) = scope2D(N, rt, 1);
 
 //-------`(ho.)scope3D`----------
-// Produces an XYZ triplet of signals representing the ambisonic sound field in 3D, and a third information that is its sign (0 / 1).
+// Produces an XYZ triplet of signals representing the ambisonic sound field in 3D, and a fourth signal that is its sign (0 / 1).
 //
 // #### Usage
 //
@@ -1135,7 +1135,7 @@ with {
 synDecorrelation(N, d, wf, fa, fd, tf) = thisSynDecorrelation 
 with {
     P = 2*N+1 ; 
-    //list of delay time - I THINK THAT WE CAN DELETE P HERE
+    //list of delay time
     ld = par(i, P, dur(d, i, P, fa, tf));
     //list of feedback level 
     lf = par(i, P, (fd * fa * env(fa,i,P)));
@@ -1601,7 +1601,7 @@ with {
 // Where:
 //
 // * `N`: the ambisonic order (constant numerical expression)
-// * `freq`: the frequency in Herz of update of the random position of the source
+// * `freq`: the frequency in Hz of update of the random position of the source
 // * `azimuth`: the azimuth in radians on which the source is centered
 // * `elevation`: the elevation in radians on which the source is centered
 // * `deltaAzimuth` : the range of azimuth variation of the source in radians
@@ -1686,7 +1686,7 @@ with {
 // Where:
 //
 // * `N`: the ambisonic order (constant numerical expression)
-// * `lFreq` : a list of frequencies in Herz of update of the random position of each source
+// * `lFreq` : a list of frequencies in Hz of update of the random position of each source
 // * `lAz` : a list of azimuths in radians on which each source is centered
 // * `lEl` : a list of elevations in radians on which each source is centered
 // * `lDeltaAz` : a list of ranges of azimuth variation of each source in radians
