@@ -266,8 +266,8 @@ with {
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `lFreq` : a list of frequencies in Herz of update of the random position of each source
-// * `lAngle` : a list of angles in degrees on which each source is centered
-// * `lDeltaAngle` : a list of ranges of angular variation of each source in degrees
+// * `lAngle` : a list of angles in radians on which each source is centered
+// * `lDeltaAngle` : a list of ranges of angular variation of each source in radians
 //
 // #### Test
 // ```
@@ -275,7 +275,7 @@ with {
 // os = library("oscillators.lib");
 // stereoSignal(f1, f2) = monoSignal(f1), monoSignal(f2);
 // monoSignal(freq) = os.tosc(freq);
-// multiAleaEncoder_test = stereoSignal(440, 660) : ho.multiAleaEncoder(1, (10, 5), (0, 90), (45, 45));
+// multiAleaEncoder_test = stereoSignal(440, 660) : ho.multiAleaEncoder(1, (10, 5), (0, 1.57), (0.8, 0.8));
 // ```
 //-----------------------------
 multiAleaEncoder(N, lFreq, lAngle, lDeltaAngle) = par(i, P, aleaEncoder(N, ba.take(i+1, lFreq), ba.take(i+1, lAngle), ba.take(i+1, lDeltaAngle), i)) :> si.bus(2*N+1)
@@ -1680,10 +1680,10 @@ with {
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `lFreq` : a list of frequencies in Herz of update of the random position of each source
-// * `lAz` : a list of azimuths in degrees on which each source is centered
-// * `lEl` : a list of elevations in degrees on which each source is centered
-// * `lDeltaAz` : a list of ranges of azimuth variation of each source in degrees
-// * `lDeltaEl` : a list of ranges of elevation variation of each source in degrees
+// * `lAz` : a list of azimuths in radians on which each source is centered
+// * `lEl` : a list of elevations in radians on which each source is centered
+// * `lDeltaAz` : a list of ranges of azimuth variation of each source in radians
+// * `lDeltaEl` : a list of ranges of elevation variation of each source in radians
 //
 // #### Test
 // ```
@@ -1691,7 +1691,7 @@ with {
 // os = library("oscillators.lib");
 // monoSignal(freq) = os.tosc(freq);
 // stereoSignal(f1, f2) = monoSignal(f1), monoSignal(f2);
-// multiAleaEncoder3D_test = stereoSignal(440, 660) : ho.multiAleaEncoder3D(1, (10, 5), (0, 90), (0, 30), (45, 45), (20, 20));
+// multiAleaEncoder3D_test = stereoSignal(440, 660) : ho.multiAleaEncoder3D(1, (10, 5), (0, 1.57), (0, 0.5), (0.8, 0.8), (0.35, 0.35));
 // ```
 //-----------------------------
 
