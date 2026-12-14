@@ -89,12 +89,6 @@
   ],
   "reason": "decays by design: a percussive note (or an impulse response) that dies out before the release"
  },
- "iBasicDecoder_test": {
-  "kinds": [
-   "below-tolerance"
-  ],
-  "reason": "by definition: these channels are 0, computed as a rounding residue (1e-16)"
- },
  "ifft_test": {
   "kinds": [
    "below-tolerance"

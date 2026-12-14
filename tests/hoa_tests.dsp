@@ -29,7 +29,7 @@ decoder_test = encoder_bus : ho.decoder(1, 4);
 
 decoderStereo_test = encoder_bus : ho.decoderStereo(1);
 
-iBasicDecoder_test = encoder_bus : ho.iBasicDecoder(1, (0, 120, 240), 1, 0);
+iBasicDecoder_test = ho.encoder(1, monoSignal(440), 0.5) : ho.iBasicDecoder(1, (0, 120, 240), 1, 0);
 
 circularScaledVBAP_test = monoSignal(440) : ho.circularScaledVBAP((0, 120, 240), 60);
 
