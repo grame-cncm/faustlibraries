@@ -856,7 +856,12 @@ with {
 
 
 //-------`(ho.)scope2D`----------
-// Produces an XY pair of signals representing the ambisonic sound field in 2D, and a third information that is its sign (0 / 1).
+// Produces an XY pair of signals representing the ambisonic sound field in 2D.
+// The 2*N+1 inputs are the circular harmonics; the outputs are the X and Y
+// coordinates, followed by a third signal equal to 1 when the field is in
+// phase with the scanning direction (positive), 0 otherwise. With `normalize`
+// at 1, the input and the scanning harmonics are normalized before their dot
+// product, as `scope` does.
 //
 // #### Usage
 //
@@ -876,7 +881,7 @@ with {
 // os = library("oscillators.lib");
 // encoder_bus = ho.encoder(1, monoSignal(440), 0.0);
 // monoSignal(freq) = os.tosc(freq);
-// scope_test = encoder_bus : ho.scope2D(1, 0.1);
+// scope2D_test = encoder_bus : ho.scope2D(1, 0.1, 0);
 // ```
 //-----------------------------
 scope2D(N, rt, normalize) = thisScope
@@ -901,7 +906,12 @@ with {
 };
 
 //-------`(ho.)scope`----------
-// Produces an XY pair of signals representing the ambisonic sound field in 2D, and a third information that is its sign (0 / 1).
+// Produces an XY pair of signals representing the ambisonic sound field.
+// The 2*N+1 inputs are the circular harmonics; the outputs are the X and Y
+// coordinates, followed by a third signal equal to 1 when the field is in
+// phase with the scanning direction (positive), 0 otherwise.
+// `scope(N, rt)` is `scope2D(N, rt, 1)`, kept so that existing programs
+// keep working.
 //
 // #### Usage
 //
@@ -913,7 +923,16 @@ with {
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `rt` : refreshment time in milliseconds
-
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// encoder_bus = ho.encoder(1, monoSignal(440), 0.0);
+// monoSignal(freq) = os.tosc(freq);
+// scope_test = encoder_bus : ho.scope(1, 0.1);
+// ```
+//-----------------------------
 scope(N, rt) = scope2D(N, rt, 1);
 
 //-------`(ho.)scope3D`----------
