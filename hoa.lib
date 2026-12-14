@@ -55,7 +55,7 @@ ma = library("maths.lib");
 si = library("signals.lib");
 ba = library("basics.lib");
 os = library("oscillators.lib");
-ho = library("hoa.lib"); // only for programs that import this file; its own code uses bare names
+ho = library("hoa.lib");
 ro = library("routes.lib");
 de = library("delays.lib");
 
@@ -114,7 +114,7 @@ encoder(N, x, a) = encoder(N-1, x, a), x*sin(N*a), x*cos(N*a);
 // #### Usage
 //
 // ```
-// _ : rEncoder(N, sp, a, it) : _,_, ...
+// _ : rEncoder(N, sp, a, it) : si.bus(2*N+1)
 // ```
 //
 // Where:
@@ -154,7 +154,7 @@ with {
 // #### Usage
 //
 // ```
-// _ : aleaEncoder(N, freq, angle, deltaAngle, index) : _,_, ...
+// _ : aleaEncoder(N, freq, angle, deltaAngle, index) : si.bus(2*N+1)
 // ```
 //
 // Where:
@@ -164,7 +164,15 @@ with {
 // * `angle`: the angle in degrees on which the source is centered
 // * `deltaAngle` : the range of angular variation of the source in degrees
 // * `index` : the index of the random decoder, used when there are several random decoders, but can be left to 0 when there is only one.
-//-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+//aleaEncoder_test = monoSignal(440) : ho.aleaEncoder(1, 10, 45, 90, 0);
+// ```
+//----------------------------------------------------------------
 aleaEncoder(N, freq, angle, deltaAngle, index) = thisAleaEncoder
 		with {
 			ramp = os.phasor(1, freq);
@@ -186,7 +194,7 @@ aleaEncoder(N, freq, angle, deltaAngle, index) = thisAleaEncoder
 // #### Usage
 //
 // ```
-// _,_ : stereoEncoder(N, a) : _,_, ...
+// _,_ : stereoEncoder(N, a) : si.bus(2*N+1)
 // ```
 //
 // Where:
@@ -217,7 +225,7 @@ with {
 // #### Usage
 //
 // ```
-// _,_, ... : multiEncoder(N, lspeed, langle, it) : _,_, ...
+// si.bus(P) : multiEncoder(N, lSpeed, lAngle, it) : si.bus(2*N+1)
 // ```
 //
 // Where:
@@ -250,7 +258,7 @@ with {
 // #### Usage
 //
 // ```
-// _,_, ... : multiAleaEncoder(N, lFreq, lAngle, lDeltaAngle) : _,_, ...
+// si.bus(outputs(lAngle)) : multiAleaEncoder(N, lFreq, lAngle, lDeltaAngle) : si.bus(2*N+1)
 // ```
 //
 // Where:
@@ -259,6 +267,16 @@ with {
 // * `lFreq` : a list of frequencies in Herz of update of the random position of each source
 // * `lAngle` : a list of angles in degrees on which each source is centered
 // * `lDeltaAngle` : a list of ranges of angular variation of each source in degrees
+//-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// stereoSignal(f1, f2) = monoSignal(f1), monoSignal(f2);
+// monoSignal(freq) = os.tosc(freq);
+// multiAleaEncoder_test = stereoSignal(440, 660) : ho.multiAleaEncoder(1, (10, 5), (0, 90), (45, 45));
+// ```
 //-----------------------------
 multiAleaEncoder(N, lFreq, lAngle, lDeltaAngle) = par(i, P, aleaEncoder(N, ba.take(i+1, lFreq), ba.take(i+1, lAngle), ba.take(i+1, lDeltaAngle), i)) :> si.bus(2*N+1)
 with {
@@ -351,7 +369,7 @@ with {
 // #### Usage
 //
 // ```
-// _,_, ... : iBasicDecoder(N,la, direct, shift) : _,_, ...
+// si.bus(2*N+1) : iBasicDecoder(N, la, direct, shift) : si.bus(outputs(la))
 // ```
 //
 // Where:
@@ -384,7 +402,7 @@ with {
 // #### Usage
 //
 // ```
-// _ : circularScaledVBAP(l, t) : _,_, ...
+// _ : circularScaledVBAP(l, t) : si.bus(outputs(l))
 // ```
 //
 // Where:
@@ -458,7 +476,7 @@ with {
 // #### Usage
 //
 // ```
-// _,_, ... : imlsDecoder(N,la, direct, shift) : _,_, ...
+// si.bus(2*N+1) : imlsDecoder(N,la, direct, shift) : si.bus(outputs(la))
 // ``` 
 //
 // Where:
@@ -528,7 +546,7 @@ with {
         gDecoderStereo = decoderStereo(N) : (*(g), *(g)) : (leftDispatcher, rightDispatcher) :> (_,_);
     };
     //
-    thisDecoder = si.bus(2*N+1) <: (si.bus(2*N+1), si.bus(2*N+1)) : (ho.imlsDecoder(N, la, direct, shift), paddedStereoDecoder(N, P)) : (par(i, P, *(ambi)), *(st), *(st), si.bus(P-2))  :> si.bus(P) : par(i, P, *(g));
+    thisDecoder = si.bus(2*N+1) <: (si.bus(2*N+1), si.bus(2*N+1)) : (imlsDecoder(N, la, direct, shift), paddedStereoDecoder(N, P)) : (par(i, P, *(ambi)), *(st), *(st), si.bus(P-2))  :> si.bus(P) : par(i, P, *(g));
 };
 
 
@@ -550,18 +568,27 @@ with {
 // #### Usage
 //
 // ```
-// _,_, ... : vectorVE(la) : _,_,_,_,
+// si.bus(outputs(lAz)) : vectorVE(lAz) : _,_,_,_
 // ```
 //
 // Where:
 //
-// * `laz`: the list of azimuth in degrees
+// * `lAz`: the list of azimuth in degrees
+//-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// vectorVE_test = monoSignal(440) : ho.rEncoder(1, 0.5, 0.0, 0.05) : ho.decoder(1, 4) : ho.vectorVE((0, 90, 180, 270));
+// ```
 //-----------------------------
 
-vectorVE(laz) = thisVectorVE
+vectorVE(lAz) = thisVectorVE
 with{
-    p = outputs(laz);
-    ang(i) = ba.take(i+1, laz);
+    p = outputs(lAz);
+    ang(i) = ba.take(i+1, lAz);
     //Polar to cartesian coordinates
     lx(p) = par(i, p, * (cos((ang(i) + 90) / 180 * ma.PI)));
     ly(p) = par(i, p, * (sin((ang(i) + 90) / 180 * ma.PI)));
@@ -575,7 +602,7 @@ with{
     vx(p) = si.bus(2*p+2) : par(i, 2, (lx(p):simpleSum(p))), si.bus(2):route(4,4, 1, 1, 2, 3, 3, 4, 4, 2) : /, / : clip(-1, 1), clip(-1,1);
     vy(p) = si.bus(2*p+2) : par(i, 2, (ly(p):simpleSum(p))), si.bus(2):route(4,4, 1, 1, 2, 3, 3, 4, 4, 2) : /, / : clip(-1, 1), clip(-1,1);
 
-thisVectorVE = si.bus(p) <: si.bus(p), (parSquare(p)<:si.bus(p), (simpleSum(p):zeroException)), (simpleSum(p):zeroException) <: vx(p), vy(p) : ro.interleave(2, 2);
+    thisVectorVE = si.bus(p) <: si.bus(p), (parSquare(p)<:si.bus(p), (simpleSum(p):zeroException)), (simpleSum(p):zeroException) <: vx(p), vy(p) : ro.interleave(2, 2);
 };
 
 
@@ -686,7 +713,7 @@ with {
 // #### Usage
 //
 // ```
-// _,_, ... : optim(N, ot) : _,_, ...
+// si.bus(2*N+1) : optim(N, ot) : si.bus(2*N+1)
 // ```
 //
 // Where:
@@ -759,7 +786,7 @@ with {
 // #### Usage
 //
 // ```
-// _,_, ... : mirror(N, fa) : _,_, ...
+// si.bus(2*N+1) : mirror(N, fa) : si.bus(2*N+1)
 // ```
 //
 // Where:
@@ -786,7 +813,7 @@ mirror(N, fa) = (*(1), par(i, N, (*(fa), *(1))));
 // #### Usage
 //
 // ```
-// map(N, x, r, a)
+// map(N, x, r, a) : si.bus(2*N+1)
 // ```
 //
 // Where:
@@ -804,7 +831,7 @@ mirror(N, fa) = (*(1), par(i, N, (*(fa), *(1))));
 // map_test = ho.map(1, monoSignal(440), 0.5, 0.0);
 // ```
 //-----------------------------------------------------
-map(N, x, r, a) = ho.encoder(N, x * volume(r), a) : ho.wider(N, ouverture(r))
+map(N, x, r, a) = encoder(N, x * volume(r), a) : wider(N, ouverture(r))
 with {
     volume(r) = 1. / (r * r * (r > 1) + (r <= 1));
     ouverture(r) = r * (r < 1) + (r >= 1);
@@ -834,32 +861,34 @@ with {
 // rotate_test = encoder_bus : ho.rotate(1, 0.78);
 // ```
 //-----------------------------------------------------
-rotate(N, a) = par(i, 2*N+1, _) <: par(i, 2*N+1, rotation(i, a))
+// The zeroth-order component is unchanged; each higher-order sine/cosine
+// pair is rotated independently.  Expressing these sparse 2x2 rotations
+// directly keeps the graph O(N), rather than building an O(N^2) matrix of
+// gains that are almost all zero.
+rotate(N, a) = _, par(i, N, rotation(i+1))
 with {
-    rotation(i, a) = (par(j, 2*N+1, gain1(i, j, a)), par(j, 2*N+1, gain2(i, j, a)), par(j, 2*N+1, gain3(i, j, a)) :> _)
+    rotation(i) = _,_ <: (*(c), *(s) : +), (*(-1*s), *(c) : +)
     with {
-        indexabs = (int)((i - 1) / 2 + 1);
-        gain1(i, j, a) = _ * cos(a * indexabs) * (j == i);
-        gain2(i, j, a) = _ * sin(a * indexabs) * (j-1 == i) * (j != 0) * (i%2 == 1);
-        gain3(i, j, a) = (_ * sin(a * indexabs)) * (j+1 == i) * (j != 0) * (i%2 == 0) * (-1);
+        c = cos(a*i);
+        s = sin(a*i);
     };
 };
 
 
-//-------`(ho.)scope`----------
+//-------`(ho.)scope2D`----------
 // Produces an XY pair of signals representing the ambisonic sound field in 2D, and a third information that is its sign (0 / 1).
 //
 // #### Usage
 //
 // ```
-// si.bus(2*N+1) : scope(N, rt, normalize) : _,_
+// si.bus(2*N+1) : scope2D(N, rt, normalize) : _,_,_
 // ```
 //
 // Where:
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `rt` : refreshment time in milliseconds
-// * 'normalize' : applying normalization (1) or not (0)
+// * `normalize` : applying normalization (1) or not (0)
 //-----------------------------
 //
 // #### Test
@@ -868,15 +897,17 @@ with {
 // os = library("oscillators.lib");
 // encoder_bus = ho.encoder(1, monoSignal(440), 0.0);
 // monoSignal(freq) = os.tosc(freq);
-// scope_test = encoder_bus : ho.scope(1, 0.1);
+// scope_test = encoder_bus : ho.scope2D(1, 0.1);
 // ```
 //-----------------------------
-scope(N, rt, normalize) = thisScope
+scope2D(N, rt, normalize) = thisScope
 with {
     //Angle sweeping at a speed corresponding to refresh period between 0 and 2*PI
     theta = os.phasor(1, 1/rt) * 2 * ma.PI;
     //we get the vector of harmonic functions thanks to the encoding function//
     harmonicsVector = encoder(N, 1, theta);
+	//
+	nn = (normalize == 1);
     //
     normalizedVector(N, cmp) = si.bus(N) <: (si.bus(N), norm) : ro.interleave(N, 2) : par(i, N, /)
     with {
@@ -890,22 +921,48 @@ with {
     thisScope = (rho <: (ma.fabs, (_ >= 0))) : ((_ <: (_,_)), _) : (*(sin(theta)), *(cos(theta)), _) : (*(-1), _,_);
 };
 
-//-------`(ho.)scope3D`----------
-// Produces an XY pair of signals representing the ambisonic sound field in 3D, and a third information that is its sign (0 / 1).
+//-------`(ho.)scope`----------
+// Produces an XY pair of signals representing the ambisonic sound field in 2D, and a third information that is its sign (0 / 1).
 //
 // #### Usage
 //
 // ```
-// _,_, ... : scope3D(N, rt, elevationFactor, normalize) : _,_
+// si.bus(2*N+1) : scope(N, rt) : _,_,_
 // ```
 //
 // Where:
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `rt` : refreshment time in milliseconds
-// * 'elevationFactor' : the factor setting the ratio between azimuth and elevation scanning
-// * 'normalize' : applying normalization (1) or not (0)
+
+scope(N, rt) = scope2D(N, rt, 1);
+
+//-------`(ho.)scope3D`----------
+// Produces an XYZ triplet of signals representing the ambisonic sound field in 3D, and a third information that is its sign (0 / 1).
+//
+// #### Usage
+//
+// ```
+// si.bus((N+1)*(N+1)) : scope3D(N, rt, elevationFactor, normalize) : _,_,_,_
+// ```
+//
+// Where:
+//
+// * `N`: the ambisonic order (constant numerical expression)
+// * `rt` : refreshment time in milliseconds
+// * `elevationFactor` : the factor setting the ratio between azimuth and elevation scanning
+// * `normalize` : applying normalization (1) or not (0)
 //-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// scope3D_test = ho.encoder3D(1, monoSignal(440), 0.3, 0.2) : ho.scope3D(1, 0.1, 10, 1);
+// ```
+//-----------------------------
+
 scope3D(N, rt, elevationFactor, normalize) = thisScope
 with {
     f1 = 1 / rt;
@@ -998,7 +1055,7 @@ with {
 // fxDecorrelation_slider_test = ho.encoder(1, os.tosc(440), 0.0) : ho.fxDecorrelation(1, 64, hslider("fxDecorrelation:wf", 5, 0.1, 50, 0.1), hslider("fxDecorrelation:fa", 0.5, 0, 1, 0.01), hslider("fxDecorrelation:fd", 0.2, 0, 1, 0.01), hslider("fxDecorrelation:tf", 0, 0, 21, 1));
 // ```
 //-----------------------------
-fxDecorrelation(N, d, wf, fa, fd, tf) = ho.fxDelay(N, ld, wf, lf)
+fxDecorrelation(N, d, wf, fa, fd, tf) = fxDelay(N, ld, wf, lf)
 with {
     //number of components
     P = 2*N+1 ; 
@@ -1095,7 +1152,7 @@ with {
     };
     //duration in samples computed as a sum of the 22 cases//
     dur(d, i, p, fa, tf) = sum(ind, 22, elemdur(d, i, p, fa, tf, ind)) : int;
-    thisSynDecorrelation = ho.synDelay(N, ld, wf, lf) : ho.fxGain(N, lg) ;
+    thisSynDecorrelation = synDelay(N, ld, wf, lf) : fxGain(N, lg) ;
 };
 
 //-----------`(ho.)fxRingMod`-----------
@@ -1253,6 +1310,16 @@ with {
 // * `wf`: window frequency (in Hz) for the overlapped delay
 // * `lf`: list of feedback amont
 //-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// fxDelay_test = ho.encoder(1, monoSignal(440), 0.5) : ho.fxDelay(1, (0, 100, 200), 5, (0, 0.2, 0.2));
+// ```
+//-----------------------------
+
 fxDelay(N, ld, wf, lf) = par(i, 2*N+1, fdOverlappedDelay(ba.take(i+1, ld), 262144, wf, ba.take(i+1, lf)))
 with{
     fdOverlappedDelay(nsamp, nmax, freq, fdbk) = (+ : de.sdelay(nmax, int(ma.SR / freq), nsamp)) ~ (*(fdbk));
@@ -1269,7 +1336,7 @@ with{
 // #### Usage
 //
 // ```
-// _ : synDelay(N, ld, wf, lf) : si.bus(2*N+1).
+// _ : synDelay(N, ld, wf, lf) : si.bus(2*N+1)
 // ```
 //
 // Where:
@@ -1279,7 +1346,17 @@ with{
 // * `wf`: window frequency (in Hz) for the overlapped delay
 // * `lf`: list of feedback amont
 //-----------------------------
-synDelay(N, ld, wf, lf) = _ <: si.bus(2*N+1) : ho.fxDelay(N, ld, wf, lf);
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// synDelay_test = monoSignal(440) : ho.synDelay(1, (0, 100, 200), 5, (0, 0.2, 0.2));
+// ```
+//-----------------------------
+
+synDelay(N, ld, wf, lf) = _ <: si.bus(2*N+1) : fxDelay(N, ld, wf, lf);
 
 
 //-------`(ho.)fxGain`----------
@@ -1300,6 +1377,16 @@ synDelay(N, ld, wf, lf) = _ <: si.bus(2*N+1) : ho.fxDelay(N, ld, wf, lf);
 // * `N`: the ambisonic order (constant numerical expression)
 // * `lg`: list of gains
 //-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// fxGain_test = ho.encoder(1, monoSignal(440), 0.5) : ho.fxGain(1, (1, 0.5, 0.25));
+// ```
+//-----------------------------
+
 fxGain(N, lg) = par(i, 2*N+1, (_ * ba.take(i+1, lg)));
 
 //-------`(ho.)synGain`----------
@@ -1320,7 +1407,17 @@ fxGain(N, lg) = par(i, 2*N+1, (_ * ba.take(i+1, lg)));
 // * `N`: the ambisonic order (constant numerical expression)
 // * `lg`: list of gains
 //-----------------------------
-synGain(N, lg) = _ <: si.bus(2*N+1) : ho.fxGain(N, lg);
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// synGain_test = monoSignal(440) : ho.synGain(1, (1, 0.5, 0.25));
+// ```
+//-----------------------------
+
+synGain(N, lg) = _ <: si.bus(2*N+1) : fxGain(N, lg);
 
 //TYPES OF DISTRIBUTIONS: 22 EASING FUNCTIONS FROM [0, 1] to [0,1]
 //(i+1)/p belongs to [0, 1] and its image by any function in the list also belongs to the interval
@@ -1365,7 +1462,7 @@ _th(21, i, p) = sqrt(1 - ((i+1) / p - 1)^2);
 // #### Usage
 //
 // ```
-// _ : encoder3D(N, x, a, e) : si.bus((N+1)*(N+1))
+// encoder3D(N, x, a, e) : si.bus((N+1)*(N+1))
 // ```
 //
 // Where:
@@ -1398,7 +1495,7 @@ with {
     //y(l, m, theta, phi) =  e(m, theta2) * k(l, m) * p(l, m, cos(phi + ma.PI * 0.5))
     y(l, m, theta, phi) =  cordon_coef(m) * e(m, theta2) * k(l, m) * p(l, m, sin(phi))
     with {
-        cordon_coef(m) = -1^abs(m);
+        cordon_coef(m) = (-1)^abs(m);
         //theta2 enables a continuous movement of elevation (when phi becomes greater than Pi/2)
         theta2 = theta + (1 - int(fmod(fmod(phi / ma.PI - 0.5, 2) + 2, 2))) * ma.PI;
         //
@@ -1481,7 +1578,7 @@ with {
 //-----------------------------
 rEncoder3D(N, azsp, elsp, az, el, it) = this3DEncoder
 with {
-    basic3DEncoder(sig, ang1, ang2) = ho.encoder3D(N, sig, ang1, ang2);
+    basic3DEncoder(sig, ang1, ang2) = encoder3D(N, sig, ang1, ang2);
     this3DEncoder = (_, rotationOrStaticAzim, rotationOrStaticElev) : basic3DEncoder
     with {
         x1 = (os.phasor(1, azsp), az, 1) : (+, _) : fmod : *(2 * ma.PI);
@@ -1515,6 +1612,16 @@ with {
 // * `indA` : the index of the random azimuth generator, used when there are several random decoders, but can be left to 0 when there is only one.
 // * `indE` : the index of the random elevation generator, used when there are several random decoders, but can be left to 1 when there is only one.
 //-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// aleaEncoder3D_test = monoSignal(440) : ho.aleaEncoder3D(1, 10, 45, 20, 90, 30, 0, 1);
+// ```
+//-----------------------------
+
 aleaEncoder3D(N, freq, azimuth, elevation, deltaAzimuth, deltaElevation, indA, indE) = thisAleaEncoder3D
 		with {
 			ramp = os.phasor(1, freq);
@@ -1528,7 +1635,7 @@ aleaEncoder3D(N, freq, azimuth, elevation, deltaAzimuth, deltaElevation, indA, i
             noiseValE = rndValE / 2147483647.0;
 			randomAzimuth = noiseValA : *(deltaAzimuth / 2) : +(azimuth) : temporalFilter : ba.line(dt) : *(ma.PI) : /(180);
             randomElevation = noiseValE : *(deltaElevation / 2) : +(elevation) : temporalFilter : ba.line(dt) : *(ma.PI) : /(180);
-            basic3DEncoder(sig, ang1, ang2) = ho.encoder3D(N, sig, ang1, ang2);
+            basic3DEncoder(sig, ang1, ang2) = encoder3D(N, sig, ang1, ang2);
             thisAleaEncoder3D = (_, randomAzimuth, randomElevation) : basic3DEncoder;
 };
 
@@ -1539,7 +1646,7 @@ aleaEncoder3D(N, freq, azimuth, elevation, deltaAzimuth, deltaElevation, indA, i
 // #### Usage
 //
 // ```
-// si.bus(P) : multiEncoder(N, lspeed, langle, it) : si.bus((N+1)*(N+1))
+// si.bus(P) : multiEncoder3D(N, lAzSpeed, lElSpeed, lAz, lEl, it) : si.bus((N+1)*(N+1))
 // ```
 //
 // Where:
@@ -1551,7 +1658,18 @@ aleaEncoder3D(N, freq, azimuth, elevation, deltaAzimuth, deltaElevation, indA, i
 // * `lEl` : a list of elevation angles in radians on the unit circle to localize the sources (one angle per input signal) when their elevation speed is 0
 // * `it` : interpolation time (in milliseconds) between the rotation and the fixed modes.
 //-----------------------------
-multiEncoder3D(N, lAzSpeed, lElSpeed, lAz, lEl, it) = par(i, P, ho.rEncoder3D(N, ba.take(i+1, lAzSpeed), ba.take(i+1, lElSpeed), ba.take(i+1, lAz), ba.take(i+1, lEl), it)) :> si.bus((N+1)*(N+1))
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// stereoSignal(f1, f2) = monoSignal(f1), monoSignal(f2);
+// multiEncoder3D_test = stereoSignal(440, 660) : ho.multiEncoder3D(1, (0.5, 0), (0, 0.25), (0, 1.57), (0, 0.5), 0.05);
+// ```
+//-----------------------------
+
+multiEncoder3D(N, lAzSpeed, lElSpeed, lAz, lEl, it) = par(i, P, rEncoder3D(N, ba.take(i+1, lAzSpeed), ba.take(i+1, lElSpeed), ba.take(i+1, lAz), ba.take(i+1, lEl), it)) :> si.bus((N+1)*(N+1))
 with {
     P = outputs(lAzSpeed); //all lists are supposed to have the same length
 };
@@ -1566,7 +1684,7 @@ with {
 // #### Usage
 //
 // ```
-// si.bus(P) : multiAleaEncoder(N, lFreq, lAngle, lDeltaAngle) : si.bus((N+1)*(N+1))
+// si.bus(outputs(lAz)) : multiAleaEncoder3D(N, lFreq, lAz, lEl, lDeltaAz, lDeltaEl) : si.bus((N+1)*(N+1))
 // ```
 //
 // Where:
@@ -1578,7 +1696,18 @@ with {
 // * `lDeltaAz` : a list of ranges of azimuth variation of each source in degrees
 // * `lDeltaEl` : a list of ranges of elevation variation of each source in degrees
 //-----------------------------
-multiAleaEncoder3D(N, lFreq, lAz, lEl, lDeltaAz, lDeltaEl) = par(i, P, ho.aleaEncoder3D(N, ba.take(i+1, lFreq), ba.take(i+1, lAz), ba.take(i+1, lEl), ba.take(i+1, lDeltaAz), ba.take(i+1, lDeltaEl), 2*i, 2*i+1)) :> si.bus((N+1)*(N+1))
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// stereoSignal(f1, f2) = monoSignal(f1), monoSignal(f2);
+// multiAleaEncoder3D_test = stereoSignal(440, 660) : ho.multiAleaEncoder3D(1, (10, 5), (0, 90), (0, 30), (45, 45), (20, 20));
+// ```
+//-----------------------------
+
+multiAleaEncoder3D(N, lFreq, lAz, lEl, lDeltaAz, lDeltaEl) = par(i, P, aleaEncoder3D(N, ba.take(i+1, lFreq), ba.take(i+1, lAz), ba.take(i+1, lEl), ba.take(i+1, lDeltaAz), ba.take(i+1, lDeltaEl), 2*i, 2*i+1)) :> si.bus((N+1)*(N+1))
 with {
     P = outputs(lFreq); //all lists are supposed to have the same length
 };
@@ -1601,13 +1730,22 @@ with {
 // * `la`: the list of loudspeaker azimut
 // * `le`: the list of loudspeaker elevation
 // * `g` : gain between 0 and 1
-//----------------------------------------------------------------
+//-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// decoder3D_test = ho.encoder3D(1, monoSignal(440), 0.3, 0.2) : ho.decoder3D(1, (0, 90, 180, 270, 0, 0), (0, 0, 0, 0, 90, -90), 1);
+// ```
+//-----------------------------
 decoder3D(N, la, le, g) = par(i, (N+1)^2, _) <: par(i, P, speaker(N, azim(i), elev(i))) : par(i, P, *(g)) 
 with {
     P = outputs(la);
     azim(i) = ba.take(i+1, la) * ma.PI / 180. ; 
     elev(i) = ba.take(i+1, le) * ma.PI / 180. ; 
-    speaker(N,theta,phi) = _/(2), si.bus(((N+1)^2)-1), ho.encoder3D(N, 2/P, theta, phi) : si.dot((N+1)^2);
+    speaker(N,theta,phi) = _/(2), si.bus(((N+1)^2)-1), encoder3D(N, 2/P, theta, phi) : si.dot((N+1)^2);
 };
 
 
@@ -1754,19 +1892,29 @@ with {
 // #### Usage
 //
 // ```
-// si.bus((N+1)*(N+1)) : vectorVE3D(laz, lel) : _,_,_,_,_,_
+// si.bus(outputs(lAz)) : vectorVE3D(lAz, lEl) : _,_,_,_,_,_
 // ```
 //
 // Where:
 //
-// * `laz`: the list of azimuth in degrees
-// * `lel`: the list of elevation in degrees
+// * `lAz`: the list of azimuth in degrees
+// * `lEl`: the list of elevation in degrees
 //-----------------------------
-vectorVE3D(laz, lel) = thisVectorVE3D
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// vectorVE3D_test = monoSignal(440) : ho.rEncoder3D(1, 0.5, 0.25, 0, 0, 0.05) : ho.decoder3D(1, (0, 90, 180, 270, 0, 0), (0, 0, 0, 0, 90, -90), 1) : ho.vectorVE3D((0, 90, 180, 270, 0, 0), (0, 0, 0, 0, 90, -90));
+// ```
+//-----------------------------
+
+vectorVE3D(lAz, lEl) = thisVectorVE3D
 with{
-    p = outputs(laz);
-    azim(i) = ba.take(i+1, laz);
-    elev(i) = ba.take(i+1, lel);
+    p = outputs(lAz);
+    azim(i) = ba.take(i+1, lAz);
+    elev(i) = ba.take(i+1, lEl);
     //Polar to cartesian coordinates
     lx(p) = par(i, p, * (cos((azim(i) + 90) / 180 * ma.PI)));
     ly(p) = par(i, p, * (sin((azim(i) + 90) / 180 * ma.PI)));
@@ -1782,7 +1930,7 @@ with{
     vy(p) = si.bus(2*p+2) : par(i, 2, (ly(p):simpleSum(p))), si.bus(2):route(4,4, 1, 1, 2, 3, 3, 4, 4, 2) : /, / : clip(-1, 1), clip(-1,1);
     vz(p) = si.bus(2*p+2) : par(i, 2, (lz(p):simpleSum(p))), si.bus(2):route(4,4, 1, 1, 2, 3, 3, 4, 4, 2) : /, / : clip(-1, 1), clip(-1,1);
 
-thisVectorVE3D = si.bus(p) <: si.bus(p), (parSquare(p)<:si.bus(p), (simpleSum(p):zeroException)), (simpleSum(p):zeroException) <: vx(p), vy(p), vz(p) : route(6,6, 1, 1, 2, 4, 3, 2, 4, 5, 5, 3, 6, 6);
+    thisVectorVE3D = si.bus(p) <: si.bus(p), (parSquare(p)<:si.bus(p), (simpleSum(p):zeroException)), (simpleSum(p):zeroException) <: vx(p), vy(p), vz(p) : route(6,6, 1, 1, 2, 4, 3, 2, 4, 5, 5, 3, 6, 6);
 };
 
 //----------------`(ho.)wider3D`-------------------------
@@ -1800,6 +1948,17 @@ thisVectorVE3D = si.bus(p) <: si.bus(p), (parSquare(p)<:si.bus(p), (simpleSum(p)
 //
 // * `N`: the ambisonic order (constant numerical expression)
 // * `w`: the width value between 0 - 1
+//-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// wider3D_test = ho.encoder3D(1, monoSignal(440), 0.3, 0.2) : ho.wider3D(1, 0.5);
+// ```
+//-----------------------------
+
 wider3D(N, w) = par(l, N+1, processDegree(l))
 with {
     nharmo(l) = 2 * l + 1;
@@ -1852,10 +2011,19 @@ with {
 // * `tf`: type of function of delay distribution (integer, between 0 and 21)
 // * `md`: type of distribution ordering (integer between 0 and 2)
 //-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// fxDecorrelation3D_test = ho.encoder3D(1, monoSignal(440), 0.3, 0.2) : ho.fxDecorrelation3D(1, 1024, 5, 0.5, 0.2, 0, 1);
+// ```
+//-----------------------------
 fxDecorrelation3D(N, d, wf, fa, fd, tf, mode) = par(i, N+1, par(j, 2*i+1,fdOverlappedDelay(dur(d, i, j, (N+1)^2, fa, tf, mode), 262144, wf, fd, fa, i, j, (N+1)^2, mode)))
 with {
     //
-    fdOverlappedDelay(nsamp, nmax, freq, fdbk, fa, i, j, p, mode) = (+ : de.sdelay(nmax, int(ma.SR / freq), nsamp)) ~ ( * (fdbk * fa * env(fa, index(mode, i, j), p)));
+    fdOverlappedDelay(nsamp, nmax, freq, fdbk, fa, i, j, p, mode) = (+ : de.sdelay(nmax, int(ma.SR / freq), nsamp)) ~ ( * (fdbk * fa * env(fa, _index(mode, i, j), p)));
     //
     //actives the feedback amount when the factor is upper the threshold of the spatial component
     env(fa, k, p) = (fa > ((p-k-1)/p)) : si.smooth(ba.tau2pole(0.005));
@@ -1863,7 +2031,7 @@ with {
     //computes the ith duration of the ith delay in samples with twenty two possibilities of distribution in three types of channel ordering
     elemdur(d, i, j, p, fa, tf, ind, ind2, mode) = (mode == ind2) * (tf == ind) * (fa > (1 - x)) * d * x * fa
     with {
-        x = _th(ind, index(ind2, i, j), p);
+        x = _th(ind, _index(ind2, i, j), p);
     };
     //duration in samples computed as a sum of the 66 cases, the twenty two possibilities of distribution and the three types of channel ordering//
     dur(d, i, j, p, fa, tf, mode) = sum(ind2, 3, sum(ind, 22, elemdur(d, i, j, p, fa, tf, ind, ind2, mode))) : int;
@@ -1902,7 +2070,7 @@ with {
 // #### Usage
 //
 // ```
-// _ : synDecorrelation3dD(N, d, wf, fa, fd, tf, md) : si.bus((N+1)*(N+1))
+// _ : synDecorrelation3D(N, d, wf, fa, fd, tf, md) : si.bus((N+1)*(N+1))
 // ```
 //
 // Where:
@@ -1915,7 +2083,17 @@ with {
 // * `tf`: type of function of delay distribution (integer, between 0 and 21)
 // * `md`: type of distribution ordering (integer between 0 and 2)
 //-----------------------------
-synDecorrelation3D(N, d, wf, fa, fd, tf, mode) = _ <: ho.fxDecorrelation3D(N, d, wf, fa, fd, tf, mode); 
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// synDecorrelation3D_test = monoSignal(440) : ho.synDecorrelation3D(1, 1024, 5, 0.5, 0.2, 0, 2);
+// ```
+//-----------------------------
+
+synDecorrelation3D(N, d, wf, fa, fd, tf, mode) = _ <: fxDecorrelation3D(N, d, wf, fa, fd, tf, mode); 
 
 
 //-------`(ho.)fxRingMod3D`----------
@@ -1957,19 +2135,28 @@ synDecorrelation3D(N, d, wf, fa, fd, tf, mode) = _ <: ho.fxDecorrelation3D(N, d,
 // * `tf`: type of function of modulation distribution (integer, between 0 and 21)
 // * `md`: type of distribution ordering (integer between 0 and 2)
 //-----------------------------
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// fxRingMod3D_test = ho.encoder3D(1, monoSignal(440), 0.3, 0.2) : ho.fxRingMod3D(1, 200, 0.5, 0, 1);
+// ```
+//-----------------------------
 
 fxRingMod3D(N, f0, fa, tf, mode) = par(i, N+1, par(j, 2*i+1, gate_ringmod(f0, mode, i, j, (N+1)^2, fa, tf)))
 with {
     //
-    env1(fa, mode, i, j, P) = (fa > ((P-index(mode, i, j)-1)/P)) : si.smooth(ba.tau2pole(0.005));
+    env1(fa, mode, i, j, P) = (fa > ((P - _index(mode, i, j)-1)/P)) : si.smooth(ba.tau2pole(0.005));
     env1c(fa, mode, i, j, P) = 1 - env1(fa, mode, i, j, P);
     //
     gate_ringmod(f, mode, i, j, P, fa, tf) = _ <: _ * os.osccos(freq(f, mode, i, j, P, tf)) * env1(fa, mode, i, j, P), _ * env1c(fa, mode, i, j, P) : +;
     //
     ringmodfreq(f, mode, i, j, P, tf, ind, ind2) = (mode == ind2) * (tf == ind) * f * x * coef
     with {
-        x = _th(ind, index(ind2, i, j), P);
-        coef = min(1, max(P * (fa - (P - index(ind2, i, j) - 1) / P), 0));
+        x = _th(ind, _index(ind2, i, j), P);
+        coef = min(1, max(P * (fa - (P - _index(ind2, i, j) - 1) / P), 0));
     };
     //
     freq(f, mode, i, j, P, tf) = sum(ind2, 3, sum(ind, 22, ringmodfreq(f, mode, i, j, P, tf, ind, ind2)));
@@ -2015,7 +2202,17 @@ with {
 // * `tf`: type of function of modulation distribution (integer, between 0 and 21)
 // * `md`: type of distribution ordering (integer between 0 and 2)
 //-----------------------------
-synRingMod3D(N, f0, fa, tf, mode) = _ <: ho.fxRingMod3D(N, f0, fa, tf, mode);
+//
+// #### Test
+// ```
+// ho = library("hoa.lib");
+// os = library("oscillators.lib");
+// monoSignal(freq) = os.tosc(freq);
+// synRingMod3D_test = monoSignal(440) : ho.synRingMod3D(1, 200, 0.5, 0, 2);
+// ```
+//-----------------------------
+
+synRingMod3D(N, f0, fa, tf, mode) = _ <: fxRingMod3D(N, f0, fa, tf, mode);
 
 
 //MODES OF SPATIAL COMPONENT SORTING
@@ -2030,12 +2227,12 @@ synRingMod3D(N, f0, fa, tf, mode) = _ <: ho.fxRingMod3D(N, f0, fa, tf, mode);
 //0, 2      1, 2     -1, 2
 //1, 2     -2, 2      1, 2
 //2, 2      2, 2      0, 2
-index(mode, x, y) = (mode==0) * (x^2 + y) + (mode==1) * ((y <= x) * (x^2 + 2 * y) + (y > x) * lastMinus1or2(x, y)) + (mode==2) * ((x != 0) * (((y < x) * lastMinus2(x, y)) + (y >= x) * lastPlus2(x, y))) 
+_index(mode, x, y) = (mode==0) * (x^2 + y) + (mode==1) * ((y <= x) * (x^2 + 2 * y) + (y > x) * lastMinus1or2(x, y)) + (mode==2) * ((x != 0) * (((y < x) * lastMinus2(x, y)) + (y >= x) * lastPlus2(x, y))) 
 with {
     
-lastMinus1or2(x, y) = x^2 + 2 * (y - (y - x)) - (2 * (y - x) - 1);
-lastMinus2(x, y) = x^2 + x + (x-1) - 2 * y;
-lastPlus2(x, y) = x^2 + 2 * (y - x);
+    lastMinus1or2(x, y) = x^2 + 2 * (y - (y - x)) - (2 * (y - x) - 1);
+    lastMinus2(x, y) = x^2 + x + (x-1) - 2 * y;
+    lastPlus2(x, y) = x^2 + 2 * (y - x);
 
 };
 
