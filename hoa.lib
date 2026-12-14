@@ -1879,7 +1879,7 @@ with {
 
 vectorVE3D(lAz, lEl) = si.bus(p) <: (vector(1), vector(2))
 with {
-    p = outputs(laz);
+    p = outputs(lAz);
     az(i) = ma.deg2rad(ba.take(i+1, lAz));
     el(i) = ma.deg2rad(ba.take(i+1, lEl));
     //unit vector of the ith loudspeaker (front = +Y, left = -X, top = +Z, as in vectorVE)
