@@ -114,7 +114,7 @@ si = library("signals.lib");
 db = library("debug.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Debug Library";
-declare version "0.5.2";
+declare version "0.5.3";
 
 //------------------`(db.)DEBUG`----------------------------------------
 // Global switch enabling or disabling every probe in this library: 1 makes
@@ -1146,9 +1146,12 @@ probe_attack_state(id, hide, floor_db, x) = _probe_attack_state_impl(DEBUG, id, 
 // ```
 // db = library("debug.lib");
 // os = library("oscillators.lib");
+// ba = library("basics.lib");
+// ma = library("maths.lib");
 // mono = os.tosc(220);
 // probe_onset_test = db.probe_onset(42, 1, -40, 50, mono);
 // probe_disabled_onset_test = db[DEBUG=0;].probe_onset(128, 1, -40, 50, mono);
+// probe_onset_holdoff_test = db.probe_onset(45, 1, -46, 250, x) with { P = 64*int(ma.SR/640 + 0.5); x = ba.period(P) == 31; };
 // ```
 //-----------------------------------------------------------------------------
 _probe_onset_impl(0, id, hide, thresh_db, holdoff_ms, x) = x;
@@ -1159,9 +1162,16 @@ with {
   was_below = above' == 0;
   holdoff_samples = holdoff_ms * ma.SR / 1000;
 
-  // Simple onset with holdoff
+  // Onset with holdoff: a crossing is accepted only when holdoff_samples have
+  // elapsed since the last accepted one. The state s counts the samples since
+  // that onset minus holdoff_samples, capped at 0 (0, the initial state: ready).
   onset_raw = above & was_below;
-  onset_pulse = onset_raw : ba.impulsify
+  holdoff = (step ~ _) : !, _
+  with {
+    step(s, raw) = select2(ok, min(s + 1, 0), 1 - holdoff_samples), ok
+    with { ok = raw & (s >= 0); };
+  };
+  onset_pulse = onset_raw : holdoff
     : hbargraph("Onset%2id[probe:%id][hidden:%hide]", 0, 1);
 };
 declare probe_onset author "David Löwenfels";

@@ -926,9 +926,12 @@ Where:
 ```
 db = library("debug.lib");
 os = library("oscillators.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
 mono = os.tosc(220);
 probe_onset_test = db.probe_onset(42, 1, -40, 50, mono);
 probe_disabled_onset_test = db[DEBUG=0;].probe_onset(128, 1, -40, 50, mono);
+probe_onset_holdoff_test = db.probe_onset(45, 1, -46, 250, x) with { P = 64*int(ma.SR/640 + 0.5); x = ba.period(P) == 31; };
 ```
 
 ## Analysis Signal Quality Probes

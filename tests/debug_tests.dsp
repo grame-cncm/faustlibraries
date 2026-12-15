@@ -6,6 +6,8 @@
 db = library("debug.lib");
 os = library("oscillators.lib");
 fi = library("filters.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
 
 mono = os.tosc(220);
 
@@ -56,6 +58,7 @@ probe_peak_hold_test = db.probe_peak_hold(39, 1, 2.0, mono);
 probe_below_threshold_test = db.probe_below_threshold(40, 1, -40, mono);
 probe_attack_state_test = db.probe_attack_state(41, 1, -60, mono);
 probe_onset_test = db.probe_onset(42, 1, -40, 50, mono);
+probe_onset_holdoff_test = db.probe_onset(45, 1, -46, 250, x) with { P = 64*int(ma.SR/640 + 0.5); x = ba.period(P) == 31; };
 probe_spectral_centroid_test = db.probe_spectral_centroid(43, 1, mono);
 probe_multiband_test = db.probe_multiband(44, 1, mono);
 probe_dc_precise_test = db.probe_dc_precise(56, 1, mono);
