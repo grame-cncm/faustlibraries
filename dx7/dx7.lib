@@ -51,7 +51,7 @@ closed source license or any other license if you decide so.
 
 ba = library("basics.lib");
 
-declare version "2.0.0";
+declare version "2.0.1";
 
 import("operator.lib");
 
@@ -71,12 +71,12 @@ FEEDBACK_BITDEPTH = 8;
 // #### Usage:
 //
 // ```
-// fdbkscalef(fb_shift) : _
+// fdbkscalef(feedback) : _
 // ```
 //
 // Where:
 //
-// * `fb_shift`: DX7 feedback value
+// * `feedback`: DX7 feedback value (0 to 7, 0 disables the feedback path)
 //
 // #### Test
 // ```
@@ -102,12 +102,12 @@ declare fdbkscalef license "Apache License, Version 2.0";
 // #### Usage:
 //
 // ```
-// fdbkscalef2(fb_shift) : _
+// fdbkscalef2(feedback) : _
 // ```
 //
 // Where:
 //
-// * `fb_shift`: DX7 feedback value
+// * `feedback`: DX7 feedback value (0 to 7, 0 disables the feedback path)
 //
 // #### Test
 // ```

@@ -824,7 +824,8 @@ _ : allpass_fcomb1a(maxdel,N,aN) : _
 Where:
 
 * `maxdel`: maximum delay (a power of 2)
-* `N`: current (float) allpass comb-filter delay between 0 and maxdel
+* `N`: current (float) allpass comb-filter delay, from 1.5 to maxdel for
+  `allpass_fcomb1a` and from 3 to maxdel-1 for `allpass_fcomb5` (see above)
 * `aN`: allpass coefficient: the transfer function is (aN + z^(-N))/(1 + aN z^(-N))
 
 #### Test

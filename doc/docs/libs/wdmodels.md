@@ -1247,7 +1247,7 @@ The behavior is approximated using Shockley's ideal diode law.
 #### Usage
 
 ```
-d1(i) = u_diodeAntiparallel(i, Is, Vt);
+d1(i) = u_diodeAntiparallel(i, Is, Vt, M, N);
 buildtree( d1 : B );
 ```
 
@@ -1256,6 +1256,8 @@ Where:
 * `i`: index used by model-building functions. Should never be user declared
 * `Is` : saturation current of the diodes
 * `Vt` : thermal voltages of the diodes
+* `M` : number of diodes facing forwards (conducting when the incident wave is positive)
+* `N` : number of diodes facing backwards (conducting when the incident wave is negative)
 
 #### Test
 ```
@@ -1319,7 +1321,7 @@ Uses the Wright Omega function instead of Lambert W.
 #### Usage
 
 ```
-d1(i) = u_diodeAntiparallel_omega(i, Is, Vt);
+d1(i) = u_diodeAntiparallel_omega(i, Is, Vt, M, N);
 buildtree( d1 : B );
 ```
 
@@ -1328,6 +1330,8 @@ Where:
 * `i`: index used by model-building functions. Should never be user declared
 * `Is` : saturation current of the diodes (e.g., 2.52e-9 for 1N4148)
 * `Vt` : thermal voltage (typically 0.02585 at room temperature)
+* `M`, `N` : accepted for compatibility with `u_diodeAntiparallel` and ignored:
+  one diode in each direction is assumed (M = N = 1)
 
 #### Test
 ```

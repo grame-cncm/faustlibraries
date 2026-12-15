@@ -15,12 +15,12 @@ Index 0 is special: it disables the feedback path entirely.
 #### Usage:
 
 ```
-fdbkscalef(fb_shift) : _
+fdbkscalef(feedback) : _
 ```
 
 Where:
 
-* `fb_shift`: DX7 feedback value
+* `feedback`: DX7 feedback value (0 to 7, 0 disables the feedback path)
 
 #### Test
 ```
@@ -40,12 +40,12 @@ Index 0 is special: it disables the feedback path entirely.
 #### Usage:
 
 ```
-fdbkscalef2(fb_shift) : _
+fdbkscalef2(feedback) : _
 ```
 
 Where:
 
-* `fb_shift`: DX7 feedback value
+* `feedback`: DX7 feedback value (0 to 7, 0 disables the feedback path)
 
 #### Test
 ```

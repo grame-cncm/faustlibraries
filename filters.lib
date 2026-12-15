@@ -55,7 +55,7 @@ fi = library("filters.lib"); // only for programs that import this file; its own
 la = library("linearalgebra.lib");
 
 declare name "Faust Filters Library";
-declare version "1.13.9";
+declare version "1.13.10";
 
 //===============================Basic Filters============================================
 //========================================================================================
@@ -887,7 +887,8 @@ rev2(maxlen,len,g) = allpass_comb(maxlen,len,-g);
 // Where:
 //
 // * `maxdel`: maximum delay (a power of 2)
-// * `N`: current (float) allpass comb-filter delay between 0 and maxdel
+// * `N`: current (float) allpass comb-filter delay, from 1.5 to maxdel for
+//   `allpass_fcomb1a` and from 3 to maxdel-1 for `allpass_fcomb5` (see above)
 // * `aN`: allpass coefficient: the transfer function is (aN + z^(-N))/(1 + aN z^(-N))
 //
 // #### Test
