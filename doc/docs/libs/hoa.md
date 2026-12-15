@@ -7,12 +7,16 @@ and analysis using Higher-Order Ambisonics. It includes encoders, decoders,
 rotators, and utilities for spherical harmonics and spatial transformations.
 The library supports both 2D and 3D HOA processing workflows for immersive audio.
 
-The HOA library is organized into 4 sections:
+The HOA library is organized into 8 sections:
 
-* [Encoding/decoding Functions](#encodingdecoding-functions)
-* [Optimization Functions](#optimization-functions)
+* [2D Functions](#2d-functions)
+* [2D Encoding/decoding Functions](#2d-encodingdecoding-functions)
+* [Analysis Functions](#analysis-functions)
+* [2D Optimization Functions](#2d-optimization-functions)
 * [Spatial Sound Processes](#spatial-sound-processes)
 * [3D Functions](#3d-functions)
+* [3D Encoding Functions](#3d-encoding-functions)
+* [3D Optimization Functions](#3d-optimization-functions)
 
 #### References
 
@@ -20,9 +24,16 @@ The HOA library is organized into 4 sections:
 
 ## 2D Functions
 
+Functions for the circular harmonics, the 2D ambisonic representation of a sound
+field: at order `N`, a sound field is carried by `2*N+1` signals (ACN ordering,
+SN2D normalization). This part groups the encoders and decoders, the analysis
+and optimization functions and the spatial sound processes.
 
 ## 2D Encoding/decoding Functions
 
+Encoders turn one or several mono signals and their angles into the `2*N+1` circular
+harmonics; decoders turn the circular harmonics into the signals of P loudspeakers,
+on a regular circle, a stereo pair or an irregular layout.
 
 ----
 
@@ -113,7 +124,7 @@ aleaEncoder_test = monoSignal(440) : ho.aleaEncoder(1, 10, 0.5, 3.14, 0);
 
 ### `(ho.)stereoEncoder`
 
-Encoding of a stereo pair of channels with symetric angles (a/2, -a/2).
+Encoding of a stereo pair of channels with symmetric angles (a/2, -a/2).
 
 #### Usage
 
@@ -150,7 +161,7 @@ si.bus(P) : multiEncoder(N, lSpeed, lAngle, it) : si.bus(2*N+1)
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `lSpeed` : a list of P speeds in turns by second (one speed per input signal, positive or negative)
+* `lSpeed` : a list of P speeds in turns per second (one speed per input signal, positive or negative)
 * `lAngle` : a list of P angles in radians on the unit circle to localize the sources (one angle per input signal)
 * `it` : interpolation time (in milliseconds) between the rotation and the fixed modes.
 
@@ -197,7 +208,7 @@ multiAleaEncoder_test = stereoSignal(440, 660) : ho.multiAleaEncoder(1, (10, 5),
 
 ### `(ho.)decoder`
 
-Decodes an ambisonics sound field for a circular array of loudspeakers.
+Decodes an ambisonic sound field for a circular array of loudspeakers.
 
 #### Usage
 
@@ -221,17 +232,18 @@ decoder_test = encoder_bus : ho.decoder(1, 4);
 
 #### Note
 
-The number of loudspeakers must be greater or equal to 2n+1.
-It's preferable to use 2n+2 loudspeakers.
+The number of loudspeakers must be greater than or equal to 2N+1.
+It's preferable to use 2N+2 loudspeakers.
 
 ----
 
 ### `(ho.)decoderStereo`
 
 Decodes an ambisonic sound field for stereophonic configuration.
-An "home made" ambisonic decoder for stereophonic restitution
-(30° - 330°): Sound field lose energy around 180°. You should
-use `inPhase` optimization with ponctual sources.
+A "home-made" ambisonic decoder for stereophonic restitution
+(30° - 330°): the sound field loses energy around 180°. You should
+use `inPhase` optimization with point sources.
+
 #### Usage
 
 ```
@@ -360,7 +372,7 @@ Where:
 * `la`: the list of angles in degrees
 * `direct`: 1 for direct mode, -1 for the indirect mode (changes the rotation direction)
 * `shift` : angular shift in degrees to easily adjust angles
-* `st`: 1 for stereo, 0 for multi-loudspeaker configuration. When 1, stereo sounds goes through the first two channels
+* `st`: 1 for stereo, 0 for multi-loudspeaker configuration. When 1, stereo sound goes through the first two channels
 * `g` : gain between 0 and 1
 
 #### Test
@@ -389,7 +401,7 @@ si.bus(outputs(lAz)) : vectorVE(lAz) : _,_,_,_
 
 Where:
 
-* `lAz`: the list of azimuth in degrees
+* `lAz`: the list of azimuths in degrees
 
 #### Test
 ```
@@ -402,14 +414,14 @@ vectorVE_test = monoSignal(440) : ho.rEncoder(1, 0.5, 0.0, 0.05) : ho.decoder(1,
 ## 2D Optimization Functions
 
 Functions to weight the circular harmonics signals depending on the ambisonic optimization.
-It can be `basic`for no optimization, `maxRe` or `inPhase`.
+It can be `basic` for no optimization, `maxRe` or `inPhase`.
 
 ----
 
 ### `(ho.)optimBasic`
 
 The basic optimization has no effect and should be used for a perfect
-circle of loudspeakers with one listener at the perfect center loudspeakers
+circle of loudspeakers with one listener at the exact center of the loudspeaker
 array.
 
 #### Usage
@@ -435,8 +447,8 @@ optimBasic_test = encoder_bus : ho.optimBasic(1);
 
 ### `(ho.)optimMaxRe`
 
-The maxRe optimization optimizes energy vector. It should be used for an
-auditory confined in the center of the loudspeakers array.
+The maxRe optimization optimizes the energy vector. It should be used for an
+audience confined in the center of the loudspeaker array.
 The harmonics of order n are weighted by cos(n*PI/(2N+2)), the weights that
 maximize the energy vector of a regular circular array (J. Daniel, 2000).
 
@@ -463,8 +475,8 @@ optimMaxRe_test = encoder_bus : ho.optimMaxRe(1);
 
 ### `(ho.)optimInPhase`
 
- The inPhase optimization optimizes energy vector and put all loudspeakers signals
-in phase. It should be used for an auditory.
+The inPhase optimization optimizes the energy vector and puts all loudspeaker signals
+in phase. It should be used for a large audience.
 
 #### Usage
 
@@ -490,7 +502,7 @@ optimInPhase_test = encoder_bus : ho.optimInPhase(1);
 ### `(ho.)optim`
 
 Ambisonic optimizer including the three elementary optimizers:
-`(ho).optimBasic`, `(ho).optimMaxRe` and `(ho.)optimInPhase`.
+`(ho.)optimBasic`, `(ho.)optimMaxRe` and `(ho.)optimInPhase`.
 
 #### Usage
 
@@ -516,9 +528,9 @@ optim_test = encoder_bus : ho.optim(1, 1);
 
 ### `(ho.)wider`
 
-Can be used to wide the diffusion of a localized sound. The order
-depending signals are weighted and appear in a logarithmic way to
-have linear changes.
+Can be used to widen the diffusion of a localized sound. The order-dependent
+signals are weighted logarithmically so that the changes are perceived
+as linear.
 
 #### Usage
 
@@ -584,7 +596,7 @@ Where:
 * `N`: the ambisonic order (constant numerical expression)
 * `x`: the signal
 * `r`: the radius
-* `a`: the angle in radian
+* `a`: the angle in radians
 
 #### Test
 ```
@@ -609,7 +621,7 @@ si.bus(2*N+1) : rotate(N, a) : si.bus(2*N+1)
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `a`: the angle in radian
+* `a`: the angle in radians
 
 #### Test
 ```
@@ -640,7 +652,7 @@ si.bus(2*N+1) : scope2D(N, rt, normalize) : _,_,_
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `rt` : refreshment time in milliseconds
+* `rt` : refresh time in milliseconds
 * `normalize` : applying normalization (1) or not (0)
 
 #### Test
@@ -672,7 +684,7 @@ si.bus(2*N+1) : scope(N, rt) : _,_,_
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `rt` : refreshment time in milliseconds
+* `rt` : refresh time in milliseconds
 
 #### Test
 ```
@@ -698,7 +710,7 @@ si.bus((N+1)*(N+1)) : scope3D(N, rt, elevationFactor, normalize) : _,_,_,_
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `rt` : refreshment time in milliseconds
+* `rt` : refresh time in milliseconds
 * `elevationFactor` : the factor setting the ratio between azimuth and elevation scanning
 * `normalize` : applying normalization (1) or not (0)
 
@@ -712,10 +724,10 @@ scope3D_test = ho.encoder3D(1, monoSignal(440), 0.3, 0.2) : ho.scope3D(1, 0.1, 1
 
 ## Spatial Sound Processes 
 
-We propose implementations of processes intricated to the ambisonic model.
-The process is implemented using as many instances as the number of harmonics at at certain order.
+We propose implementations of processes intertwined with the ambisonic model.
+The process is implemented using as many instances as the number of harmonics at a certain order.
 The key control parameters of these instances are computed thanks to distribution functions
-(th functions below) and to a global driving factor.
+(the `_th` functions below) and to a global driving factor.
 
 ----
 
@@ -725,7 +737,7 @@ Spatial ambisonic decorrelation in fx mode.
 
 `fxDecorrelation` applies decorrelations to spatial components already created.
 The decorrelation is defined for each #i spatial component among P=2\*N+1 at the ambisonic order `N`
-as a delay of 0 if factor `fa` is under a certain value 1-(i+1)/P and d\*F((i+1)/p) in the contrary case,
+as a delay of 0 if factor `fa` is under a certain value 1-(i+1)/P and d\*F((i+1)/P) otherwise,
 where `d` is the maximum delay applied (in samples) and F is a distribution function for durations.
 The user can choose this delay time distribution among 22 different ones.
 The delay increases according to the index of ambisonic components.
@@ -768,9 +780,9 @@ fxDecorrelation_slider_test = ho.encoder(1, os.tosc(440), 0.0) : ho.fxDecorrelat
 
 Spatial ambisonic decorrelation in syn mode.
 
-`synDecorrelation` generates spatial decorrelated components in ambisonics from one mono signal.
+`synDecorrelation` generates decorrelated spatial components in ambisonics from one mono signal.
 The decorrelation is defined for each #i spatial component among P=2\*N+1 at the ambisonic order `N`
-as a delay of 0 if factor `fa` is under a certain value 1-(i+1)/P and d\*F((i+1)/p) in the contrary case,
+as a delay of 0 if factor `fa` is under a certain value 1-(i+1)/P and d\*F((i+1)/P) otherwise,
 where `d` is the maximum delay applied (in samples) and F is a distribution function for durations.
 The user can choose this delay time distribution among 22 different ones.
 The delay increases according to the index of ambisonic components.
@@ -813,15 +825,15 @@ synDecorrelation_slider_test = os.tosc(440) : ho.synDecorrelation(1, 64, hslider
 
 ### `(ho.)fxRingMod`
 
-Spatial ring modulation in syn mode.
+Spatial ring modulation in fx mode.
 
 `fxRingMod` applies ring modulation to spatial components already created.
-The ring modulation is defined for each spatial component among P=2\*n+1 at the ambisonic order `N`.
+The ring modulation is defined for each spatial component among P=2\*N+1 at the ambisonic order `N`.
 For each spatial component #i, the result is either the original signal or a ring modulated signal
 according to a threshold that is i/P.
 
-The general process is drive by a factor `fa` between 0 and 1 and a modulation frequency `f0`.
-If `fa` is greater than theshold (P-i-1)/P, the ith ring modulator is on with carrier frequency of f0\*(i+1)/P.
+The general process is driven by a factor `fa` between 0 and 1 and a modulation frequency `f0`.
+If `fa` is greater than the threshold (P-i-1)/P, the ith ring modulator is on with carrier frequency of f0\*(i+1)/P.
 On the contrary, it provides the original signal.
 
 Therefore ring modulators are progressively revealed when `fa` increases.
@@ -837,9 +849,9 @@ si.bus(2*N+1) : fxRingMod(N, f0, fa, tf) : si.bus(2*N+1)
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `f0`: the maximum delay applied (in samples)
-* `fa`: decorrelation factor (between 0 and 1)
-* `tf`: type of function of delay distribution (integer, between 0 and 21)
+* `f0`: the maximum frequency of modulation applied (in Hz)
+* `fa`: modulation factor (between 0 and 1)
+* `tf`: type of function of modulation distribution (integer, between 0 and 21)
 
 #### Test
 ```
@@ -857,12 +869,12 @@ fxRingMod_test = encoder_bus : ho.fxRingMod(1, 200, 0.5, 0);
 Spatial ring modulation in syn mode.
 
 `synRingMod` generates spatial components in ambisonics from one mono signal thanks to ring modulation.
-The ring modulation is defined for each spatial component among P=2\*n+1 at the ambisonic order `N`.
+The ring modulation is defined for each spatial component among P=2\*N+1 at the ambisonic order `N`.
 For each spatial component #i, the result is either the original signal or a ring modulated signal
 according to a threshold that is i/P.
 
-The general process is drive by a factor `fa` between 0 and 1 and a modulation frequency `f0`.
-If `fa` is greater than theshold (P-i-1)/P, the ith ring modulator is on with carrier frequency of f0\*(i+1)/P.
+The general process is driven by a factor `fa` between 0 and 1 and a modulation frequency `f0`.
+If `fa` is greater than the threshold (P-i-1)/P, the ith ring modulator is on with carrier frequency of f0\*(i+1)/P.
 On the contrary, it provides the original signal.
 
 Therefore ring modulators are progressively revealed when `fa` increases.
@@ -880,9 +892,9 @@ _ : synRingMod(N, f0, fa, tf) : si.bus(2*N+1)
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `f0`: the maximum delay applied (in samples)
-* `fa`: decorrelation factor (between 0 and 1)
-* `tf`: type of function of delay distribution (integer, between 0 and 21)
+* `f0`: the maximum frequency of modulation applied (in Hz)
+* `fa`: modulation factor (between 0 and 1)
+* `tf`: type of function of modulation distribution (integer, between 0 and 21)
 
 #### Test
 ```
@@ -899,7 +911,7 @@ synRingMod_test = monoSignal(440) : ho.synRingMod(1, 200, 0.5, 0);
 Spatial ambisonic delay in fx mode.
 
 `fxDelay` applies delay lines to spatial components already created.
-The delay time is defined for each spatial component among P=2\*n+1 at the ambisonic order `N`.
+The delay time is defined for each spatial component among P=2\*N+1 at the ambisonic order `N`.
 
 
 #### Usage
@@ -911,7 +923,7 @@ si.bus(2*N+1) : fxDelay(N, ld, wf, lf) : si.bus(2*N+1)
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `ld`: list of delay time (in sample)
+* `ld`: list of delay times (in samples)
 * `wf`: window frequency (in Hz) for the overlapped delay
 * `lf`: list of feedback amounts
 
@@ -930,7 +942,7 @@ fxDelay_test = ho.encoder(1, monoSignal(440), 0.5) : ho.fxDelay(1, (0, 100, 200)
 Spatial ambisonic delay in syn mode.
 
 `synDelay` generates spatial components in ambisonics from one mono signal thanks to ambisonic delay.
-The delay time is defined for each spatial component among P=2\*n+1 at the ambisonic order `N`.
+The delay time is defined for each spatial component among P=2\*N+1 at the ambisonic order `N`.
 
 
 #### Usage
@@ -942,7 +954,7 @@ _ : synDelay(N, ld, wf, lf) : si.bus(2*N+1)
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `ld`: list of delay time (in sample)
+* `ld`: list of delay times (in samples)
 * `wf`: window frequency (in Hz) for the overlapped delay
 * `lf`: list of feedback amounts
 
@@ -958,10 +970,10 @@ synDelay_test = monoSignal(440) : ho.synDelay(1, (0, 100, 200), 5, (0, 0.2, 0.2)
 
 ### `(ho.)fxGain`
 
-Gain controller for ambisonic component in fx mode.
+Gain controller for ambisonic components in fx mode.
 
 `fxGain` applies a gain to spatial components already created.
-The gain is defined for each spatial component among P=2\*n+1 at the ambisonic order `N`.
+The gain is defined for each spatial component among P=2\*N+1 at the ambisonic order `N`.
 
 
 #### Usage
@@ -987,10 +999,10 @@ fxGain_test = ho.encoder(1, monoSignal(440), 0.5) : ho.fxGain(1, (1, 0.5, 0.25))
 
 ### `(ho.)synGain`
 
-Gain controller for ambisonic component in syn mode.
+Gain controller for ambisonic components in syn mode.
 
 `synGain` generates spatial components in ambisonics from one mono signal.
-The gain is defined for each spatial component among P=2\*n+1 at the ambisonic order `N`.
+The gain is defined for each spatial component among P=2\*N+1 at the ambisonic order `N`.
 
 
 #### Usage
@@ -1014,9 +1026,16 @@ synGain_test = monoSignal(440) : ho.synGain(1, (1, 0.5, 0.25));
 
 ## 3D Functions
 
+Functions for the spherical harmonics, the 3D ambisonic representation of a sound
+field: at order `N`, a sound field is carried by `(N+1)*(N+1)` signals (ACN ordering,
+SN3D normalization). This part groups the encoders and decoders, the optimization
+functions and the 3D versions of the analysis functions and spatial sound processes.
 
 ## 3D Encoding Functions
 
+Encoders turn one or several mono signals and their directions (azimuth and
+elevation) into the `(N+1)*(N+1)` spherical harmonics; the decoder turns them into
+the signals of loudspeakers placed at given directions.
 
 ----
 
@@ -1055,7 +1074,7 @@ encoder3D_modulated_test = ho.encoder3D(1, os.tosc(440), ma.PI*tri, ma.PI*(tri -
 
 ### `(ho.)rEncoder3D`
 
-Ambisonic encoder in 3D including source rotation. A mono signal is encoded at at certain ambisonic order
+Ambisonic encoder in 3D including source rotation. A mono signal is encoded at a certain ambisonic order
 with two possible modes: either rotation with 2 angular speeds (azimuth and elevation), or static with a fixed pair of angles.
 
 `rEncoder3D` is a standard Faust function.
@@ -1119,7 +1138,7 @@ aleaEncoder3D_test = monoSignal(440) : ho.aleaEncoder3D(1, 10, 0.25, 0.25, 3.14,
 
 ### `(ho.)multiEncoder3D`
 
-3D Encoding of a set of P signals distributed on the unit sphere according to lists of azimuth and elevation lists of speeds and angles
+3D Encoding of a set of P signals distributed on the unit sphere according to lists of azimuth and elevation speeds and angles
 
 #### Usage
 
@@ -1130,10 +1149,10 @@ si.bus(P) : multiEncoder3D(N, lAzSpeed, lElSpeed, lAz, lEl, it) : si.bus((N+1)*(
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `lAzSpeed` : a list of azimuth speeds in turns by second (one speed per input signal, positive or negative)
-* `lElSpeed` : a list of elevation speeds in turns by second (one speed per input signal, positive or negative)
-* `lAz` : a list of azimuth angles in radians on the unit circle to localize the sources (one angle per input signal) when their azimuth speed is 0
-* `lEl` : a list of elevation angles in radians on the unit circle to localize the sources (one angle per input signal) when their elevation speed is 0
+* `lAzSpeed` : a list of azimuth speeds in turns per second (one speed per input signal, positive or negative)
+* `lElSpeed` : a list of elevation speeds in turns per second (one speed per input signal, positive or negative)
+* `lAz` : a list of azimuth angles in radians on the unit sphere to localize the sources (one angle per input signal) when their azimuth speed is 0
+* `lEl` : a list of elevation angles in radians on the unit sphere to localize the sources (one angle per input signal) when their elevation speed is 0
 * `it` : interpolation time (in milliseconds) between the rotation and the fixed modes.
 
 #### Test
@@ -1182,7 +1201,7 @@ multiAleaEncoder3D_test = stereoSignal(440, 660) : ho.multiAleaEncoder3D(1, (10,
 
 ### `(ho.)decoder3D`
 
-Regular ambisonic 3D decoder. Decodes an ambisonics sound field for a spherical
+Regular ambisonic 3D decoder. Decodes an ambisonic sound field for a spherical
 array of loudspeakers using a direct decoding technique. This decoder uses 
 SN3D norm and ACN channel ordering. The length of the list determines the 
 number of loudspeakers. 
@@ -1196,8 +1215,8 @@ decoder3D(N, la, le, g) : _,_,...
 Where:
 
 * `N`: the ambisonic order (constant numerical expression)
-* `la`: the list of loudspeaker azimut
-* `le`: the list of loudspeaker elevation
+* `la`: the list of loudspeaker azimuths in degrees
+* `le`: the list of loudspeaker elevations in degrees
 * `g` : gain between 0 and 1
 
 #### Test
@@ -1210,15 +1229,15 @@ decoder3D_test = ho.encoder3D(1, monoSignal(440), 0.3, 0.2) : ho.decoder3D(1, (0
 
 ## 3D Optimization Functions
 
-Functions to weight the circular harmonics signals depending on the ambisonic optimization.
-It can be `basic`for no optimization, `maxRe` or `inPhase`.
+Functions to weight the spherical harmonics signals depending on the ambisonic optimization.
+It can be `basic` for no optimization, `maxRe` or `inPhase`.
 
 ----
 
 ### `(ho.)optimBasic3D`
 
 The basic optimization has no effect and should be used for a perfect
-sphere of loudspeakers with one listener at the perfect center loudspeakers
+sphere of loudspeakers with one listener at the exact center of the loudspeaker
 array.
 
 #### Usage
@@ -1244,8 +1263,8 @@ optimBasic3D_test = encoder3D_base : ho.optimBasic3D(1);
 
 ### `(ho.)optimMaxRe3D`
 
-The maxRe optimization optimize energy vector. It should be used for an
-auditory confined in the center of the loudspeakers array.
+The maxRe optimization optimizes the energy vector. It should be used for an
+audience confined in the center of the loudspeaker array.
 
 #### Usage
 
@@ -1270,8 +1289,8 @@ optimMaxRe3D_test = encoder3D_base : ho.optimMaxRe3D(1);
 
 ### `(ho.)optimInPhase3D`
 
-The inPhase Optimization optimizes energy vector and put all loudspeakers signals
-in phase. It should be used for an auditory.
+The inPhase optimization optimizes the energy vector and puts all loudspeaker signals
+in phase. It should be used for a large audience.
 
 #### Usage
 
@@ -1297,7 +1316,7 @@ optimInPhase3D_test = encoder3D_base : ho.optimInPhase3D(1);
 ### `(ho.)optim3D`
 
 Ambisonic optimizer including the three elementary optimizers:
-`(ho).optimBasic3D`, `(ho).optimMaxRe3D` and `(ho.)optimInPhase3D`.
+`(ho.)optimBasic3D`, `(ho.)optimMaxRe3D` and `(ho.)optimInPhase3D`.
 
 #### Usage
 
@@ -1333,8 +1352,8 @@ si.bus(outputs(lAz)) : vectorVE3D(lAz, lEl) : _,_,_,_,_,_
 
 Where:
 
-* `lAz`: the list of azimuth in degrees
-* `lEl`: the list of elevation in degrees
+* `lAz`: the list of azimuths in degrees
+* `lEl`: the list of elevations in degrees
 
 #### Test
 ```
@@ -1348,9 +1367,9 @@ vectorVE3D_test = monoSignal(440) : ho.rEncoder3D(1, 0.5, 0.25, 0, 0, 0.05) : ho
 
 ### `(ho.)wider3D`
 
-Can be used to wide the diffusion of a localized sound. The order
-depending signals are weighted and appear in a pow way to
-have linear changes.
+Can be used to widen the diffusion of a localized sound. The order-dependent
+signals are weighted with a power law so that the changes are perceived
+as linear.
 
 #### Usage
 
@@ -1379,7 +1398,7 @@ Spatial ambisonic decorrelation in fx mode.
 
 `fxDecorrelation3D` applies decorrelations to spatial components already created.
 The decorrelation is defined for each #i spatial component among P=(N+1)^2 in 3D as a delay of 0 
-if factor `fa` is under a certain value 1-(i+1)/P and d\*F((i+1)/p) in the contrary case,
+if factor `fa` is under a certain value 1-(i+1)/P and d\*F((i+1)/P) otherwise,
 where `d` is the maximum delay applied (in samples) and F is a distribution function for durations.
 The user can choose this delay time distribution among 22 different ones.
 The delay increases according to the index of ambisonic components.
@@ -1424,7 +1443,7 @@ Spatial ambisonic decorrelation in syn mode.
 
 `synDecorrelation3D` creates decorrelated spatial components from one mono source.
 The decorrelation is defined for each #i spatial component among P=(N+1)^2 in 3D as a delay of 0 
-if factor `fa` is under a certain value 1-(i+1)/P and d\*F((i+1)/p) in the contrary case,
+if factor `fa` is under a certain value 1-(i+1)/P and d\*F((i+1)/P) otherwise,
 where `d` is the maximum delay applied (in samples) and F is a distribution function for durations.
 The user can choose this delay time distribution among 22 different ones.
 The delay increases according to the index of ambisonic components.
@@ -1472,8 +1491,8 @@ The ring modulation is defined for each spatial component among P=(N+1)^2 at the
 For each spatial component #i, the result is either the original signal or a ring modulated signal
 according to a threshold that is i/P.
 
-The general process is drive by a factor `fa` between 0 and 1 and a modulation frequency `f0`.
-If `fa` is greater than theshold (P-i-1)/P, the ith ring modulator is on with carrier frequency of f0\*(i+1)/P.
+The general process is driven by a factor `fa` between 0 and 1 and a modulation frequency `f0`.
+If `fa` is greater than the threshold (P-i-1)/P, the ith ring modulator is on with carrier frequency of f0\*(i+1)/P.
 On the contrary, it provides the original signal.
 
 
@@ -1511,8 +1530,8 @@ The ring modulation is defined for each spatial component among P=(N+1)^2 at the
 For each spatial component #i, the result is either the original signal or a ring modulated signal
 according to a threshold that is i/P.
 
-The general process is drive by a factor `fa` between 0 and 1 and a modulation frequency `f0`.
-If `fa` is greater than theshold (P-i-1)/P, the ith ring modulator is on with carrier frequency of f0\*(i+1)/P.
+The general process is driven by a factor `fa` between 0 and 1 and a modulation frequency `f0`.
+If `fa` is greater than the threshold (P-i-1)/P, the ith ring modulator is on with carrier frequency of f0\*(i+1)/P.
 On the contrary, it provides the original signal.
 
 
