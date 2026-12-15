@@ -388,6 +388,14 @@ Michon and Julius O. Smith III, and are released under the
 // of their target, 0.3 Hz short of 440 Hz for a 0.1 s time constant at 192 kHz in
 // single precision. Implementation 3 stores the error e = y - x, which decays to 0
 // and cannot stall; its recursion is as short (an addition and a multiplication).
+// Without flush-to-zero, e itself stalls for a constant target at a subnormal value,
+// about 2^-149/(2*(1 - s)) in single precision, once s*e rounds back to e: the output
+// x + e is then exactly x, but every settled smoother computes on a subnormal state,
+// which can be slow on some CPUs. The flush is classically done in hardware by the audio
+// architecture, which sets the FTZ/DAZ bits of the floating-point control register
+// around compute() (MXCSR on x86, FPCR.FZ on ARM: AVOIDDENORMALS in Faust's
+// architecture files, as most plugin hosts do); e then reaches 0. Otherwise, faust
+// -ftz 1 or 2 adds the flush to the generated code (the default, -ftz 0, does not).
 smooth = imp(3) with {
   imp = case {
     // y[n] = (1 - s) * x[n] + s * y[n - 1]
