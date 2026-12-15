@@ -306,8 +306,10 @@ Where:
 ```
 fd = library("fds.lib");
 si = library("signals.lib");
+os = library("oscillators.lib");
 stairsInterp2DOut_test = (1, 0.5, -0.5, -1)
   : fd.stairsInterp2DOut(2, 2, 1, 0);
+stairsInterp2DOut_3x2_test = par(k, 6, os.tosc(110*(k+1))) : fd.stairsInterp2DOut(3, 2, 2, 1);
 ```
 
 ----
