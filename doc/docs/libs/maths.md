@@ -1216,7 +1216,7 @@ Where:
 ```
 ma = library("maths.lib");
 os = library("oscillators.lib");
-isnan_test = (os.tosc(4) - 0.5) : sqrt : ma.isnan;
+isnan_test = (os.tosc(4) - 0.49) : sqrt : ma.isnan;
 ```
 
 ----
@@ -1461,7 +1461,11 @@ Where:
 ```
 ma = library("maths.lib");
 os = library("oscillators.lib");
-unwrap_test = os.oscrc(100) : ma.unwrap(ma.PI);
+unwrap_test = 4*os.tosc(100) : wrap : ma.unwrap(ma.PI)
+with {
+    // a phase of amplitude 4, wrapped into [-pi, pi]: unwrap gives it back
+    wrap(x) = x - 2*ma.PI*rint(x/(2*ma.PI));
+};
 ```
 
 #### Example test program

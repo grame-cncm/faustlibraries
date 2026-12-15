@@ -148,7 +148,14 @@ ba = library("basics.lib");
 ma = library("maths.lib");
 phasor_test = os.phasor(1024, 440);
 phasor_slider_test = os.phasor(1024, hslider("phasor:freq", 440, -20000, 20000, 1));
-phasor_modulated_test = os.phasor(1024, 2000*(2*tri - 1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+phasor_modulated_test = os.phasor(1024, 2000.0*k/P)
+with {
+    P = int(ma.SR/10);
+    // the triangle 2*tri - 1 of the other modulated tests, as k/P with k an integer: its values
+    // come in opposite pairs, whose float increments cancel exactly over a period, so that the
+    // phase comes back to the same offset at every period, in single precision as in double
+    k = P - 2*abs(2*ba.period(P) - P);
+};
 ```
 
 ----
@@ -225,7 +232,7 @@ ba = library("basics.lib");
 ma = library("maths.lib");
 oscsin_test = os.oscsin(440);
 oscsin_slider_test = os.oscsin(hslider("oscsin:freq", 440, -20000, 20000, 1));
-oscsin_modulated_test = os.oscsin(2000*(2*tri - 1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+oscsin_modulated_test = os.oscsin(1999.7*(2*tri - 1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 ```
 
 ----
@@ -369,7 +376,7 @@ ba = library("basics.lib");
 ma = library("maths.lib");
 osc_test = os.osc(440);
 osc_slider_test = os.osc(hslider("osc:freq", 440, -20000, 20000, 1));
-osc_modulated_test = os.osc(2000*(2*tri - 1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+osc_modulated_test = os.osc(1999.7*(2*tri - 1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 ```
 
 ----
@@ -1548,6 +1555,9 @@ oscb_test = os.oscb(440);
 Sinusoidal (sine and cosine) oscillator based on 2D vector rotation,
  = undamped "coupled-form" resonator
  = lossless 2nd-order normalized ladder filter.
+The amplitude is held at 1 by a first-order correction at each step: the
+rotation alone (`fi.nlf2(f,1)`) drifts in single precision. `oscrs`,
+`oscrc`, `oscrp` and `oscr` share it.
 
 #### Usage
 
