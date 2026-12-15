@@ -333,7 +333,7 @@ lpt19_jump_test = no.noise : fi.lpt19(0.001*pow(1000, sq)) with { P = int(ma.SR/
 ### `(fi.)ff_comb`
 
 Feed-Forward Comb Filter. Note that `ff_comb` requires integer delays
-(uses `delay`  internally).
+(uses `delay` internally).
 `ff_comb` is a standard Faust function. It computes
 
 ```
@@ -455,7 +455,7 @@ A generic feedback comb filter.
 _ : fb_comb_common(dop,N,b0,aN) : _
 ```
 
-Where
+Where:
 
 * `dop`: delay operator, e.g. `@` or `de.fdelay4a(2048)`
 * `N`: current delay
@@ -799,7 +799,7 @@ rev2_modulated_test = no.noise : fi.rev2(2048, d, 0.6) with { P = int(ma.SR/10);
 
 ### `(fi.)allpass_fcomb5`, `(fi.)allpass_fcomb1a`
 
-Same as `allpass_fcomb` but use `fdelay5` and `fdelay1a` internally
+Same as `allpass_fcomb` but uses `fdelay5` and `fdelay1a` internally
 (Interpolation helps - look at an fft of faust2octave on:
 `1-1' <: allpass_fcomb(1024,10.5,0.95), allpass_fcomb5(1024,10.5,0.95);`)
 
@@ -2263,7 +2263,7 @@ tf3slf_jump_test = no.noise : fi.tf3slf(0, 0, 0, w^3, 1, 2*w, 2*w^2, w^3) with {
 
 ### `(fi.)tf1s`
 
-First-order direct-form digital filter,
+First-order digital filter,
 specified by ANALOG transfer-function polynomials B(s)/A(s),
 and a frequency-scaling parameter.
 
@@ -2666,7 +2666,7 @@ resonlp_audio_modulated_test = 0.1*no.noise : fi.resonlp(max(20, 1000*(1 + 0.9*o
 
 ![resonhp — response plots](../img/fi_resonhp.svg)
 
-Simple resonant highpass filters based on `tf2s` (virtual analog).
+Simple resonant highpass filter based on `tf2s` (virtual analog).
 `resonhp` is a standard Faust function. It is the second-order highpass
 gain*s^2/(s^2 + s/Q + 1), with s normalized by 2*PI*fc: it rolls off at
 12 dB per octave below fc, and its gain is `gain` well above fc.
@@ -2707,7 +2707,7 @@ resonhp_audio_modulated_test = 0.1*no.noise : fi.resonhp(max(20, 1000*(1 + 0.9*o
 
 ![resonbp — response plots](../img/fi_resonbp.svg)
 
-Simple resonant bandpass filters based on `tf2s` (virtual analog).
+Simple resonant bandpass filter based on `tf2s` (virtual analog).
 `resonbp` is a standard Faust function. It is
 gain*s/(s^2 + s/Q + 1), with s normalized by 2*PI*fc, so its peak gain,
 at fc, is gain*Q.
@@ -3166,7 +3166,7 @@ highpass_minus_lowpass_odd_modulated_test = (no.noise <: _, _) : fi.highpass_min
 highpass_minus_lowpass_odd_jump_test = (no.noise <: _, _) : fi.highpass_minus_lowpass_odd(3, 20*pow(250, sq)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
 ```
 FIXME: Rewrite the following, as for orders 3 and 5 above,
-       to eliminate pole-zero cancellations/
+       to eliminate pole-zero cancellations:
 
 ## Elliptic (Cauer) Lowpass Filters
 
@@ -3429,7 +3429,7 @@ bandpass_jump_test = no.noise : fi.bandpass(2, fl, 3*fl) with { P = int(ma.SR/10
 ![bandstop — response plots](../img/fi_bandstop.svg)
 
 Order 2*Nh Butterworth bandstop filter made using the transformation
-`s <- s + wc^2/s` on `highpass(Nh)`, where `wc` is the desired bandpass center
+`s <- s + wc^2/s` on `highpass(Nh)`, where `wc` is the desired bandstop center
 frequency.  The `highpass(Nh)` cutoff `w1` is the desired bandstop width.
 `bandstop` is a standard Faust function.
 
@@ -3591,7 +3591,7 @@ Positive-Pass Filter (single-side-band filter).
 _ : pospass(N,fc) : _,_
 ```
 
-where
+Where:
 
 * `N`: filter order (Butterworth bandpass for positive frequencies).
 * `fc`: lower bandpass cutoff frequency in Hz.
@@ -3947,7 +3947,7 @@ Where:
 
 * `N`: filter order 1, 3, 5, ... (odd only, a constant numerical expression).
 * `Lpi`: desired level (dB) between fx and SR/2 (boost Lpi>0 or cut Lpi<0)
-* `fx`: -3dB frequency of highpass band (L0>0) or lower band (L0<0)
+* `fx`: -3dB frequency of highpass band (Lpi>0) or lower band (Lpi<0)
        (Use highshelf_other_freq() below to find the other one.)
 
 The gain at dc is constrained to be 1.
@@ -4790,7 +4790,7 @@ _ : svf.hs(freq, Q, gain) : _
 
 Where:
 
-* `freq`: cut frequency in Hz, clamped to [0, 0.499*SR]: 0 holds the
+* `freq`: cutoff frequency in Hz, clamped to [0, 0.499*SR]: 0 holds the
   filter's states (see the section
   [Digital Filter Sections Specified as Analog Filter Sections](#digital-filter-sections-specified-as-analog-filter-sections))
 * `Q`: quality factor
@@ -5358,7 +5358,7 @@ no = library("noises.lib");
 ma = library("maths.lib");
 avg_rect_test = no.noise : fi.avg_rect(0.01);
 avg_rect_slider_test = no.noise : fi.avg_rect(hslider("period", 0.01, 0.001, 0.1, 0.001));
-avg_rect_modulated_test = no.noise : fi.avg_rect(0.001 + 0.019*tri) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1) : max(0) : min(1); };
+avg_rect_modulated_test = no.noise : fi.avg_rect(0.001 + tri/60) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1) : max(0) : min(1); };
 avg_rect_jump_test = no.noise : fi.avg_rect(0.001 + 0.019*sq) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
 ```
 
@@ -5370,7 +5370,7 @@ avg_rect_jump_test = no.noise : fi.avg_rect(0.001 + 0.019*sq) with { P = int(ma.
 Averaging function based on a one-pole filter and the tau response time.
 Tau represents the effective length of the one-pole impulse response,
 that is, tau is the integral of the filter's impulse response. This
-response is slower to reach the final value but has less ripples in
+response is slower to reach the final value but has fewer ripples in
 non-steady signals.
 
 #### Usage

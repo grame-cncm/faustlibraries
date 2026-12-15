@@ -34,7 +34,7 @@ simulated using two signals for the real and imaginary parts. In
 such case, a binary operation would have 4 inputs and 2 outputs.
 
 Please note also that `parReduce` is faster than `topReduce` or `botReduce`
-for large number of signals. It is therefore the recommended operation
+for a large number of signals. It is therefore the recommended operation
 whenever `op` is associative.
 
 #### Usage
@@ -79,8 +79,8 @@ outputs.
 Where:
 
 * `op`: is a binary operation
-* `N`: is the number of incomming signals (`N>0`). We use a capital letter
-here to indicate that the number of incomming signals must be constant and
+* `N`: is the number of incoming signals (`N>0`). We use a capital letter
+here to indicate that the number of incoming signals must be constant and
 known at compile time.
 
 #### Test
@@ -126,9 +126,9 @@ botReduce_test = (1,2,3,4) : rm.botReduce(+, 4);
 
 ### `(rm.)reduce`
 
-Reduce a block of `n` consecutive samples of the incomming signal using a
+Reduce a block of `n` consecutive samples of the incoming signal using a
 binary operation `op`. For example: `reduce(max,128)` will compute the
-maximun value of each block of 128 samples. Please note that the resulting
+maximum value of each block of 128 samples. Please note that the resulting
 value, while computed continuously, will be constant for the duration of a
 block. A new value is only produced at the end of a block. Note also that
 blocks should be of at least one sample (n>0).

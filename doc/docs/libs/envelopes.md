@@ -523,7 +523,7 @@ ahdsre_zero_attack_test = en.ahdsre(0, 0, 0.1, 0.6, 0.4, gate);
 ### `(en.)dx7envelope`
 
 DX7 operator envelope generator with 4 independent rates and levels. It is
-essentially a 4 points BPF.
+essentially a 4-point BPF.
 
 #### Usage
 

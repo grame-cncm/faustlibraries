@@ -13,11 +13,11 @@ It is organized as follows:
 
 * [Global Variables](#global-variables): useful pre-defined variables for
 physical modeling (e.g., speed of sound, etc.).
-* [Conversion Tools](#conversion-tools-1): conversion functions specific
+* [Conversion Tools](#conversion-tools): conversion functions specific
 to physical modeling (e.g., length to frequency, etc.).
 * [Bidirectional Utilities](#bidirectional-utilities): functions to create
 bidirectional block diagrams for physical modeling.
-* [Basic Elements](#basic-elements-1): waveguides, specific types of filters, etc.
+* [Basic Elements](#basic-elements): waveguides, specific types of filters, etc.
 * [String Instruments](#string-instruments): various types of strings
 (e.g., steel, nylon, etc.), bridges, guitars, etc.
 * [Bowed String Instruments](#bowed-string-instruments): parts and models
@@ -69,7 +69,7 @@ speedOfSound_test = pm.speedOfSound;
 ### `(pm.)maxLength`
 
 The default maximum length (3) in meters of strings and tubes used in this
-library. This variable should be overriden to allow longer strings or tubes.
+library. This variable should be overridden to allow longer strings or tubes.
 
 #### Usage
 
@@ -168,9 +168,9 @@ algorithm.
 
 ### `(pm.)basicBlock`
 
-Empty bidirectional block to be used with [`chain`](#chain): 3 signals ins
+Empty bidirectional block to be used with [`chain`](#pmchain): 3 signals ins
 and 3 signals out. Any bidirectional block with 3 inputs and 3 outputs can
-take its place in a [`chain`](#chain).
+take its place in a [`chain`](#pmchain).
 
 #### Usage
 
@@ -225,7 +225,7 @@ chain_test = 0.25, -0.15, 0.05 : pm.chain(pm.basicBlock);
 
 ### `(pm.)inLeftWave`
 
-Adds a signal to left going waves anywhere in a [`chain`](#chain) of blocks.
+Adds a signal to left going waves anywhere in a [`chain`](#pmchain) of blocks.
 
 #### Usage
 
@@ -253,7 +253,7 @@ inLeftWave_test = 0, 0, 0 : pm.inLeftWave(0.25);
 
 ### `(pm.)inRightWave`
 
-Adds a signal to right going waves anywhere in a [`chain`](#chain) of blocks.
+Adds a signal to right going waves anywhere in a [`chain`](#pmchain) of blocks.
 
 #### Usage
 
@@ -281,7 +281,7 @@ inRightWave_test = 0, 0, 0 : pm.inRightWave(0.25);
 
 ### `(pm.)in`
 
-Adds a signal to left and right going waves anywhere in a [`chain`](#chain)
+Adds a signal to left and right going waves anywhere in a [`chain`](#pmchain)
 of blocks.
 
 #### Usage
@@ -310,7 +310,7 @@ in_test = 0, 0, 0 : pm.in(0.25);
 
 ### `(pm.)outLeftWave`
 
-Sends the signal of left going waves to the output channel of the [`chain`](#chain).
+Sends the signal of left going waves to the output channel of the [`chain`](#pmchain).
 
 #### Usage
 
@@ -334,7 +334,7 @@ outLeftWave_test = pm.outLeftWave(0.1, 0.2, 0.3);
 
 ### `(pm.)outRightWave`
 
-Sends the signal of right going waves to the output channel of the [`chain`](#chain).
+Sends the signal of right going waves to the output channel of the [`chain`](#pmchain).
 
 #### Usage
 
@@ -359,7 +359,7 @@ outRightWave_test = pm.outRightWave(0.1, 0.2, 0.3);
 ### `(pm.)out`
 
 Sends the signal of right and left going waves to the output channel of the
-[`chain`](#chain).
+[`chain`](#pmchain).
 
 #### Usage
 
@@ -383,11 +383,11 @@ out_test = pm.out(0.1, 0.2, 0.3);
 
 ### `(pm.)terminations`
 
-Creates terminations on both sides of a [`chain`](#chain) without closing
+Creates terminations on both sides of a [`chain`](#pmchain) without closing
 the inputs and outputs of the bidirectional signals chain. As for
-[`chain`](#chain), this function adds a 1 sample delay to the bidirectional
+[`chain`](#pmchain), this function adds a 1 sample delay to the bidirectional
 signal, both ways. Of course, this function can be nested within a
-[`chain`](#chain).
+[`chain`](#pmchain).
 
 #### Usage
 
@@ -416,10 +416,10 @@ terminations_test = 0.25, -0.15, 0.05 : pm.terminations(*(-1), pm.basicBlock, *(
 
 ### `(pm.)lTermination`
 
-Creates a termination on the left side of a [`chain`](#chain) without
+Creates a termination on the left side of a [`chain`](#pmchain) without
 closing the inputs and outputs of the bidirectional signals chain. This
 function adds a 1 sample delay near the termination and can be nested
-within another [`chain`](#chain).
+within another [`chain`](#pmchain).
 
 #### Usage
 
@@ -447,10 +447,10 @@ lTermination_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.lTerminat
 
 ### `(pm.)rTermination`
 
-Creates a termination on the right side of a [`chain`](#chain) without
+Creates a termination on the right side of a [`chain`](#pmchain) without
 closing the inputs and outputs of the bidirectional signals chain. This
 function adds a 1 sample delay near the termination and can be nested
-within another [`chain`](#chain).
+within another [`chain`](#pmchain).
 
 #### Usage
 
@@ -503,7 +503,7 @@ closeIns_test = pm.closeIns, 0.25;
 ### `(pm.)closeOuts`
 
 Closes the outputs of a bidirectional chain in all directions except for the
-main signal output (3d output).
+main signal output (3rd output).
 
 #### Usage
 
@@ -528,7 +528,7 @@ closeOuts_test = ((0.25, -0.15, 0.05) : pm.closeOuts), 0.25;
 ### `(pm.)endChain`
 
 Closes the inputs and outputs of a bidirectional chain in all directions
-except for the main signal output (3d output).
+except for the main signal output (3rd output).
 
 #### Usage
 
@@ -562,7 +562,7 @@ etc.).
 ### `(pm.)waveguideUd`, `(pm.)waveguideFd`, `(pm.)waveguideFd2`, `(pm.)waveguideFd4`
 
 A series of waveguide functions based on various types of delays (see
-[`fdelay[n]`](#fdelayn)).
+[`fdelay[n]`](delays.md#defdelayn)).
 
 #### List of functions
 
@@ -648,7 +648,7 @@ _ : bridgeFilter(brightness,absorption) : _
 Where:
 
 * `brightness`: controls the damping of high frequencies (0-1)
-* `absorption`: controls the absorption of the brige and thus the t60 of
+* `absorption`: controls the absorption of the bridge and thus the t60 of
 the string connected to it (0-1) (1 = 20 seconds)
 
 #### Test
@@ -750,8 +750,8 @@ stringSegment_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.stringSe
 
 A bidirectional block implementing a basic "generic" string with a
 selectable excitation position. Lowpass filters are built-in and
-allow to simulate the effect of dispersion on the sound and thus
-to change the "stiffness" of the string.
+allow simulating the effect of dispersion on the sound and thus
+changing the "stiffness" of the string.
 
 #### Usage
 
@@ -784,8 +784,8 @@ openString_test = 0.25, -0.15, 0.05 : pm.openString(0.8, 0.5, 0.2, pm.impulseExc
 ### `(pm.)nylonString`
 
 A bidirectional block implementing a basic nylon string with selectable
-excitation position. This element is based on [`openString`](#openstring)
-and has a fix stiffness corresponding to that of a nylon string.
+excitation position. This element is based on [`openString`](#pmopenstring)
+and has a fixed stiffness corresponding to that of a nylon string.
 
 #### Usage
 
@@ -817,8 +817,8 @@ nylonString_test = 0.25, -0.15, 0.05 : pm.nylonString(0.8, 0.3, pm.impulseExcita
 ### `(pm.)steelString`
 
 A bidirectional block implementing a basic steel string with selectable
-excitation position. This element is based on [`openString`](#openstring)
-and has a fix stiffness corresponding to that of a steel string.
+excitation position. This element is based on [`openString`](#pmopenstring)
+and has a fixed stiffness corresponding to that of a steel string.
 
 #### Usage
 
@@ -887,8 +887,8 @@ openStringPick_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.openStr
 
 A bidirectional block implementing a "generic" string with selectable
 excitation position and stiffness. It also has a built-in pickup whose
-position can be independenly selected. The only constraint is that the
-pickup has to be placed after the excitation position.
+position can be independently selected. The only constraint is that the
+pickup has to be placed before the excitation position.
 
 #### Usage
 
@@ -900,9 +900,9 @@ Where:
 
 * `length`: the length of the string in meters
 * `stiffness`: the stiffness of the string (0-1) (1 for max stiffness)
-* `pluckPosition`: pluck position between the top of the string and the
-pickup (0-1) (1 for same as pickup position)
-* `pickupPosition`: position of the pickup on the string (0-1) (1 is bottom)
+* `pluckPosition`: pluck position on the string (0-1) (1 is bottom)
+* `pickupPosition`: position of the pickup between the top of the string
+and the excitation position (0-1) (1 is excitation position)
 * `excitation`: the excitation signal
 
 #### Example
@@ -925,8 +925,8 @@ openStringPickUp_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.openS
 
 A bidirectional block implementing a "generic" string with selectable
 excitation position and stiffness. It also has a built-in pickup whose
-position can be independenly selected. The only constraint is that the
-pickup has to be placed before the excitation position.
+position can be independently selected. The only constraint is that the
+pickup has to be placed after the excitation position.
 
 #### Usage
 
@@ -938,9 +938,9 @@ Where:
 
 * `length`: the length of the string in meters
 * `stiffness`: the stiffness of the string (0-1) (1 for max stiffness)
-* `pluckPosition`: pluck position on the string (0-1) (1 is bottom)
-* `pickupPosition`: position of the pickup between the top of the string
-and the excitation position (0-1) (1 is excitation position)
+* `pluckPosition`: pluck position between the top of the string and the
+pickup (0-1) (1 for same as pickup position)
+* `pickupPosition`: position of the pickup on the string (0-1) (1 is bottom)
 * `excitation`: the excitation signal
 
 #### Example
@@ -961,7 +961,7 @@ openStringPickDown_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.ope
 
 ### `(pm.)ksReflexionFilter`
 
-The "typical" one-zero Karplus-strong feedforward reflexion filter. This
+The "typical" one-zero Karplus-Strong feedforward reflexion filter. This
 filter will be typically used in a termination (see below).
 
 #### Usage
@@ -1040,7 +1040,7 @@ lStringRigidTermination_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : p
 ### `(pm.)elecGuitarBridge`
 
 Bidirectional block implementing a simple electric guitar bridge. This
-block is based on [`bridgeFilter`](#bridgeFilter). The bridge doesn't
+block is based on [`bridgeFilter`](#pmbridgefilter). The bridge doesn't
 implement transmittance since it is not meant to be connected to a
 body (unlike acoustic guitar). It also partially sets the resonance
 duration of the string with the nuts used on the other side.
@@ -1069,8 +1069,8 @@ elecGuitarBridge_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.elecG
 ### `(pm.)elecGuitarNuts`
 
 Bidirectional block implementing a simple electric guitar nuts. This
-block is based on [`bridgeFilter`](#bridgeFilter) and does essentially
-the same thing as [`elecGuitarBridge`](#elecguitarbridge), but on the
+block is based on [`bridgeFilter`](#pmbridgefilter) and does essentially
+the same thing as [`elecGuitarBridge`](#pmelecguitarbridge), but on the
 other side of the chain. It also partially sets the resonance duration of
 the string with the bridge used on the other side.
 
@@ -1098,8 +1098,8 @@ elecGuitarNuts_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.elecGui
 ### `(pm.)guitarBridge`
 
 Bidirectional block implementing a simple acoustic guitar bridge. This
-bridge damps more hight frequencies than
-[`elecGuitarBridge`](#elecguitarbridge) and implements a transmittance
+bridge damps more high frequencies than
+[`elecGuitarBridge`](#pmelecguitarbridge) and implements a transmittance
 filter. It also partially sets the resonance duration of the string with
 the nuts used on the other side.
 
@@ -1127,8 +1127,8 @@ guitarBridge_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.guitarBri
 ### `(pm.)guitarNuts`
 
 Bidirectional block implementing a simple acoustic guitar nuts. This
-nuts damps more hight frequencies than
-[`elecGuitarNuts`](#elecguitarnuts) and implements a transmittance
+nuts damps more high frequencies than
+[`elecGuitarNuts`](#pmelecguitarnuts) and implements a transmittance
 filter. It also partially sets the resonance duration of the string with
 the bridge used on the other side.
 
@@ -1212,7 +1212,7 @@ ks_test = pm.ks(0.9, 0.3, pm.impulseExcitation(button("pm.ks/gate")));
 
 ### `(pm.)ks_ui_MIDI`
 
-Ready-to-use, MIDI-enabled Karplus-Strong string with buil-in UI.
+Ready-to-use, MIDI-enabled Karplus-Strong string with built-in UI.
 
 #### Usage
 
@@ -1260,7 +1260,7 @@ elecGuitarModel_test = pm.elecGuitarModel(0.9, 0.3, 0.8, pm.impulseExcitation(bu
 ### `(pm.)elecGuitar`
 
 A simple electric guitar model with steel strings (based on
-[`elecGuitarModel`](#elecguitarmodel)) implementing an excitation
+[`elecGuitarModel`](#pmelecguitarmodel)) implementing an excitation
 model.
 This model implements a single string. Additional strings should be created
 by making a polyphonic application out of this function.
@@ -1364,7 +1364,7 @@ guitarModel_test = pm.guitarModel(0.9, 0.25, pm.impulseExcitation(button("pm.gui
 ### `(pm.)guitar`
 
 A simple acoustic guitar model with steel strings (based on
-[`guitarModel`](#guitarmodel)) implementing an excitation model.
+[`guitarModel`](#pmguitarmodel)) implementing an excitation model.
 This model implements a single string. Additional strings should be created
 by making a polyphonic application out of this function.
 
@@ -1440,7 +1440,7 @@ nylonGuitarModel_test = pm.nylonGuitarModel(0.9, 0.25, pm.impulseExcitation(butt
 ### `(pm.)nylonGuitar`
 
 A simple acoustic guitar model with nylon strings (based on
-[`nylonGuitarModel`](#nylonguitarmodel)) implementing an excitation model.
+[`nylonGuitarModel`](#pmnylonguitarmodel)) implementing an excitation model.
 This model implements a single string. Additional strings should be created
 by making a polyphonic application out of this function.
 
@@ -1516,7 +1516,7 @@ modeInterpRes_test = os.tosc(110) : pm.modeInterpRes(20, 1.0, 1.5);
 ### `(pm.)modularInterpBody`
 
 Bidirectional block implementing a modular string instrument resonator 
-(see [`modeInterpRes`](#pm.modeinterpres)).
+(see [`modeInterpRes`](#pmmodeinterpres)).
 
 #### Usage
 
@@ -1548,7 +1548,7 @@ modularInterpBody_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.modu
 ### `(pm.)modularInterpStringModel`
 
 String instrument model with a modular body (see 
-[`modeInterpRes`](#pm.modeinterpres) and 
+[`modeInterpRes`](#pmmodeinterpres) and 
 [https://ccrma.stanford.edu/~rmichon/3dPrintingModeling/](https://ccrma.stanford.edu/~rmichon/3dPrintingModeling/)).
 
 #### Usage
@@ -1577,7 +1577,7 @@ modularInterpStringModel_test = pm.modularInterpStringModel(0.9, 0.3, 1.0, 1.5, 
 ### `(pm.)modularInterpInstr`
 
 String instrument with a modular body (see 
-[`modeInterpRes`](#pm.modeinterpres) and 
+[`modeInterpRes`](#pmmodeinterpres) and 
 [https://ccrma.stanford.edu/~rmichon/3dPrintingModeling/](https://ccrma.stanford.edu/~rmichon/3dPrintingModeling/)).
 
 #### Usage
@@ -1592,7 +1592,7 @@ Where:
 * `pluckPosition`: pluck position (0-1) (1 is on the bridge)
 * `shape`: shape of the resonator (0: square, 1: square with rounded corners, 2: round)
 * `scale`: scale of the resonator (0: small, 1: medium, 2: large)
-* `gain`: of the string excitation
+* `gain`: gain of the string excitation
 * `tapBody`: send an impulse in the body of the instrument where the string is connected (1 for on, 0 for off)
 * `triggerString`: trigger signal for the string (1 for on, 0 for off)
 
@@ -1607,7 +1607,7 @@ modularInterpInstr_test = pm.modularInterpInstr(0.9, 0.3, 1.0, 1.5, 0.8, button(
 ### `(pm.)modularInterpInstr_ui_MIDI`
 
 Ready-to-use MIDI-enabled string instrument with a modular body (see 
-[`modeInterpRes`](#pm.modeinterpres) and 
+[`modeInterpRes`](#pmmodeinterpres) and 
 [https://ccrma.stanford.edu/~rmichon/3dPrintingModeling/](https://ccrma.stanford.edu/~rmichon/3dPrintingModeling/))
 with built-in UI.
 
@@ -1658,7 +1658,7 @@ bowTable_test = os.tosc(220) : pm.bowTable(0.4, 3);
 
 ### `(pm.)violinBowTable`
 
-Violin bow table based on [`bowTable`](#bowtable).
+Violin bow table based on [`bowTable`](#pmbowtable).
 
 #### Usage
 
@@ -1682,7 +1682,7 @@ violinBowTable_test = pm.violinBowTable(0.4, 0.1);
 ### `(pm.)bowInteraction`
 
 Bidirectional block implementing the interaction of a bow in a
-[`chain`](#chain).
+[`chain`](#pmchain).
 
 #### Usage
 
@@ -1777,7 +1777,7 @@ violinBowedString_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.viol
 ### `(pm.)violinNuts`
 
 Bidirectional block implementing simple violin nuts. This function is
-based on [`bridgeFilter`](#bridgefilter).
+based on [`bridgeFilter`](#pmbridgefilter).
 
 #### Usage
 
@@ -1803,7 +1803,7 @@ violinNuts_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.violinNuts;
 ### `(pm.)violinBridge`
 
 Bidirectional block implementing a simple violin bridge. This function is
-based on [`bridgeFilter`](#bridgefilter).
+based on [`bridgeFilter`](#pmbridgefilter).
 
 #### Usage
 
@@ -1925,7 +1925,7 @@ this section can be used in a bidirectional chain.
 
 ### `(pm.)openTube`
 
-A tube segment without terminations (same as [`stringSegment`](#stringsegment)).
+A tube segment without terminations (same as [`stringSegment`](#pmstringsegment)).
 
 #### Usage
 
@@ -2005,7 +2005,7 @@ fluteJetTable_test = os.tosc(220) : pm.fluteJetTable;
 ### `(pm.)brassLipsTable`
 
 Simple brass lips/mouthpiece table. Since this implementation is very basic
-and that the lips and tube of the instrument are coupled to each other, the
+and the lips and tube of the instrument are coupled to each other, the
 length of that tube must be provided here. The lip resonance is realized
 with `fi.tf2_tpt`, which stays accurate in single precision at low
 frequencies and finite when the tube length or the lip tension moves. It has
@@ -2043,7 +2043,7 @@ brassLipsTable_audio_modulated_test = 0.1*no.noise : pm.brassLipsTable(340/fc, 0
 
 ### `(pm.)clarinetReed`
 
-Clarinet reed based on [`reedTable`](#reedtable) with controllable
+Clarinet reed based on [`reedTable`](#pmreedtable) with controllable
 stiffness.
 
 #### Usage
@@ -2081,7 +2081,7 @@ _,_,_ : clarinetMouthPiece(reedStiffness,pressure) : _,_,_
 Where:
 
 * `pressure`: the pressure of the air flow (DC) created by the virtual performer (0-1).
-This can also be any kind of signal that will directly injected in the mouthpiece
+This can also be any kind of signal that will be directly injected in the mouthpiece
 (e.g., breath noise, etc.).
 * `reedStiffness`: reed stiffness (0-1)
 
@@ -2117,7 +2117,7 @@ Where:
 * `tubeLength`: length in meters of the tube connected to the mouthpiece
 * `lipsTension`: tension of the lips (0-1) (default: 0.5)
 * `pressure`: the pressure of the air flow (DC) created by the virtual performer (0-1).
-This can also be any kind of signal that will directly injected in the mouthpiece
+This can also be any kind of signal that will be directly injected in the mouthpiece
 (e.g., breath noise, etc.).
 
 #### Example
@@ -2139,7 +2139,7 @@ brassLips_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.brassLips(0.
 
 Bidirectional block implementing a flute embouchure as well as the various
 interactions happening with traveling waves. This element is ready to be
-plugged between tubes segments...
+plugged between tube segments...
 
 #### Usage
 
@@ -2151,7 +2151,7 @@ Where:
 
 * `pressure`: the pressure of the air flow (DC) created by the virtual
 performer (0-1).
-This can also be any kind of signal that will directly injected in the
+This can also be any kind of signal that will be directly injected in the
 mouthpiece (e.g., breath noise, etc.).
 
 #### Example
@@ -2171,7 +2171,7 @@ fluteEmbouchure_test = 0.25, -0.15, 0.05 : pm.fluteEmbouchure(0.5);
 ### `(pm.)wBell`
 
 Generic wind instrument bell bidirectional block that should be placed at
-the end of a [`chain`](#chain).
+the end of a [`chain`](#pmchain).
 
 #### Usage
 
@@ -2270,7 +2270,7 @@ Where:
 
 * `tubeLength`: the length of the tube in meters
 * `pressure`: the pressure of the air flow created by the virtual performer (0-1).
-This can also be any kind of signal that will directly injected in the mouthpiece
+This can also be any kind of signal that will be directly injected in the mouthpiece
 (e.g., breath noise, etc.).
 * `reedStiffness`: reed stiffness (0-1)
 * `bellOpening`: the opening of bell (0-1)
@@ -2285,7 +2285,7 @@ clarinetModel_test = pm.clarinetModel(0.9, 0.4, 0.3, 0.2);
 
 ### `(pm.)clarinetModel_ui`
 
-Same as [`clarinetModel`](#clarinetModel) but with a built-in UI. This function
+Same as [`clarinetModel`](#pmclarinetmodel) but with a built-in UI. This function
 doesn't implement a virtual "blower", thus `pressure` remains an argument here.
 
 #### Usage
@@ -2311,7 +2311,7 @@ clarinetModel_ui_test = pm.clarinetModel_ui(0.9);
 ### `(pm.)clarinet_ui`
 
 Ready-to-use clarinet physical model with built-in UI based on
-[`clarinetModel`](#clarinetmodel).
+[`clarinetModel`](#pmclarinetmodel).
 
 #### Usage
 
@@ -2365,7 +2365,7 @@ at 0.5, the instrument sounds at `l2f(tubeLength)` (pass `f2l(freq)` to play `fr
 * `lipsTension`: tension of the lips (0-1) (default: 0.5)
 * `mute`: mute opening at the end of the instrument (0-1) (default: 0.5)
 * `pressure`: the pressure of the air flow created by the virtual performer (0-1).
-This can also be any kind of signal that will directly injected in the mouthpiece
+This can also be any kind of signal that will be directly injected in the mouthpiece
 (e.g., breath noise, etc.).
 
 #### Test
@@ -2378,7 +2378,7 @@ brassModel_test = pm.brassModel(0.9, 0.4, 0.2, 0.6);
 
 ### `(pm.)brassModel_ui`
 
-Same as [`brassModel`](#brassModel) but with a built-in UI. This function
+Same as [`brassModel`](#pmbrassmodel) but with a built-in UI. This function
 doesn't implement a virtual "blower", thus `pressure` remains an argument here.
 
 #### Usage
@@ -2404,7 +2404,7 @@ brassModel_ui_test = pm.brassModel_ui(0.4);
 ### `(pm.)brass_ui`
 
 Ready-to-use brass instrument physical model with built-in UI based on
-[`brassModel`](#brassmodel).
+[`brassModel`](#pmbrassmodel).
 
 #### Usage
 
@@ -2455,7 +2455,7 @@ Where:
 `l2f(tubeLength)` (pass `f2l(freq)` to play `freq`)
 * `mouthPosition`: position of the mouth on the embouchure (0-1) (default: 0.5)
 * `pressure`: the pressure of the air flow created by the virtual performer (0-1).
-This can also be any kind of signal that will directly injected in the mouthpiece
+This can also be any kind of signal that will be directly injected in the mouthpiece
 (e.g., breath noise, etc.).
 
 #### Test
@@ -2468,7 +2468,7 @@ fluteModel_test = pm.fluteModel(0.9, 0.5, 0.9);
 
 ### `(pm.)fluteModel_ui`
 
-Same as [`fluteModel`](#fluteModel) but with a built-in UI. This function
+Same as [`fluteModel`](#pmflutemodel) but with a built-in UI. This function
 doesn't implement a virtual "blower", thus `pressure` remains an argument here.
 
 #### Usage
@@ -2495,7 +2495,7 @@ fluteModel_ui_test = pm.fluteModel_ui(0.9 + 0.01*no.noise);
 ### `(pm.)flute_ui`
 
 Ready-to-use flute physical model with built-in UI based on
-[`fluteModel`](#flutemodel).
+[`fluteModel`](#pmflutemodel).
 
 #### Usage
 
@@ -2529,7 +2529,7 @@ flute_ui_MIDI_test = pm.flute_ui_MIDI;
 
 ## Exciters
 
-Various kind of excitation signal generators.
+Various kinds of excitation signal generators.
 
 ----
 
@@ -2607,7 +2607,7 @@ strike(exPos,sharpness,gain,gate) : _
 
 Where:
 
-* `exPos`: excitation position wiht 0: for max low freqs and 1: for max high
+* `exPos`: excitation position with 0: for max low freqs and 1: for max high
 freqs. So, on membrane for example, 0 would be the middle and 1 the edge
 * `sharpness`: sharpness of the attack and release (0-1)
 * `gain`: gain of the excitation
@@ -2690,7 +2690,7 @@ blower_test = pm.blower(0.5, 0.05, 2000, 5, 0.2);
 
 ### `(pm.)blower_ui`
 
-Same as [`blower`](#blower) but with a built-in UI. The pressure defaults to
+Same as [`blower`](#pmblower) but with a built-in UI. The pressure defaults to
 0.9, where `clarinet_ui`, `brass_ui` and `flute_ui` all sound: they play as
 soon as they run, 0 silences them.
 
@@ -2733,7 +2733,7 @@ excitation : djembeModel(freq)
 Where:
 
 * `excitation`: excitation signal
-* `freq`: fundamental frequency of the bar
+* `freq`: fundamental frequency of the model
 
 #### Test
 ```
@@ -2801,7 +2801,7 @@ This model was generated using
 `mesh2faust` from a 3D CAD model of a marimba tone bar
 (`libraries/modalmodels/marimbaBar`). The corresponding CAD model is that
 of a C2 tone bar (original fundamental frequency: ~65Hz). While
-`marimbaBarModel` allows to translate the harmonic content of the generated
+`marimbaBarModel` allows translating the harmonic content of the generated
 sound by providing a frequency (`freq`), mode transposition has limits and
 the model will sound less and less like a marimba tone bar as it
 diverges from C2. To make an accurate model of a marimba, we'd want to have
@@ -2809,7 +2809,7 @@ an independent model for each bar...
 
 This model contains 5 excitation positions going linearly from the center
 bottom to the center top of the bar. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 #### Usage
 
@@ -2862,8 +2862,8 @@ marimbaResTube_test = os.impulse : pm.marimbaResTube(0.5);
 ### `(pm.)marimbaModel`
 
 Simple marimba physical model implementing a single tone bar connected to
-tube. This model is scalable and can be adapted to any size of bar/tube
-(see [`marimbaBarModel`](#marimbabarmodel) to know more about the
+a tube. This model is scalable and can be adapted to any size of bar/tube
+(see [`marimbaBarModel`](#pmmarimbabarmodel) to know more about the
 limitations of this type of system).
 
 #### Usage
@@ -2890,8 +2890,8 @@ marimbaModel_test = os.impulse : pm.marimbaModel(220, 2);
 ### `(pm.)marimba`
 
 Simple marimba physical model implementing a single tone bar connected to
-tube. This model is scalable and can be adapted to any size of bar/tube
-(see [`marimbaBarModel`](#marimbabarmodel) to know more about the
+a tube. This model is scalable and can be adapted to any size of bar/tube
+(see [`marimbaBarModel`](#pmmarimbabarmodel) to know more about the
 limitations of this type of system).
 
 This function also implements a virtual exciter to drive the model.
@@ -2909,7 +2909,7 @@ Where:
 * `strikeCutoff`: cutoff frequency of the strike generator (recommended: ~7000 Hz)
 * `strikeSharpness`: sharpness of the strike (recommended: ~0.25)
 * `gain`: gain of the strike (0-1)
-* `trigger`: signal (0: off, 1: on)
+* `trigger`: trigger signal (0: off, 1: on)
 
 #### Test
 ```
@@ -2925,8 +2925,8 @@ marimba_test = pm.marimba(220, 0.4, 7000, 0.5, 0.8, ba.pulsen(1, int(ma.SR/4)));
 
 Simple MIDI controllable marimba physical model with built-in UI
 implementing a single tone bar connected to
-tube. This model is scalable and can be adapted to any size of bar/tube
-(see [`marimbaBarModel`](#marimbabarmodel) to know more about the
+a tube. This model is scalable and can be adapted to any size of bar/tube
+(see [`marimbaBarModel`](#pmmarimbabarmodel) to know more about the
 limitations of this type of system).
 
 #### Usage
@@ -2955,7 +2955,7 @@ Model height is 301 mm.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 #### Usage
 
@@ -2992,7 +2992,7 @@ Model height is 301 mm.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 This function also implements a virtual exciter to drive the model.
 
@@ -3008,7 +3008,7 @@ Where:
 * `strikeCutoff`: cutoff frequency of the strike generator (recommended: ~7000 Hz)
 * `strikeSharpness`: sharpness of the strike (recommended: ~0.25)
 * `gain`: gain of the strike (0-1)
-* `trigger`: signal (0: off, 1: on)
+* `trigger`: trigger signal (0: off, 1: on)
 
 #### Test
 ```
@@ -3050,7 +3050,7 @@ Model height is 1 m.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 #### Usage
 
@@ -3088,7 +3088,7 @@ Model height is 1 m.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 This function also implements a virtual exciter to drive the model.
 
@@ -3104,7 +3104,7 @@ Where:
 * `strikeCutoff`: cutoff frequency of the strike generator (recommended: ~7000 Hz)
 * `strikeSharpness`: sharpness of the strike (recommended: ~0.25)
 * `gain`: gain of the strike (0-1)
-* `trigger`: signal (0: off, 1: on)
+* `trigger`: trigger signal (0: off, 1: on)
 
 #### Test
 ```
@@ -3146,7 +3146,7 @@ Model height is 1 m.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 #### Usage
 
@@ -3184,7 +3184,7 @@ Model height is 1 m.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 This function also implements a virtual exciter to drive the model.
 
@@ -3199,7 +3199,7 @@ Where:
 * `strikeCutoff`: cutoff frequency of the strike generator (recommended: ~7000 Hz)
 * `strikeSharpness`: sharpness of the strike (recommended: ~0.25)
 * `gain`: gain of the strike (0-1)
-* `trigger`: signal (0: off, 1: on)
+* `trigger`: trigger signal (0: off, 1: on)
 
 #### Test
 ```
@@ -3241,7 +3241,7 @@ Model height is 1 m.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 #### Usage
 
@@ -3279,7 +3279,7 @@ Model height is 1 m.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 This function also implements a virtual exciter to drive the model.
 
@@ -3295,7 +3295,7 @@ Where:
 * `strikeCutoff`: cutoff frequency of the strike generator (recommended: ~7000 Hz)
 * `strikeSharpness`: sharpness of the strike (recommended: ~0.25)
 * `gain`: gain of the strike (0-1)
-* `trigger`: signal (0: off, 1: on)
+* `trigger`: trigger signal (0: off, 1: on)
 
 #### Test
 ```
@@ -3337,7 +3337,7 @@ Model height is 2 m.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 #### Usage
 
@@ -3375,7 +3375,7 @@ Model height is 2 m.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 This function also implements a virtual exciter to drive the model.
 
@@ -3391,7 +3391,7 @@ Where:
 * `strikeCutoff`: cutoff frequency of the strike generator (recommended: ~7000 Hz)
 * `strikeSharpness`: sharpness of the strike (recommended: ~0.25)
 * `gain`: gain of the strike (0-1)
-* `trigger`: signal (0: off, 1: on)
+* `trigger`: trigger signal (0: off, 1: on)
 
 #### Test
 ```
@@ -3432,7 +3432,7 @@ Model height is 1.8 m.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 #### Usage
 
@@ -3469,7 +3469,7 @@ Model height is 1.8 m.
 
 This model contains 7 excitation positions going linearly from the
 bottom to the top of the bell. Obviously, a model with more excitation
-position could be regenerated using `mesh2faust`.
+positions could be regenerated using `mesh2faust`.
 
 This function also implements a virtual exciter to drive the model.
 
@@ -3753,7 +3753,7 @@ Where:
 The envelope filter has two real poles, `exp(-sw*pi/SR)` (rise) and
 `exp(-bw*pi/SR)` (decay), both close to 1. It is computed as two one-pole
 sections in cascade: a direct-form biquad with the same poles drifts in single
-precision, with float/double level gaps up to 1.3e-2 at 192 kHz for a 800 Hz
+precision, with float/double level gaps up to 1.3e-2 at 192 kHz for an 800 Hz
 formant of 80 Hz bandwidth, against 2.3e-6 for the cascade. Its gain at DC,
 `(1-u1)(1-u2)`, is computed as that product rather than as `1+a1+a2`.
 
@@ -3840,7 +3840,7 @@ fofCycle_test = ba.pulse(int(ma.SR/110)) : pm.fofCycle(800, 80, 200, 0.5, 3);
 
 FOF implementation where time-varying filter parameter
 noise is mitigated by lowpass filtering the filter
-parameters `bw` and `a` with [smooth](#smooth).
+parameters `bw` and `sw` with [smooth](signals.md#sismooth).
 
 #### Usage
 
@@ -3869,11 +3869,11 @@ fofSmooth_test = ba.pulse(int(ma.SR/110)) : pm.fofSmooth(800, 80, 200, 0.5, 0.2)
 ### `(pm.)formantFilterFofCycle`
 
 Formant filter based on a single FOF filter.
-Formant parameters are linearly interpolated allowing to go smoothly from
+Formant parameters are linearly interpolated allowing one to go smoothly from
 one vowel to another. A cycle of `n` fof filters with sample-and-hold is
 used so that the fof filter parameters can be varied in realtime.
 This technique is more robust but more computationally expensive than
-[`formantFilterFofSmooth`](#formantFilterFofSmooth). Voice type can be
+[`formantFilterFofSmooth`](#pmformantfilterfofsmooth). Voice type can be
 selected but must correspond to
 the frequency range of the provided source to be realistic.
 
@@ -3905,7 +3905,7 @@ formantFilterFofCycle_test = (os.tosc(110) : pm.formantFilterFofCycle(1, 1, 5, 1
 ### `(pm.)formantFilterFofSmooth`
 
 Formant filter based on a single FOF filter.
-Formant parameters are linearly interpolated allowing to go smoothly from
+Formant parameters are linearly interpolated allowing one to go smoothly from
 one vowel to another. FOF filter parameters are lowpass filtered
 to mitigate possible noise from varying them in realtime.
 Voice type can be selected but must correspond to
@@ -3923,7 +3923,7 @@ Where:
           3: soprano, 4: tenor)
 * `vowel`: the vowel (0: a, 1: e, 2: i, 3: o, 4: u)
 * `nFormants`: number of formant regions in frequency domain, typically 5
-* `i`: formant number (i.e. 1 - 5) used to index formant data value arrays
+* `i`: formant number (i.e. 0 - 4) used to index formant data value arrays
 * `freq`: fundamental frequency of excitation signal. Used to calculate
 rise time of envelope
 
@@ -3939,7 +3939,7 @@ formantFilterFofSmooth_test = os.tosc(110) : pm.formantFilterFofSmooth(0, 0, 5, 
 ### `(pm.)formantFilterBP`
 
 Formant filter based on a single resonant bandpass filter.
-Formant parameters are linearly interpolated allowing to go smoothly from
+Formant parameters are linearly interpolated allowing one to go smoothly from
 one vowel to another. Voice type can be selected but must correspond to
 the frequency range of the provided source to be realistic.
 
@@ -3970,7 +3970,7 @@ formantFilterBP_test = os.tosc(110) : pm.formantFilterBP(0, 0, 5, 0, 200);
 
 Formant filterbank which can use different types of filterbank
 functions and different excitation signals. Formant parameters are
-linearly interpolated allowing to go smoothly from one vowel to another.
+linearly interpolated allowing one to go smoothly from one vowel to another.
 Voice type can be selected but must correspond to the frequency range
 of the provided source to be realistic.
 
@@ -3984,8 +3984,8 @@ Where:
 
 * `voiceType`: the voice type (0: alto, 1: bass, 2: countertenor, 3: soprano, 4: tenor)
 * `vowel`: the vowel (0: a, 1: e, 2: i, 3: o, 4: u)
-* `formantGen`: the specific formant filterbank function
- (i.e. FormantFilterbankBP, FormantFilterbankFof,...)
+* `formantGen`: the specific formant filter function
+ (e.g. formantFilterBP, formantFilterFofCycle, formantFilterFofSmooth)
 * `freq`: fundamental frequency of excitation signal. Needed for FOF
  version to calculate rise time of envelope
 
@@ -4001,7 +4001,7 @@ formantFilterbank_test = os.tosc(110) : pm.formantFilterbank(0, 0, pm.formantFil
 ### `(pm.)formantFilterbankFofCycle`
 
 Formant filterbank based on a bank of fof filters.
-Formant parameters are linearly interpolated allowing to go smoothly from
+Formant parameters are linearly interpolated allowing one to go smoothly from
 one vowel to another. Voice type can be selected but must correspond to
 the frequency range of the provided source to be realistic.
 
@@ -4030,7 +4030,7 @@ formantFilterbankFofCycle_test = (os.tosc(110) : pm.formantFilterbankFofCycle(1,
 ### `(pm.)formantFilterbankFofSmooth`
 
 Formant filterbank based on a bank of fof filters.
-Formant parameters are linearly interpolated allowing to go smoothly from
+Formant parameters are linearly interpolated allowing one to go smoothly from
 one vowel to another. Voice type can be selected but must correspond to
 the frequency range of the provided source to be realistic.
 
@@ -4060,7 +4060,7 @@ formantFilterbankFofSmooth_test = os.tosc(110) : pm.formantFilterbankFofSmooth(0
 ### `(pm.)formantFilterbankBP`
 
 Formant filterbank based on a bank of resonant bandpass filters.
-Formant parameters are linearly interpolated allowing to go smoothly from
+Formant parameters are linearly interpolated allowing one to go smoothly from
 one vowel to another. Voice type can be selected but must correspond to
 the frequency range of the provided source to be realistic.
 
@@ -4089,9 +4089,9 @@ formantFilterbankBP_test = os.tosc(110) : pm.formantFilterbankBP(0, 0, 200);
 
 Simple formant/vocal synthesizer based on a source/filter model. The `source`
 and `filterbank` must be specified by the user. `filterbank` must take the same
-input parameters as [`formantFilterbank`](#formantFilterbank) (`BP`/`FofCycle`
+input parameters as [`formantFilterbank`](#pmformantfilterbank) (`BP`/`FofCycle`
 /`FofSmooth`).
-Formant parameters are linearly interpolated allowing to go smoothly from
+Formant parameters are linearly interpolated allowing one to go smoothly from
 one vowel to another. Voice type can be selected but must correspond to
 the frequency range of the synthesized voice to be realistic.
 
@@ -4126,7 +4126,7 @@ SFFormantModel_test = pm.SFFormantModel(0, 0, 0.2, 220, 0.7, os.lf_imptrain(220)
 
 Simple formant/vocal synthesizer based on a source/filter model. The source
 is just a periodic impulse and the "filter" is a bank of FOF filters.
-Formant parameters are linearly interpolated allowing to go smoothly from
+Formant parameters are linearly interpolated allowing one to go smoothly from
 one vowel to another. Voice type can be selected but must correspond to
 the frequency range of the synthesized voice to be realistic. This model
 does not work with noise in the source signal, so `exType` has been removed
@@ -4157,7 +4157,7 @@ SFFormantModelFofCycle_test = pm.SFFormantModelFofCycle(0, 0, 220, 0.7);
 
 Simple formant/vocal synthesizer based on a source/filter model. The source
 is just a periodic impulse and the "filter" is a bank of FOF filters.
-Formant parameters are linearly interpolated allowing to go smoothly from
+Formant parameters are linearly interpolated allowing one to go smoothly from
 one vowel to another. Voice type can be selected but must correspond to
 the frequency range of the synthesized voice to be realistic.
 
@@ -4180,7 +4180,7 @@ pm = library("physmodels.lib");
 ba = library("basics.lib");
 ma = library("maths.lib");
 SFFormantModelFofSmooth_test = pm.SFFormantModelFofSmooth(0, 0, 220, 0.7);
-SFFormantModelFofSmooth_modulated_test = pm.SFFormantModelFofSmooth(4, 4*tri, 220, 0.7) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+SFFormantModelFofSmooth_modulated_test = pm.SFFormantModelFofSmooth(4, 3.99*tri, 220, 0.7) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 ```
 
 ----
@@ -4189,7 +4189,7 @@ SFFormantModelFofSmooth_modulated_test = pm.SFFormantModelFofSmooth(4, 4*tri, 22
 
 Simple formant/vocal synthesizer based on a source/filter model. The source
 is just a sawtooth wave and the "filter" is a bank of resonant bandpass filters.
-Formant parameters are linearly interpolated allowing to go smoothly from
+Formant parameters are linearly interpolated allowing one to go smoothly from
 one vowel to another. Voice type can be selected but must correspond to
 the frequency range of the synthesized voice to be realistic.
 
@@ -4369,7 +4369,7 @@ allpassNL_test = no.multinoise(3) : *(0.25), *(-0.15), *(0.05) : pm.allpassNL(0.
 ### `(pm.)modalModel`
 
 
-Implement multiple resonance modes using resonant bandpass filters.
+Implements multiple resonance modes using resonant bandpass filters.
 
 #### Usage
 
@@ -4476,7 +4476,7 @@ c2 | a21
 c3 | a31 a32
 c4 | a41 a42 a43
 -------------------
-   | b1  b1  b3  b4
+   | b1  b2  b3  b4
 ```
 
 ```

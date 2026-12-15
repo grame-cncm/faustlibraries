@@ -637,7 +637,7 @@ probe_disabled_spectral_centroid_test = db[DEBUG=0;].probe_spectral_centroid(129
 
 ### `(db.)probe_multiband`
 
-Multi-band analyzer - outputs energy in N frequency bands.
+Multi-band analyzer - outputs energy in 8 frequency bands.
 Designed for STFT-like time-frequency analysis via time-series capture.
 
 #### Usage
@@ -818,7 +818,7 @@ probe_disabled_env_db_test = db[DEBUG=0;].probe_env_db(124, 1, 0.001, 0.1, mono)
 
 ### `(db.)probe_peak_hold`
 
-Peak hold probe - captures and holds peak value until reset.
+Peak hold probe - captures the peak value, which then decays over `decay_s`.
 Useful for measuring maximum amplitude reached.
 
 #### Usage
@@ -1025,7 +1025,7 @@ probe_disabled_sample_count_test = db[DEBUG=0;].probe_sample_count(144, 1, mono)
 
 ### `(db.)probe_time_ms`
 
-Time probe in milliseconds (wraps at ~16 seconds at 44.1kHz).
+Time probe in milliseconds (wraps at 16 seconds).
 
 #### Usage
 

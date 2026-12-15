@@ -20,7 +20,7 @@ os = library("oscillators.lib");
 pf = library("phaflangers.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Phaser and Flanger Library";
-declare version "1.1.4";
+declare version "1.1.5";
 
 //########################################################################################
 /************************************************************************
@@ -29,7 +29,7 @@ FAUST library file, JOS section
 Except where noted otherwise, The Faust functions below in this
 section are Copyright (C) 2003-2017 by Julius O. Smith III <jos@ccrma.stanford.edu>
 ([jos](http://ccrma.stanford.edu/~jos/)), and released under the
-(MIT-style) [STK-4.3](#stk-4.3-license) license.
+(MIT-style) [STK-4.3](https://github.com/grame-cncm/faustlibraries/blob/master/LICENSES/stk-4.3.0.md) license.
 
 All MarkDown comments in this section are Copyright 2016-2017 by Romain
 Michon and Julius O. Smith III, and are released under the
@@ -231,7 +231,7 @@ with {
 // * `depth`: effect strength between 0 and 1 (1 typical) (aka "intensity")
 //            when depth=2, "vibrato mode" is obtained (pure allpass chain)
 // * `fb`: feedback gain between -1 and 1 (0 typical)
-// * `invert`: 0 for normal, 1 to invert sign of flanging sum
+// * `invert`: 0 for normal, 1 to invert the sign of the allpass-chain signal
 //
 // #### Test
 // ```
@@ -280,7 +280,7 @@ with {               // depth=0 => direct-signal only
 // * `depth`: effect strength between 0 and 1 (1 typical) (aka "intensity")
 //            when depth=2, "vibrato mode" is obtained (pure allpass chain)
 // * `fb`: feedback gain between -1 and 1 (0 typical)
-// * `invert`: 0 for normal, 1 to invert sign of flanging sum
+// * `invert`: 0 for normal, 1 to invert the sign of the allpass-chain signal
 //
 // #### Test
 // ```

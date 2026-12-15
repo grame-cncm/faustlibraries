@@ -1,8 +1,8 @@
 //#################################### webaudio.lib ########################################
 // An implementation of the WebAudio API filters (https://www.w3.org/TR/webaudio/). Its official prefix is `wa`.
 //
-// This library implement WebAudio filters, using their C++ version as a starting point, 
-// taken from Mozilla Firefox implementation.
+// This library implements WebAudio filters, using their C++ version as a starting point, 
+// taken from the Mozilla Firefox implementation.
 //
 // The cutoff, detune included, is kept between 0.01 and 0.99 times the Nyquist
 // frequency, a limit the Web Audio API does not have: no `f0` below 220.5 Hz at
@@ -53,7 +53,7 @@ fi = library("filters.lib");
 declare name "Faust WebAudio Filters Library";
 declare author "GRAME";
 declare copyright "GRAME";
-declare version "1.1.3";
+declare version "1.1.4";
 declare license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
 
 //---------------------------`BiquadFilter`--------------------------------
@@ -349,7 +349,7 @@ bandpass2(f0, Q, dtune, x) = BiquadFilter(f0, 1, Q, dtune).bandpass2, x : fi.tf2
 
 //--------------`(wa.)notch2`--------------
 // Standard notch filter, also called a band-stop or band-rejection filter.
-// It is the opposite of a bandpass filter: frequencies outside the give range of frequencies 
+// It is the opposite of a bandpass filter: frequencies outside the given range of frequencies 
 // pass through, frequencies inside it are attenuated.
 //
 // #### Usage
@@ -523,6 +523,6 @@ lowshelf2(f0, gain, dtune, x) = BiquadFilter(f0, gain, 1, dtune).lowshelf2, x : 
 //
 // #### References
 //
-// <https://searchfox.org/mozilla-central/source/dom/media/webaudio/blink/Biquad.cpp#201>
+// * <https://searchfox.org/mozilla-central/source/dom/media/webaudio/blink/Biquad.cpp#201>
 //--------------------------------------
 highshelf2(f0, gain, dtune, x) = BiquadFilter(f0, gain, 1, dtune).highshelf2, x : fi.tf2;

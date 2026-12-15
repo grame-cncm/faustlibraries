@@ -253,7 +253,7 @@ locrian_sweep_test = qu.quantize(220, qu.locrian, f) with { P = int(ma.SR); f = 
 
 ### `(qu.)pentanat`
 
-List of the frequency ratios of the notes of the pythagorean tuning for the minor pentatonic scale.
+List of the frequency ratios of the notes of the Pythagorean tuning for the minor pentatonic scale.
 
 #### Usage
 ```
@@ -277,7 +277,7 @@ pentanat_sweep_test = qu.quantize(220, qu.pentanat, f) with { P = int(ma.SR); f 
 
 ### `(qu.)kumoi`
 
-List of the frequency ratios of the notes of the kumoijoshi, the japanese pentatonic scale.
+List of the frequency ratios of the notes of the kumoijoshi, the Japanese pentatonic scale.
 
 #### Usage
 ```

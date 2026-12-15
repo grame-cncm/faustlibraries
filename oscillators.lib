@@ -66,7 +66,7 @@ fi = library("filters.lib");
 si = library("signals.lib");
 
 declare name "Faust Oscillator Library";
-declare version "1.9.7";
+declare version "1.9.8";
 
 // This library contains platform specific constants
 pl = library("platform.lib");
@@ -252,7 +252,7 @@ with {
     // Faster but less accurate version
     incr(0) = incr_aux;
 
-    // To make sure that the incremental step is greater or equal to EPSILON or 
+    // To make sure that the incremental step is greater than or equal to EPSILON or 
     // less than or equal to -EPSILON to avoid numerical problems. 
     // A frequency of 0Hz can still be used to freeze the phasor.
     incr(1)= (freq != 0) * ba.if(freq < 0, min(-1.0 * ma.EPSILON, incr_aux), max(ma.EPSILON, incr_aux));
@@ -477,7 +477,7 @@ with {
 // Where:
 //
 // * `freq`: the frequency in Hz
-// * `phase`: the phase in radian
+// * `phase`: the phase in radians
 //
 // #### Test
 // ```
@@ -519,7 +519,7 @@ with {
 
 
 //-----------------------`(os.)osc`------------------------
-// Default sine wave oscillator (same as [oscsin](#oscsin)).
+// Default sine wave oscillator (same as [oscsin](#ososcsin)).
 // `osc` is a standard Faust function.
 //
 // #### Usage
@@ -705,7 +705,7 @@ FAUST library file, jos section
 Except where noted otherwise, The Faust functions below in this
 section are Copyright (C) 2003-2022 by Julius O. Smith III <jos@ccrma.stanford.edu>
 ([jos](http://ccrma.stanford.edu/~jos/)), and released under the
-(MIT-style) [STK-4.3](#stk-4.3-license) license.
+(MIT-style) [STK-4.3](https://github.com/grame-cncm/faustlibraries/blob/master/LICENSES/stk-4.3.0.md) license.
 
 The MarkDown comments in this section are Copyright 2016-2017 by Romain
 Michon and Julius O. Smith III, and are released under the
@@ -839,7 +839,7 @@ lf_squarewave(freq) = 2.0*lf_squarewavepos(freq) - 1.0;
 
 
 //--------`(os.)lf_trianglepos`----------
-// Positive unit-amplitude LF positive triangle wave.
+// Positive unit-amplitude LF triangle wave.
 //
 // #### Usage
 //
@@ -1463,7 +1463,7 @@ _saw2ptr_fix(freq) = y with {
 
 //----------------------`(os.)saw2dpw`---------------------
 // Alias-Suppressed Sawtooth Audio-Frequency Oscillator
-// using the Differentiated Polynomial Waveform (DWP) method.
+// using the Differentiated Polynomial Waveform (DPW) method.
 //
 // #### Usage
 //
@@ -1477,7 +1477,7 @@ _saw2ptr_fix(freq) = y with {
 //
 // This is the original Faust `saw2` function using the DPW method.
 // Since `saw2` is now defined as `saw2ptr`, the DPW version
-// is now available as `saw2dwp`.
+// is now available as `saw2dpw`.
 //
 // #### Test
 // ```
@@ -1498,7 +1498,7 @@ with {
 };
 
 //------------------`(os.)sawtooth`--------------------------------
-// Alias-suppressed aliasing-suppressed sawtooth oscillator, presently defined as `saw2`.
+// Alias-suppressed sawtooth oscillator, presently defined as `saw2`.
 // `sawtooth` is a standard Faust function.
 //
 // #### Usage
@@ -2146,14 +2146,14 @@ with {
 //    sin((n + 1) x) = 2 cos(x) sin(n x) - sin((n - 1) x)
 // ```
 //
-// Note that the calculation of the cosine/sine parts do not depend
+// Note that the calculation of the cosine/sine parts does not depend
 // on each other, so if you only need the sine part you can do:
 //
 // ```
 //    process = os.quadosc(F) : sidebands(vs) : !,_;
 // ```
 //
-// and the compiler will discard the half of the calculations.
+// and the compiler will discard half of the calculations.
 //-----------------------------------------------------------------------------
 sidebands(vs, c0,s0)
     = c0*vn(0),s0*vn(0), 1,c0, 0,s0
@@ -2231,7 +2231,7 @@ with {
 };
 
 //------------------------------`(os.)dsf`--------------------------------
-// An environment with sine/cosine oscsillators with exponentially decaying
+// An environment with sine/cosine oscillators with exponentially decaying
 // harmonics based on direct summation formula.
 //
 // #### Usage
@@ -2578,7 +2578,7 @@ released under LGPL, STK-4.3, MIT, BSD, or a similar FOSS license.
 //
 // * a set with a res parameter
 //
-// The "index oscillators" outputs a sine wave at index=0 and gets brighter with a higher index.
+// The "index oscillators" output a sine wave at index=0 and get brighter with a higher index.
 // There are two versions of the "index oscillators":
 //
 // * with P appended to the name: is phase aligned with `fund:sin`
@@ -2627,7 +2627,7 @@ CZsaw(fund, index) = CZ.sawChooseP(fund, index, 0);
 
 //----------`(os.)CZsawP`----------
 // Oscillator that mimics the Casio CZ saw oscillator,
-// with it's phase aligned to `fund:sin`.
+// with its phase aligned to `fund:sin`.
 // `CZsawP` is a standard Faust function.
 //
 // #### Usage
@@ -2661,7 +2661,7 @@ declare CZsawP licence "LicenseRef-STK-4.3";
 CZsawP(fund, index) = CZ.sawChooseP(fund, index, 1);
 
 //----------`(os.)CZsquare`----------
-// Oscillator that mimics the Casio CZ square oscillator
+// Oscillator that mimics the Casio CZ square oscillator.
 // `CZsquare` is a standard Faust function.
 //
 // #### Usage
@@ -2696,7 +2696,7 @@ CZsquare(fund, index) = CZ.squareChooseP(fund, index, 0);
 
 //----------`(os.)CZsquareP`----------
 // Oscillator that mimics the Casio CZ square oscillator,
-// with it's phase aligned to `fund:sin`.
+// with its phase aligned to `fund:sin`.
 // `CZsquareP` is a standard Faust function.
 //
 // #### Usage
@@ -2765,7 +2765,7 @@ CZpulse(fund, index) = CZ.pulseChooseP(fund, index, 0);
 
 //----------`(os.)CZpulseP`----------
 // Oscillator that mimics the Casio CZ pulse oscillator,
-// with it's phase aligned to `fund:sin`.
+// with its phase aligned to `fund:sin`.
 // `CZpulseP` is a standard Faust function.
 //
 // #### Usage
@@ -2834,7 +2834,7 @@ CZsinePulse(fund, index) = CZ.sinePulseChooseP(fund, index, 0);
 
 //----------`(os.)CZsinePulseP`----------
 // Oscillator that mimics the Casio CZ sine/pulse oscillator,
-// with it's phase aligned to `fund:sin`.
+// with its phase aligned to `fund:sin`.
 // `CZsinePulseP` is a standard Faust function.
 //
 // #### Usage
@@ -2903,7 +2903,7 @@ CZhalfSine(fund, index) = CZ.halfSineChooseP(fund, index, 0);
 
 //----------`(os.)CZhalfSineP`----------
 // Oscillator that mimics the Casio CZ half sine oscillator,
-// with it's phase aligned to `fund:sin`.
+// with its phase aligned to `fund:sin`.
 // `CZhalfSineP` is a standard Faust function.
 //
 // #### Usage
@@ -3005,7 +3005,7 @@ declare CZresTriangle licence "LicenseRef-STK-4.3";
 CZresTriangle(fund,res) = CZ.resTriangle(fund,res);
 
 //----------`(os.)CZresTrap`----------
-// Oscillator that mimics the Casio CZ resonant trapeze oscillator
+// Oscillator that mimics the Casio CZ resonant trapeze oscillator.
 // `CZresTrap` is a standard Faust function.
 //
 // #### Usage
@@ -3230,7 +3230,7 @@ with {
 
 // Deprecated backward-compatibility aliases, kept for one version and
 // scheduled for removal: the canonical names now carry the internal
-// underscore prefix (see CONTRIBUTING.md, "Variables and identifiers scoping").
+// underscore prefix (see doc/docs/contributing.md, "Variables and identifiers scoping").
 declare phasor_imp deprecated "internal machinery, renamed _phasor_imp";
 phasor_imp = _phasor_imp;
 declare phasor_table deprecated "internal machinery, renamed _phasor_table";

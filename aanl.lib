@@ -11,7 +11,7 @@
 // functions such as bounded and unbounded saturators.
 //
 // Due to their limited domains or ranges, some of these functions may not 
-// suitable for audio nonlinear processing or waveshaping, although
+// be suitable for audio nonlinear processing or waveshaping, although
 // they have been included for completeness. Some other functions,
 // for example, tan() and tanh(), are only available with first-order
 // antialiasing due to the complexity of the antiderivative of the 
@@ -50,7 +50,7 @@ ba = library("basics.lib");
 ma = library("maths.lib");
 
 declare name "Faust Antialiased Nonlinearities";
-declare version "1.6.2";
+declare version "1.6.3";
 
 //==============================Auxiliary Functions=======================================
 //========================================================================================
@@ -395,7 +395,7 @@ ADAA2(EPS, f, F1, F2, x) = T1 + T2
 // These antialiased saturators perform best with high-amplitude input
 // signals. If the input is only slightly saturated, hence producing
 // negligible aliasing, the trivial saturator may result in a better
-// overall output, as noise can be introduced by first and second ADAA
+// overall output, as noise can be introduced by first- and second-order ADAA
 // at low amplitudes. 
 //
 // Once determining the lowest saturation level for which the antialiased 
@@ -1506,7 +1506,7 @@ cosine2(x) = ADAA2(EPS, f, F1, F2, x)
 // First-order ADAA acos().
 //
 // The domain of this function is [-1.0; 1.0]; its theoretical range is
-// [π; 0.0].
+// [0.0; π].
 //
 // #### Usage
 // ```
@@ -1545,7 +1545,7 @@ arccos(x) = ADAA1(EPS, f, F1, x)
 // Second-order ADAA acos().
 //
 // The domain of this function is [-1.0; 1.0]; its theoretical range is 
-// [π; 0.0].
+// [0.0; π].
 //
 // Note that this function is not accurate for low-amplitude or low-frequency 
 // input signals. In that case, the first-order ADAA arccos() can be used.
@@ -1936,6 +1936,6 @@ atanh2(x) = ADAA2(EPS, f, F1, F2, x)
 
 // Deprecated backward-compatibility alias, kept for one version and
 // scheduled for removal: the canonical name now carries the internal
-// underscore prefix (see CONTRIBUTING.md, "Variables and identifiers scoping").
+// underscore prefix (see doc/docs/contributing.md, "Variables and identifiers scoping").
 declare clip deprecated "internal helper, renamed _clip";
 clip = _clip;

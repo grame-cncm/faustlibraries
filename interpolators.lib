@@ -16,9 +16,9 @@
 // * [Lagrange based interpolators](#lagrange-based-interpolators)
 // * [Misc functions](#misc-functions)
 //
-// The first four sections provide several basic interpolation functions, as well as interpolators
+// Sections 2 to 5 provide several basic interpolation functions, as well as interpolators
 // taking a `gen` circuit of N outputs producing values to be interpolated, triggered
-// by a `idv` read index signal. Two points and four points interpolations are implemented.
+// by an `idv` read index signal. Two points and four points interpolations are implemented.
 //
 // The `idv` parameter is to be used as a read index. In `-single` (= singleprecision) mode, 
 // a technique based on 2 signals with the pure integer index and a fractional part in the [0,1] 
@@ -161,7 +161,7 @@ ma = library("maths.lib");
 si = library("signals.lib");
 
 declare name "Faust Interpolator Library";
-declare version "1.7.0";
+declare version "1.7.1";
 
 // Produces 0 until the first trig, then 1 until the next trig (which outputs a 0 sample to reset), and so on
 _reset(trig) = hold * (trig <= trig')
@@ -358,7 +358,7 @@ doubleprecision quadprecision decrease_modulo(trig, step, length) = raise_modulo
 //
 // Where:
 //
-// * `dv`: in the fractional value in [0..1] range
+// * `dv`: is the fractional value in [0..1] range
 // * `v0`: is the first value
 // * `v1`: is the second value
 //
@@ -393,7 +393,7 @@ interpolate_linear(dv,v0,v1) = v0 + dv*(v1-v0);  // (faster than v0*(1-dv)+v1*dv
 //
 // Where:
 //
-// * `dv`: in the fractional value in [0..1] range
+// * `dv`: is the fractional value in [0..1] range
 // * `v0`: is the first value
 // * `v1`: is the second value
 //
@@ -421,7 +421,7 @@ interpolate_cosine(dv,v0,v1) = v0 + a2*(v1-v0) with { a2 = 0.5 * (1.0 - cos(dv*m
 // Logarithmic (exponential) interpolation between 2 values.
 // The output traces a constant-ratio (geometric) curve from `v0` to `v1`, so it is
 // the natural choice for perceptually even sweeps of quantities such as frequency or
-// amplitude. Both bounds must be strictly positive and have the same sign.
+// amplitude. Both bounds must be nonzero and have the same sign.
 // Used for pitch and frequency sweeps and for octave-spaced oscillator or filter
 // banks, where equal steps should mean equal pitch ratios rather than equal Hz.
 //
@@ -433,7 +433,7 @@ interpolate_cosine(dv,v0,v1) = v0 + a2*(v1-v0) with { a2 = 0.5 * (1.0 - cos(dv*m
 //
 // Where:
 //
-// * `dv`: in the fractional value in [0..1] range
+// * `dv`: is the fractional value in [0..1] range
 // * `v0`: is the first value (same sign as `v1`, != 0)
 // * `v1`: is the second value (same sign as `v0`, != 0)
 //
@@ -472,7 +472,7 @@ interpolate_logarithmic(dv,v0,v1) = v0*pow(v1/v0, dv);
 // Where:
 //
 // * `p`: the skew exponent (p > 0); 1 is linear, > 1 biases toward `v0`, < 1 toward `v1`
-// * `dv`: in the fractional value in [0..1] range
+// * `dv`: is the fractional value in [0..1] range
 // * `v0`: is the first value
 // * `v1`: is the second value
 //
@@ -518,7 +518,7 @@ interpolate_power(p,dv,v0,v1) = v0+(v1-v0)*pow(dv, p);
 // Where:
 //
 // * `k`: the curvature; > 0 clusters near `v0`, < 0 near `v1`, -> 0 approaches linear
-// * `dv`: in the fractional value in [0..1] range
+// * `dv`: is the fractional value in [0..1] range
 // * `v0`: is the first value
 // * `v1`: is the second value
 //
@@ -566,7 +566,7 @@ with {
 //
 // Where:
 //
-// * `dv`: in the fractional value in [0..1] range
+// * `dv`: is the fractional value in [0..1] range
 // * `v0`: is the first value
 // * `v1`: is the second value
 //
@@ -603,7 +603,7 @@ interpolate_smoothstep(dv,v0,v1) = v0+(v1-v0)*(dv*dv*(3.0-2.0*dv));
 //
 // Where:
 //
-// * `dv`: in the fractional value in [0..1] range
+// * `dv`: is the fractional value in [0..1] range
 // * `v0`: is the first value
 // * `v1`: is the second value
 //
@@ -641,7 +641,7 @@ interpolate_smootherstep(dv,v0,v1) = v0+(v1-v0)*(dv*dv*dv*(dv*(dv*6.0-15.0)+10.0
 //
 // Where:
 //
-// * `dv`: in the fractional value in [0..1] range
+// * `dv`: is the fractional value in [0..1] range
 // * `v0`: is the first frequency in Hz
 // * `v1`: is the second frequency in Hz
 //
@@ -675,7 +675,7 @@ interpolate_mel(dv,v0,v1) = ba.mel2hz(interpolate_linear(dv, ba.hz2mel(v0), ba.h
 //
 // Where:
 //
-// * `dv`: in the fractional value in [0..1] range
+// * `dv`: is the fractional value in [0..1] range
 // * `v0`: is the first value
 // * `v1`: is the second value
 // * `v2`: is the third value
@@ -856,7 +856,7 @@ interpolator_null(gen, idv) = interpolator_two_points(gen, idv, \(dv,v0,v1).(v0)
 //========================================================================================
 
 //-------`(it.)interpolator_four_points`----------
-// Generic interpolator on interpolator_four_points points (previous, current and two next indexes), assuming an increasing index.
+// Generic interpolator on four points (previous, current and two next indexes), assuming an increasing index.
 //
 // #### Usage
 //
@@ -971,7 +971,7 @@ nointerp = MAX_INTER-1;
 
 
 //-------`(it.)interpolator_select`----------
-// Generic configurable interpolator (with selector between in [0..3]). The value 3 is used for no interpolation.
+// Generic configurable interpolator (with a selector in [0..3]). The value 3 is used for no interpolation.
 //
 // #### Usage
 //
@@ -1140,7 +1140,7 @@ lagrangeCoeffs(N, xCoords, x) = par(n, N + 1, prod(k, N + 1, f(n, k)))
         f(n, k) = ((x - xVals(k)) * (n != k) + (n == k)) / 
                   ((xVals(n) - xVals(k)) + (n == k));
     };
-// The following definition for uniformely-spaced points interpolation is kept for back-compatibility
+// The following definition for uniformly-spaced points interpolation is kept for back-compatibility
 lagrange_h(N, x) = lagrangeCoeffs(N, xCoord, x)
     with {
         xCoord = par(i, N + 1, i);
@@ -1185,7 +1185,7 @@ lagrange_h(N, x) = lagrangeCoeffs(N, xCoord, x)
 //
 // which outputs ~1.938.
 //
-// Example: output the dashed curve showed on the Wikipedia page (top figure in <https://en.wikipedia.org/wiki/Lagrange_polynomial>):
+// Example: output the dashed curve shown on the Wikipedia page (top figure in <https://en.wikipedia.org/wiki/Lagrange_polynomial>):
 //
 // ```
 // N = 3;
@@ -1221,14 +1221,14 @@ declare lagrangeInterpolation copyright "Copyright (C) 2021 Dario Sanfilippo
     <sanfilippo.dario@gmail.com>";
 declare lagrangeInterpolation license "MIT";
 lagrangeInterpolation(N, xCoords, x) = si.dot(N + 1, lagrangeCoeffs(N, xCoords, x));
-// The following definition for uniformely-spaced points interpolation is kept for back-compatibility
+// The following definition for uniformly-spaced points interpolation is kept for back-compatibility
 lagrangeN(N, x) = si.dot(N + 1, lagrange_h(N, x));
 
 
 //-------`(it.)frdtable`--------------------------------------------
 //
 // Look-up circular table with Nth-order Lagrange interpolation for fractional
-// indexes. The index is wrapped-around and the table is cycles for an index
+// indexes. The index is wrapped-around and the table cycles for an index
 // span of size S, which is the table size in samples.
 //
 // #### Usage
@@ -1280,7 +1280,7 @@ frdtable(N, S, init, idx) =
 //-------`(it.)frwtable`--------------------------------------------
 //
 // Look-up updatable circular table with Nth-order Lagrange interpolation for
-// fractional indexes. The index is wrapped-around and the table is circular
+// fractional indexes. The index is wrapped-around and the table is circular, with
 // indexes ranging from 0 to S, which is the table size in samples.
 //
 // #### Usage
@@ -1351,7 +1351,7 @@ frwtable(N, S, init, w_idx, x, r_idx) =
 // * `to1`: the range's lower bound.
 // * `to2`: the range's upper bound.
 //
-// Note that having `from1` == `from2` in the mapping will cause a division by zero that has to be taken in account.
+// Note that having `from1` == `from2` in the mapping will cause a division by zero that has to be taken into account.
 //
 // #### Example test program
 // An oscillator remapped from [-1., 1.] to [100., 1000.]:
@@ -1373,6 +1373,6 @@ remap(from1, from2, to1, to2, x) = to1 + (x-from1)*(to2-to1)/(from2-from1);
 
 // Deprecated backward-compatibility alias, kept for one version and
 // scheduled for removal: the canonical name now carries the internal
-// underscore prefix (see CONTRIBUTING.md, "Variables and identifiers scoping").
+// underscore prefix (see doc/docs/contributing.md, "Variables and identifiers scoping").
 declare reset deprecated "internal helper, renamed _reset";
 reset = _reset;

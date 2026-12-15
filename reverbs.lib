@@ -5,7 +5,7 @@
 // It includes Schroeder, Moorer, Freeverb, and FDN-based designs. These modules can be used
 // for room simulation, spatialization, and creative ambience design in both mono and multichannel contexts.
 //
-// The Reverbs library is organized into 7 sections:
+// The Reverbs library is organized into 8 sections:
 //
 // * [Schroeder Reverberators](#schroeder-reverberators)
 // * [Feedback Delay Network (FDN) Reverberators](#feedback-delay-network-fdn-reverberators)
@@ -13,7 +13,8 @@
 // * [Dattorro Reverb](#dattorro-reverb)
 // * [JPverb and Greyhole Reverbs](#jpverb-and-greyhole-reverbs)
 // * [Keith Barr Allpass Loop Reverb](#keith-barr-allpass-loop-reverb)
-// * [Others](#respringreverb)
+// * [Valhalla Supermassive](#valhalla-supermassive)
+// * [Others](#others)
 
 // #### References
 //
@@ -33,7 +34,7 @@ sp = library("spats.lib");
 aa = library("aanl.lib");
 
 declare name "Faust Reverb Library";
-declare version "1.6.3";
+declare version "1.6.4";
 
 //########################################################################################
 /************************************************************************
@@ -42,7 +43,7 @@ FAUST library file, jos section
 Except where noted otherwise, The Faust functions below in this
 section are Copyright (C) 2003-2017 by Julius O. Smith III <jos@ccrma.stanford.edu>
 ([jos](http://ccrma.stanford.edu/~jos/)), and released under the
-(MIT-style) [STK-4.3](#stk-4.3-license) license.
+(MIT-style) [STK-4.3](https://github.com/grame-cncm/faustlibraries/blob/master/LICENSES/stk-4.3.0.md) license.
 
 All MarkDown comments in this section are Copyright 2016-2017 by Romain
 Michon and Julius O. Smith III, and are released under the
@@ -54,7 +55,7 @@ Michon and Julius O. Smith III, and are released under the
 //==========================================================================================
 
 //------------------------------`(re.)jcrev`------------------------------
-// This artificial reverberator take a mono signal and output stereo
+// These artificial reverberators take a mono signal and output stereo
 // (`satrev`) and quad (`jcrev`). They were implemented by John Chowning
 // in the MUS10 computer-music language (descended from Music V by Max
 // Mathews).  They are Schroeder Reverberators, well tuned for their size.
@@ -108,7 +109,7 @@ jcrev = *(0.06) : allpass_chain <: comb_bank : mix_mtx with {
 
 
 //------------------------------`(re.)satrev`------------------------------
-// This artificial reverberator take a mono signal and output stereo
+// These artificial reverberators take a mono signal and output stereo
 // (`satrev`) and quad (`jcrev`).  They were implemented by John Chowning
 // in the MUS10 computer-music language (descended from Music V by Max
 // Mathews).  They are Schroeder Reverberators, well tuned for their size.
@@ -908,7 +909,7 @@ with {
     // 2420 at 192 kHz, the highest ma.SR) plus the spread: 1024 clamped the
     // delay above 81 kHz.
  
-    // Filters parameters
+    // Filter parameters
     combtuningL(0) = adaptSR(1116);
     combtuningL(1) = adaptSR(1188);
     combtuningL(2) = adaptSR(1277);
@@ -1168,7 +1169,7 @@ jp_gh_rev = environment {
 //
 // Where:
 //
-// * `t60`: approximate reverberation time in seconds ([0.1..60] sec) (T60 - the time for the reverb to decay by 60db when damp == 0 ). Does not effect early reflections
+// * `t60`: approximate reverberation time in seconds ([0.1..60] sec) (T60 - the time for the reverb to decay by 60 dB when damp == 0). Does not affect early reflections
 // * `damp`: controls damping of high-frequencies as the reverb decays. 0 is no damping, 1 is very strong damping. Values should be in the range ([0..1])
 // * `size`: scales size of delay-lines within the reverberator, producing the impression of a larger or smaller space. Values below 1 can sound metallic. Values should be in the range [0.5..5]
 // * `early_diff`: controls shape of early reflections. Values of 0.707 or more produce smooth exponential decay. Lower values produce a slower build-up of echoes. Values should be in the range ([0..1])
@@ -1225,7 +1226,7 @@ jpverb(t60, damp, size, early_diff,
 // * `dt`: approximate reverberation time in seconds ([0.1..60 sec])
 // * `damp`: controls damping of high-frequencies as the reverb decays. 0 is no damping, 1 is very strong damping. Values should be between ([0..1])
 // * `size`: control of relative "room size" roughly in the range ([0.5..3])
-// * `early_diff`: controls pattern of echoes produced by the diffuser. At very low values, the diffuser acts like a delay-line whose length is controlled by the 'size' parameter. Medium values produce a slow build-up of echoes, giving the sound a reversed-like quality. Values of 0.707 or greater than produce smooth exponentially decaying echoes. Values should be in the range ([0..1])
+// * `early_diff`: controls pattern of echoes produced by the diffuser. At very low values, the diffuser acts like a delay-line whose length is controlled by the 'size' parameter. Medium values produce a slow build-up of echoes, giving the sound a reversed-like quality. Values of 0.707 or greater produce smooth exponentially decaying echoes. Values should be in the range ([0..1])
 // * `feedback`: amount of feedback through the system. Sets the number of repeating echoes. A setting of 1.0 produces infinite sustain. Values should be in the range ([0..1])
 // * `mod_depth`: depth ([0..1]) of delay-line modulation. Use in combination with `mod_freq` to produce chorus and pitch-variations in the echoes
 // * `mod_freq`: frequency ([0..10] Hz) of delay-line modulation. Use in combination with `mod_depth` to produce chorus and pitch-variations in the echoes
@@ -1275,7 +1276,7 @@ greyhole(dt, damp, size, early_diff, feedback, mod_depth, mod_freq)
 //
 // Where:
 //
-// * `rt`: coefficent of the decay of the reverb (0-1)
+// * `rt`: coefficient of the decay of the reverb (0-1)
 // * `damp`: coefficient of the lowpass filters (0-1)
 //
 // #### Test
@@ -1689,7 +1690,7 @@ with {
     wet_gain_linear = blend_ctrl * 0.08;  // Kept linear to save CPU
 
     // "Tone"
-    // Affects only wet signal, aplies some makeup gain to compensate for lost HF energy
+    // Affects only wet signal, applies some makeup gain to compensate for lost HF energy
     // Sweep: ({0.0, 1500}, {5.0, 6000}, {10.0, 20000})
     // https://www.wolframalpha.com/input?i=quadratic+fit+calculator&assumption=%7B%22F%22%2C+%22QuadraticFitCalculator%22%2C+%22data%22%7D+-%3E%22%28%7B0.0%2C+1500%7D%2C+%7B5.0%2C+6000%7D%2C+%7B10.0%2C+20000%7D%29%22
     lowpass_freq_hz = tone_ctrl * (190 * tone_ctrl + 50) + 1500;
@@ -1704,15 +1705,15 @@ with {
     base_spring_delay_s = tension_ctrl * (0.00032 * tension_ctrl - 0.0072) + 0.07;
     spread = spread_choice(springs_index);
 
-    diffusion_delay_max_samples = 0.035 * sample_rate_hz : round;  // Should be large enough to accomodate largest delay length returned by diffusion_delay_samples()
-    spring_delay_max_samples = 0.08 * sample_rate_hz : round;  // Should be >= than largest value returned by spring_delay_samples()
-    spring_comb_filter_delay_max_samples = 0.13 * sample_rate_hz : round;  // Should be >= than largest value returned by spring_comb_filter_delay_samples()
+    diffusion_delay_max_samples = 0.035 * sample_rate_hz : round;  // Should be large enough to accommodate largest delay length returned by diffusion_delay_samples()
+    spring_delay_max_samples = 0.08 * sample_rate_hz : round;  // Should be >= the largest value returned by spring_delay_samples()
+    spring_comb_filter_delay_max_samples = 0.13 * sample_rate_hz : round;  // Should be >= the largest value returned by spring_comb_filter_delay_samples()
     
     N = 8;  // Number of diffusion and delay lines
 
     // Calculates delay time in samples for each delay line
     // min_..max_ - target delay time range in seconds
-    // bins - number of bins (intervals) in that delay range, each parallel bus line is working on it its own bin
+    // bins - number of bins (intervals) in that delay range, each parallel bus line is working on its own bin
     // bin - number of the bin
     diffusion_delay_samples(min_, max_, bin, bins) =
         abs(min_ + ((max_ - min_) / bins) * bin) * sample_rate_hz : round;
@@ -1751,12 +1752,12 @@ with {
         offsets = 1, 2, 3, 5, 7, 11, 13, 17;
     };
 
-    // This is meat and potatoes of this reverb. I've found this design with those timings to have the best "springy" character.
+    // This is the meat and potatoes of this reverb. I've found this design with those timings to have the best "springy" character.
     // fi.fb_comb() before clipper (but after feedback loops) adds some extra funkiness on top, with similar delays to the main feedback delays.
     // Like this: fi.fb_comb (spring_comb_filter_delay_max_samples, spring_comb_filter_delay_samples (i), 0.9, 0.1).
     delay_lines = par(i, N, spring(spring_delay_samples(i), lowpass_freq_hz) : aa.hardclip);
 
-    // Introduces crosstalk between indicidual channels, so instead of
+    // Introduces crosstalk between individual channels, so instead of
     // having N individual feedback loops, we have one multi-channel loop.
     feedback_lines = ro.hadamard(N) : par(i, N, *(feedback_gain_linear));
 
@@ -1769,4 +1770,4 @@ with {
 };
 
 
-// end further further contributions section
+// end further contributions section

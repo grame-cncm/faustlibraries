@@ -168,7 +168,7 @@ crossNM_test = (os.tosc(180), os.tosc(280), os.tosc(380), os.tosc(480), os.tosc(
 ### `(ro.)interleave`
 
 Interleave R x C cables from column order to row order. That is, transpose the input CxR matrix, 
-the first R inputs is the first row.
+the first R inputs are the first row.
 
 input : `x(0), x(1), x(2) ..., x(row*col-1)`
 
@@ -198,7 +198,7 @@ interleave_test = (os.tosc(200), os.tosc(300), os.tosc(400), os.tosc(500)) : ro.
 
 ### `(ro.)butterfly`
 
-Addition (first half) then substraction (second half) of interleaved signals.
+Addition (first half) then subtraction (second half) of interleaved signals.
 
 #### Usage
 
@@ -320,7 +320,7 @@ bubbleSort_test = (
 
 A bitonic sorter is a parallel sorting network that performs comparisons
 and swaps on signal pairs iteratively. The pairs are selected according
-to different index gaps determined by the current state and pass indices, 
+to different index gaps determined by the current stage and pass indices, 
 while the sorting direction of each pair depends on the current stage index.
 
 The algorithm first builds a bitonic sequence with the input values, 
@@ -404,4 +404,4 @@ bitonicSortIdx_test = (
 * [https://en.wikipedia.org/wiki/Bitonic_sorter](https://en.wikipedia.org/wiki/Bitonic_sorter)
 Deprecated aliases of the internal bitonic-sort machinery, kept for one
 version: the canonical names now carry the internal underscore prefix
-(see CONTRIBUTING.md, "Variables and identifiers scoping").
+(see doc/docs/contributing.md, "Variables and identifiers scoping").

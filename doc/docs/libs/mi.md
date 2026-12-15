@@ -5,7 +5,7 @@ the ANIS (Arts Numériques et Immersions Sensorielles) research group from
 GIPSA-Lab (Université Grenoble Alpes).
 
 This library implements basic 1-DoF mass-interaction physics algorithms,
-allowing to declare and connect physical elements (masses, springs, non
+allowing one to declare and connect physical elements (masses, springs, non
 linear interactions, etc.) together to form topological networks.
 Models can be assembled by hand, however in more complex scenarios it is
 recommended to use a scripting tool (such as MIMS) to generate the FAUST
@@ -89,13 +89,13 @@ initState_test = button("impulse") : mi.initState(1.0);
 
 All mass-type physical element functions are declared here. They all expect to receive
 a force input signal and produce a position signal.
-All physical parameters are expressed in sample-rate dependant values.
+All physical parameters are expressed in sample-rate dependent values.
 
 ----
 
 ### `(mi.)mass`
 
-Implementation of a punctual mass element.
+Implementation of a point mass element.
 Takes an input force and produces output position.
 
 #### Usage
@@ -207,7 +207,7 @@ All interaction-type physical element functions are declared here. They each exp
 receive two position signals (coming from the two mass-elements that they connect) and
 produce two equal and opposite force signals that must be routed back to the mass
 elements' inputs.
-All physical parameters are expressed in sample-rate dependant values.
+All physical parameters are expressed in sample-rate dependent values.
 
 ----
 
@@ -310,7 +310,7 @@ springDamper_modulated_test = mi.springDamper(1 + 9*tri, 0.3, 0.0, 0.0, 0.1, -0.
 Implementation of a non-linear viscoelastic spring-damper interaction
 containing a quadratic term (function of squared distance).
 Beware: at high displacements, this interaction will break numerical
-stability conditions ! The `nlSpringDamperClipped` is a safer option.
+stability conditions! The `nlSpringDamperClipped` is a safer option.
 
 Inputs: the positions `x1` and `x2` of the two connected masses. Outputs:
 the two equal and opposite forces, the one applied to mass 1 first, to be
@@ -344,7 +344,7 @@ nlSpringDamper2_test = 0.1*os.tosc(220), -0.1*os.tosc(330) : mi.nlSpringDamper2(
 Implementation of a non-linear viscoelastic spring-damper interaction
 containing a cubic term (function of distance^3).
 Beware: at high displacements, this interaction will break numerical
-stability conditions ! The `nlSpringDamperClipped` is a safer option.
+stability conditions! The `nlSpringDamperClipped` is a safer option.
 
 Inputs: the positions `x1` and `x2` of the two connected masses. Outputs:
 the two equal and opposite forces, the one applied to mass 1 first, to be
@@ -456,7 +456,7 @@ nlPluck_moving_test = mi.nlPluck(5.0, 0.4, 0.2, 0.2, -0.2, 0.6*os.tosc(110), 0.6
 
 Implementation of a non-linear friction based interaction
 that allows for stick-slip bowing behaviour.
-Two versions are proposed : a piecewise linear function (very
+Two versions are proposed: a piecewise linear function (very
 similar to the `nlPluck`) or a mathematical approximation (see
 Stefan Bilbao's book, Numerical Sound Synthesis).
 
@@ -527,7 +527,7 @@ Implementation of a collision interaction, producing non-linear
 visco-elastic repulsion forces when two mass elements are interpenetrating.
 Bound by an upper stiffness value to maintain stability.
 This interaction is particularly useful for more realistic contact dynamics
-(greater difference in velocity provides sharper contacts, and reciprocally).
+(greater difference in velocity provides sharper contacts, and vice versa).
 
 Inputs: the positions `x1` and `x2` of the two connected masses. Outputs:
 the two equal and opposite forces, the one applied to mass 1 first, to be

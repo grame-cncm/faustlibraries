@@ -12,7 +12,7 @@ The Maths library is organized into 1 section:
 * [Functions Reference](#functions-reference)
 
 Some functions are implemented as Faust foreign functions of `math.h` functions
-that are not part of Faust's primitives. Defines also various constants and several
+that are not part of Faust's primitives. It also defines various constants and several
 utilities.
 
 #### References
@@ -181,10 +181,10 @@ E_test = ma.E;
 
 ### `(ma.)EPSILON`
 
-Constant EPSILON available in simple/double/quad precision, 
+Constant EPSILON available in single/double/quad precision, 
 as defined in the [floating-point standard](https://en.wikipedia.org/wiki/IEEE_754) 
 and [machine epsilon](https://en.wikipedia.org/wiki/Machine_epsilon), 
-that is smallest positive number such that `1.0 + EPSILON != 1.0`.
+that is the smallest positive number such that `1.0 + EPSILON != 1.0`.
 
 #### Usage
 
@@ -206,7 +206,7 @@ EPSILON_test = ma.EPSILON;
 
 ### `(ma.)MIN`
 
-Constant MIN available in simple/double/quad precision (minimal positive value).
+Constant MIN available in single/double/quad precision (minimal positive value).
 
 #### Usage
 
@@ -228,7 +228,7 @@ MIN_test = ma.MIN * 1e307;
 
 ### `(ma.)MAX`
 
-Constant MAX available in simple/double/quad precision (maximal positive value).
+Constant MAX available in single/double/quad precision (maximal positive value).
 
 #### Usage
 
@@ -271,7 +271,7 @@ INFINITY_test = ma.INFINITY == ma.MAX; // 1: ma.INFINITY is ma.MAX, in both prec
 
 Flush to zero: force samples under the "maximum subnormal number"
 to be zero. Usually not needed in C++ because the architecture
-file take care of this, but can be useful in JavaScript for instance.
+file takes care of this, but can be useful in JavaScript for instance.
 
 #### Usage
 
@@ -410,7 +410,7 @@ inv_test = 4.0 : ma.inv;
 
 ### `(ma.)cbrt`
 
-Computes the cube root of of the input signal.
+Computes the cube root of the input signal.
 
 `cbrt` calls the C `cbrt`, a foreign function: it compiles only for the
 backends that generate C, C++, Rust or LLVM code, not for WebAssembly,
@@ -436,7 +436,7 @@ cbrt_test = 8.0 : ma.cbrt;
 
 ### `(ma.)hypot`
 
-Computes the euclidian distance of the two input signals x and y,
+Computes the Euclidean distance of the two input signals x and y,
 sqrt(x*x+y*y), without undue overflow or underflow.
 
 `hypot` calls the C `hypot`, a foreign function: it compiles only for the
@@ -562,7 +562,7 @@ log1p_modulated_test = ma.log1p(1000.999*tri*tri*tri - 0.999) with { P = int(ma.
 
 ### `(ma.)logb`
 
-Return exponent of the (positive) input signal as a floating-point number.
+Return the exponent of the (positive) input signal as a floating-point number.
 
 `logb` calls the C `logb`, a foreign function: it compiles only for the
 backends that generate C, C++, Rust or LLVM code, not for WebAssembly,
@@ -588,7 +588,7 @@ logb_test = 8.0 : ma.logb;
 
 ### `(ma.)ilogb`
 
-Return exponent of the (positive) input signal as an integer number.
+Return the exponent of the (positive) input signal as an integer number.
 
 `ilogb` calls the C `ilogb`, a foreign function: it compiles only for the
 backends that generate C, C++, Rust or LLVM code, not for WebAssembly,
@@ -636,7 +636,7 @@ log2_test = 8.0 : ma.log2;
 
 ### `(ma.)expm1`
 
-Return exponent of the input signal x minus 1, `exp(x) - 1`, with better
+Return the exponential of the input signal x minus 1, `exp(x) - 1`, with better
 precision near 0, where `exp(x) - 1` loses all its digits in single
 precision.
 
@@ -677,7 +677,7 @@ expm1_modulated_test = ma.expm1(20*tri - 10) with { P = int(ma.SR/10); tri = 1 -
 
 ### `(ma.)acosh`
 
-Computes the principle value of the inverse hyperbolic cosine
+Computes the principal value of the inverse hyperbolic cosine
 of the input signal (greater than or equal to 1).
 
 #### Usage
@@ -888,7 +888,7 @@ gamma_test = 3.0 : ma.gamma;
 
 ### `(ma.)lgamma`
 
-Calculates the natural logorithm of the absolute value of
+Calculates the natural logarithm of the absolute value of
 the gamma function of the positive input signal.
 
 `lgamma` calls the C `lgamma`, a foreign function: it compiles only for the
@@ -1109,7 +1109,7 @@ fmin_test = ma.fmin(os.tosc(220), os.tosc(330));
 
 ### `(ma.)np2`
 
-Gives the next power of 2 of x.
+Gives the next power of 2 of n.
 
 #### Usage
 
@@ -1177,7 +1177,7 @@ decimal_test = 3.75 : ma.decimal;
 
 ### `(ma.)modulo`
 
-Modulus operation using the `(x%y+y)%y` formula to ensures the result is always non-negative, even if `x` is negative.
+Modulus operation using the `(x%y+y)%y` formula to ensure the result is always non-negative, even if `x` is negative.
 
 #### Usage
 
@@ -1216,7 +1216,7 @@ Where:
 ```
 ma = library("maths.lib");
 os = library("oscillators.lib");
-isnan_test = (os.tosc(4) - 0.5) : sqrt : ma.isnan;
+isnan_test = (os.tosc(4) - 0.49) : sqrt : ma.isnan;
 ```
 
 ----
@@ -1388,8 +1388,8 @@ signum_test = (-5.0) : ma.signum;
 
 ### `(ma.)nextpow2`
 
-The nextpow2(x) returns the lowest integer m such that
-2^m >= x.
+`nextpow2(n)` returns the lowest integer m such that
+2^m >= n.
 
 #### Usage
 

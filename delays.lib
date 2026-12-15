@@ -54,7 +54,7 @@ si = library("signals.lib");
 fi = library("filters.lib");
 
 declare name "Faust Delay Library";
-declare version "1.3.5";
+declare version "1.3.6";
 
 //==================================Basic Delay Functions=================================
 //========================================================================================
@@ -181,8 +181,8 @@ with {
     // <n>  = maximal delay in samples
     // <i>  = interpolation value between 0 and 1 used to crossfade the outputs of the
     //        two delay lines (0.0: first delay line, 1.0: second delay line)
-    // <d0> = delay time of delay line 0 in samples between 0 and <N>-1
-    // <d1> = delay time of delay line 1 in samples between 0 and <N>-1
+    // <d0> = delay time of delay line 0 in samples between 0 and <n>-1
+    // <d1> = delay time of delay line 1 in samples between 0 and <n>-1
     // <  > = the input signal we want to delay
     ddi(n, i, d0, d1) = _ <: delay(n,d0), delay(n,d1) : si.interpolate(i);
 
@@ -206,7 +206,7 @@ with {
     // <d0>: the delay time of line 0
     // <d1>: the delay time of line 1
     //
-    // Please note that the last stage (!,_,_,_) cut <v> because it is only
+    // Please note that the last stage (!,_,_,_) cuts <v> because it is only
     // used internally.
     ctrl(it, d) = \(v,ip,d0,d1).((nv, nip, nd0, nd1)
     with {

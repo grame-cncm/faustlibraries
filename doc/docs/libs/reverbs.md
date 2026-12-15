@@ -6,7 +6,7 @@ This library provides a collection of artificial reverberation algorithms in Fau
 It includes Schroeder, Moorer, Freeverb, and FDN-based designs. These modules can be used
 for room simulation, spatialization, and creative ambience design in both mono and multichannel contexts.
 
-The Reverbs library is organized into 7 sections:
+The Reverbs library is organized into 8 sections:
 
 * [Schroeder Reverberators](#schroeder-reverberators)
 * [Feedback Delay Network (FDN) Reverberators](#feedback-delay-network-fdn-reverberators)
@@ -14,7 +14,8 @@ The Reverbs library is organized into 7 sections:
 * [Dattorro Reverb](#dattorro-reverb)
 * [JPverb and Greyhole Reverbs](#jpverb-and-greyhole-reverbs)
 * [Keith Barr Allpass Loop Reverb](#keith-barr-allpass-loop-reverb)
-* [Others](#respringreverb)
+* [Valhalla Supermassive](#valhalla-supermassive)
+* [Others](#others)
 #### References
 
 * [https://github.com/grame-cncm/faustlibraries/blob/master/reverbs.lib](https://github.com/grame-cncm/faustlibraries/blob/master/reverbs.lib)
@@ -26,7 +27,7 @@ The Reverbs library is organized into 7 sections:
 
 ### `(re.)jcrev`
 
-This artificial reverberator take a mono signal and output stereo
+These artificial reverberators take a mono signal and output stereo
 (`satrev`) and quad (`jcrev`). They were implemented by John Chowning
 in the MUS10 computer-music language (descended from Music V by Max
 Mathews).  They are Schroeder Reverberators, well tuned for their size.
@@ -63,7 +64,7 @@ jcrev_test = os.tosc(440) : re.jcrev;
 
 ### `(re.)satrev`
 
-This artificial reverberator take a mono signal and output stereo
+These artificial reverberators take a mono signal and output stereo
 (`satrev`) and quad (`jcrev`).  They were implemented by John Chowning
 in the MUS10 computer-music language (descended from Music V by Max
 Mathews).  They are Schroeder Reverberators, well tuned for their size.
@@ -160,7 +161,7 @@ fdnrev0_nonl_test = no.multinoise(4)
 fdnrev0_nonl_slider_test = no.multinoise(4)
   : re.fdnrev0(4096, (149, 211, 263, 293), 1, (800, 4000), (1.5, 2.0, 2.5), 0.8, hslider("fdnrev0:nonl", 0.2, -0.999, 0.999, 0.001));
 fdnrev0_nonl_modulated_test = no.multinoise(4)
-  : re.fdnrev0(4096, (149, 211, 263, 293), 1, (800, 4000), (1.5, 2.0, 2.5), 0.8, 0.4*tri - 0.2) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+  : re.fdnrev0(4096, (149, 211, 263, 293), 1, (800, 4000), (1.5, 2.0, 2.5), 0.8, 0.39*tri - 0.2) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 ```
 
 #### References
@@ -651,7 +652,7 @@ _,_ : jpverb(t60, damp, size, early_diff, mod_depth, mod_freq, low, mid, high, l
 
 Where:
 
-* `t60`: approximate reverberation time in seconds ([0.1..60] sec) (T60 - the time for the reverb to decay by 60db when damp == 0 ). Does not effect early reflections
+* `t60`: approximate reverberation time in seconds ([0.1..60] sec) (T60 - the time for the reverb to decay by 60 dB when damp == 0). Does not affect early reflections
 * `damp`: controls damping of high-frequencies as the reverb decays. 0 is no damping, 1 is very strong damping. Values should be in the range ([0..1])
 * `size`: scales size of delay-lines within the reverberator, producing the impression of a larger or smaller space. Values below 1 can sound metallic. Values should be in the range [0.5..5]
 * `early_diff`: controls shape of early reflections. Values of 0.707 or more produce smooth exponential decay. Lower values produce a slower build-up of echoes. Values should be in the range ([0..1])
@@ -701,7 +702,7 @@ Where:
 * `dt`: approximate reverberation time in seconds ([0.1..60 sec])
 * `damp`: controls damping of high-frequencies as the reverb decays. 0 is no damping, 1 is very strong damping. Values should be between ([0..1])
 * `size`: control of relative "room size" roughly in the range ([0.5..3])
-* `early_diff`: controls pattern of echoes produced by the diffuser. At very low values, the diffuser acts like a delay-line whose length is controlled by the 'size' parameter. Medium values produce a slow build-up of echoes, giving the sound a reversed-like quality. Values of 0.707 or greater than produce smooth exponentially decaying echoes. Values should be in the range ([0..1])
+* `early_diff`: controls pattern of echoes produced by the diffuser. At very low values, the diffuser acts like a delay-line whose length is controlled by the 'size' parameter. Medium values produce a slow build-up of echoes, giving the sound a reversed-like quality. Values of 0.707 or greater produce smooth exponentially decaying echoes. Values should be in the range ([0..1])
 * `feedback`: amount of feedback through the system. Sets the number of repeating echoes. A setting of 1.0 produces infinite sustain. Values should be in the range ([0..1])
 * `mod_depth`: depth ([0..1]) of delay-line modulation. Use in combination with `mod_freq` to produce chorus and pitch-variations in the echoes
 * `mod_freq`: frequency ([0..10] Hz) of delay-line modulation. Use in combination with `mod_depth` to produce chorus and pitch-variations in the echoes
@@ -747,7 +748,7 @@ _,_ : kb_rom_rev1(rt, damp) : _,_
 
 Where:
 
-* `rt`: coefficent of the decay of the reverb (0-1)
+* `rt`: coefficient of the decay of the reverb (0-1)
 * `damp`: coefficient of the lowpass filters (0-1)
 
 #### Test

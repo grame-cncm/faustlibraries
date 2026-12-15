@@ -1,6 +1,6 @@
 #  fds.lib 
 
-This library allows to build linear, explicit finite difference schemes
+This library allows one to build linear, explicit finite difference schemes
 physical models in 1 or 2 dimensions using an approach based on the cellular
 automata formalism. Its official prefix is `fd`. 
 
@@ -12,6 +12,7 @@ multiplied by the states of the current and past neighbour points.
 
 Coefficients need to be stacked in parallel in order to form a coefficients
 matrix for each point in the mesh. It is necessary to provide one matrix for
+each point of the mesh, boundaries included. Once the
 coefficients matrices are defined, they need to be placed in parallel and
 ordered following the desired mesh structure (i.e., coefficients for the top
 left boundaries will come first, while bottom right boundaries will come
@@ -21,7 +22,7 @@ functions.
 ## Sources
 
 Here are listed some works on finite difference schemes and cellular
-automata thet were the basis for the implementation of this library
+automata that were the basis for the implementation of this library
 
 * S. Bilbao, Numerical Sound Synthesis.Chichester, UK: John Wiley Sons,
 Ltd, 2009
@@ -72,7 +73,7 @@ Where:
 * `points`: size of the mesh in points
 * `R`: neighbourhood radius, indicates how many side points are needed (i.e.
        if R=1 the mesh depends on one point on the left and one on the right)
-* `T`: time coefficient, indicates how much steps back in time are needed (i.
+* `T`: time coefficient, indicates how many steps back in time are needed (i.
        e. if T=1 the maximum delay needed for a neighbour state is 1 sample)
 * `scheme`: coefficients scheme
 
@@ -91,7 +92,7 @@ model1D_test = (1, 0.5)
 
 ### `(fd.)model2D`
 
-This function can be used to obtain a physical model in 2 dimension.
+This function can be used to obtain a physical model in 2 dimensions.
 Takes a force input signal for each point and outputs the state of each
 point.
 IMPORTANT: 2D models with more than 30x20 points might crash the c++
@@ -111,7 +112,7 @@ Where:
 * `pointsY`: vertical size of the mesh in points
 * `R`: neighbourhood radius, indicates how many side points are needed (i.e.
        if R=1 the mesh depends on one point on the left and one on the right)
-* `T`: time coefficient, indicates how much steps back in time are needed (i.
+* `T`: time coefficient, indicates how many steps back in time are needed (i.
        e. if T=1 the maximum delay needed for a neighbour state is 1 sample)
 * `scheme`: coefficients scheme
 
@@ -130,8 +131,8 @@ model2D_test = (1, 0.5, 0.25, 0.125)
 
 Interpolation functions can be used to drive the input signals to the
 correct mesh points, or to get the output signal from the
-desired points. All the interpolation functions allow to change the
-input/output points at run time. In general, all these functions get in
+desired points. All the interpolation functions allow changing the
+input/output points at run time. In general, all these functions take as
 input a number of connections, and output the same number of connections,
 where each signal is multiplied by zero except the ones specified by the
 arguments.
@@ -142,7 +143,7 @@ arguments.
 
 Stairs interpolator in 1 dimension. Takes a number of signals and outputs
 the same number of signals, where each one is multiplied by zero except the
-one specified by the argument. This can vary at run time (i.e. a slider),
+one specified by the argument. This can vary at run time (e.g. a slider),
 but must be an integer.
 
 #### Usage
@@ -229,7 +230,7 @@ linInterp1D_modulated_test = (1, 0.5, -0.5, -1) : fd.linInterp1D(4, 3*tri) with 
 
 ### `(fd.)linInterp2D`
 
-Linear interpolator in 2 dimensions. Similar to the 1 D version.
+Linear interpolator in 2 dimensions. Similar to the 1-D version.
 
 #### Usage
 
@@ -313,7 +314,7 @@ stairsInterp2DOut_test = (1, 0.5, -0.5, -1)
 
 ### `(fd.)linInterp1DOut`
 
-Linear interpolator in 1 dimension. Similar to `stairsInterp1D`, except it
+Linear interpolator in 1 dimension. Similar to `linInterp1D`, except it
 sums each output signal and provides only one output value.
 
 #### Usage
@@ -374,7 +375,7 @@ The routing functions are used internally by the model building functions,
 but can also be taken separately. These functions route the forces, the
 coefficients scheme and the neighbours’ signals into the correct scheme
 points and take as input, in this order: the coefficients block, the
-feedback signals and the forces. In output they provide, in order, for each
+feedback signals and the forces. As output they provide, in order, for each
 scheme point: the force signal, the coefficient matrices and the neighbours’
 signals. These functions are based on the Faust route primitive.
 
@@ -442,15 +443,15 @@ The scheme operation functions are used internally by the model building
 functions but can also be taken separately. The schemePoint function is
 where the update equation is actually calculated. The `buildScheme` functions
 are used to stack in parallel several schemePoint blocks, according to the
-choosed mesh size.
+chosen mesh size.
 
 ----
 
 ### `(fd.)schemePoint`
 
-This function calculates the next state for each mesh point, in order to
+This function calculates the next state for each mesh point. In order to
 form a scheme, several of these blocks need to be stacked in parallel.
-This function takes in input, in order, the force, the coefficient matrices
+This function takes as input, in order, the force, the coefficient matrices
 and the neighbours’ signals and outputs the next point state.
 
 #### Usage
@@ -536,7 +537,7 @@ Here are defined two physically based interaction algorithms: a hammer and
 a bow. These functions need to be coupled to the mesh pde, in the point
 where the interaction happens: to do so, the mesh output signals can be fed
 back and driven into the force block using the interpolation operators.
-The latters can be also used to drive the single force output signal to the
+The latter can also be used to drive the single force output signal to the
 correct scheme points.
 
 ----
@@ -563,13 +564,13 @@ Where:
 * `alpha`: nonlinearity parameter
 * `k`: time sampling step (the same as for the mesh)
 * `offset`: distance between the string and the hammer at rest in meters
-* `fIn`: hammer excitation signal (i.e. a button)
+* `fIn`: hammer excitation signal (e.g. a button)
 
 #### Test
 ```
 fd = library("fds.lib");
 os = library("oscillators.lib");
-hammer_test = os.tosc(5)
+hammer_test = os.tosc(5)*0.001
   : fd.hammer(
       0.1,
       1000,
@@ -578,9 +579,9 @@ hammer_test = os.tosc(5)
       2.0,
       1.0/48000,
       0.001,
-      button("hammer:trigger")
+      button("hammer:trigger")*1e-4
     );
-hammer_slider_test = os.tosc(5) : fd.hammer(hslider("hammer:coeff", 0.1, 0, 1, 0.001), hslider("hammer:omega0Sqr", 1000, 0, 100000, 1), hslider("hammer:sigma0", 10, 0, 100, 0.01), hslider("hammer:kH", 100000.0, 0, 1000000.0, 1), hslider("hammer:alpha", 2.0, 1, 4, 0.01), 1.0/48000, hslider("hammer:offset", 0.001, 0, 0.01, 0.0001), button("hammer:trigger"));
+hammer_slider_test = os.tosc(5)*0.001 : fd.hammer(hslider("hammer:coeff", 0.1, 0, 1, 0.001), hslider("hammer:omega0Sqr", 1000, 0, 100000, 1), hslider("hammer:sigma0", 10, 0, 100, 0.01), hslider("hammer:kH", 100000.0, 0, 1000000.0, 1), hslider("hammer:alpha", 2.0, 1, 4, 0.01), 1.0/48000, hslider("hammer:offset", 0.001, 0, 0.01, 0.0001), button("hammer:trigger")*1e-4);
 ```
 
 ----

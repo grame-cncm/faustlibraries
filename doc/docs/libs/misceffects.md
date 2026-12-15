@@ -515,7 +515,7 @@ mesh_square_test = (1,0.5,-0.5,0.25) : ef.mesh_square(1);
 
 The mesh is constructed recursively using 2x2 embeddings. Thus,
 the top level of `mesh_square(M)` is a block 2x2 mesh, where each
-block is a `mesh(M/2)`. Let these blocks be numbered 1,2,3,4 in the
+block is a `mesh_square(M/2)`. Let these blocks be numbered 1,2,3,4 in the
 geometry NW,NE,SW,SE, i.e., as:
 
         1 2
@@ -523,7 +523,7 @@ geometry NW,NE,SW,SE, i.e., as:
 
 Each block has four vector inputs and four vector outputs, where the
 length of each vector is `M/2`. Label the input vectors as Ni,Ei,Wi,Si,
-i.e., as the inputs from the North, East South, and West,
+i.e., as the inputs from the North, East, South, and West,
 and similarly for the outputs. Then, for example, the upper
 left input block of M/2 signals is labeled 1Ni. Most of the
 connections are internal, such as 1Eo -> 2Wi. The `8*(M/2)` input
@@ -542,8 +542,8 @@ and the output signals are:
        4So 4Eo
 or:
 
-       In: 1No 1Wo 2No 2Eo 3So 3Wo 4So 4Eo
-       Out: 1Ni 2Ni 3Si 4Si 1Wi 3Wi 2Ei 4Ei
+       In: 1Ni 2Ni 3Si 4Si 1Wi 3Wi 2Ei 4Ei
+       Out: 1No 1Wo 2No 2Eo 3So 3Wo 4So 4Eo
 
 Thus, the inputs are grouped by direction N,S,W,E, while the
 outputs are grouped by block number 1,2,3,4, which can also be
@@ -867,7 +867,7 @@ _ : ef.reverseDelayRamped(32,0.6) : _
 
 ### `(ef.)uniformPanToStereo`
 
-Pan nChans channels to the stereo field, spread uniformly left to right.
+Pan N channels to the stereo field, spread uniformly left to right.
 
 #### Usage
 
@@ -1016,7 +1016,7 @@ _ : transpose(w, x, s) : _
 Where:
 
 * `w`: the window length (samples)
-* `x`: crossfade duration duration (samples)
+* `x`: crossfade duration (samples)
 * `s`: shift (semitones)
 
 #### Test
@@ -1122,7 +1122,7 @@ granular_modulated_test = os.tosc(440) : ef.granular(2, 0.05, 0.5 + tri, 0.05 + 
 ### `(ef.)doppler_shift`
 
 Pitch shifter for signals with known fundamental frequency.
-Uses Doppler effect from a continuously ramping delay line,
+Uses the Doppler effect from a continuously ramping delay line,
 with phase-coherent phasor reset synced to the signal period.
 Best suited for harmonic/periodic signals like oscillator outputs.
 

@@ -60,7 +60,7 @@ si = library("signals.lib");
 it = library("interpolators.lib");
 
 declare name "Faust Envelope Library";
-declare version "1.3.5";
+declare version "1.3.6";
 declare author "GRAME";
 declare copyright "GRAME";
 declare license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
@@ -104,11 +104,11 @@ with {
     an = max(1, at*ma.SR);
     rn = max(1, rt*ma.SR);
 
-    // Deltas per samples
+    // Deltas per sample
     adelta = 1/an;
     rdelta = 1/rn;
 
-    // Attack time (starts at gate upfront and raises infinitely)
+    // Attack time (starts at gate upfront and rises infinitely)
     atime = (raise*reset + upfront) ~ _
     with {
         upfront = gate > gate';
@@ -167,11 +167,11 @@ with {
     an = max(1, at*ma.SR);
     rn = max(1, rt*ma.SR);
 
-    // Deltas per samples
+    // Deltas per sample
     adelta = sl/an;
     rdelta = sl/rn;
 
-    // Attack time (starts when gate changes and raises until gate == 0),
+    // Attack time (starts when gate changes and rises until gate == 0),
     // one step per sample whatever the value of the gate: a velocity used as
     // the gate must not stretch the envelope
     atime = +(float(gate > 0)) ~ *(gate' >= gate);
@@ -231,11 +231,11 @@ with {
     dn = max(1, dt*ma.SR);
     rn = max(1, rt*ma.SR);
 
-    // Deltas per samples
+    // Deltas per sample
     adelta = 1/an;
     ddelta = (1-sl)/dn;
 
-    // Attack time (starts when gate changes and raises until gate == 0),
+    // Attack time (starts when gate changes and rises until gate == 0),
     // one step per sample whatever the value of the gate: a velocity used as
     // the gate must not stretch the envelope
     atime = +(float(gate > 0)) ~ *(gate' >= gate);
@@ -839,7 +839,7 @@ with {
 
 //----------------------`(en.)dx7envelope`----------------------
 // DX7 operator envelope generator with 4 independent rates and levels. It is
-// essentially a 4 points BPF.
+// essentially a 4-point BPF.
 //
 // #### Usage
 //

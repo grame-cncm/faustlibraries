@@ -11,7 +11,7 @@
 // * [Functions Reference](#functions-reference)
 // 
 // Some functions are implemented as Faust foreign functions of `math.h` functions
-// that are not part of Faust's primitives. Defines also various constants and several
+// that are not part of Faust's primitives. It also defines various constants and several
 // utilities.
 //
 // #### References
@@ -65,7 +65,7 @@ pl = library("platform.lib");
 ma = library("maths.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Math Library";
-declare version "2.9.7";
+declare version "2.9.8";
 declare author "GRAME";
 declare copyright "GRAME";
 declare license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
@@ -228,10 +228,10 @@ E = 2.71828182845904523536;
 
 
 //---------------------------------`(ma.)EPSILON`---------------------------------------
-// Constant EPSILON available in simple/double/quad precision, 
+// Constant EPSILON available in single/double/quad precision, 
 // as defined in the [floating-point standard](https://en.wikipedia.org/wiki/IEEE_754) 
 // and [machine epsilon](https://en.wikipedia.org/wiki/Machine_epsilon), 
-// that is smallest positive number such that `1.0 + EPSILON != 1.0`.
+// that is the smallest positive number such that `1.0 + EPSILON != 1.0`.
 //
 // #### Usage
 //
@@ -256,7 +256,7 @@ fixedpointprecision EPSILON = 2.2204460492503131e-016;
 
 
 //---------------------------------`(ma.)MIN`---------------------------------------
-// Constant MIN available in simple/double/quad precision (minimal positive value).
+// Constant MIN available in single/double/quad precision (minimal positive value).
 //
 // #### Usage
 //
@@ -281,7 +281,7 @@ fixedpointprecision MIN = 2.2250738585072014e-308;
 
 
 //---------------------------------`(ma.)MAX`------------------------------
-// Constant MAX available in simple/double/quad precision (maximal positive value).
+// Constant MAX available in single/double/quad precision (maximal positive value).
 //
 // #### Usage
 //
@@ -325,7 +325,7 @@ INFINITY = MAX;
 //---------------------------------`(ma.)FTZ`---------------------------------------
 // Flush to zero: force samples under the "maximum subnormal number"
 // to be zero. Usually not needed in C++ because the architecture
-// file take care of this, but can be useful in JavaScript for instance.
+// file takes care of this, but can be useful in JavaScript for instance.
 //
 // #### Usage
 //
@@ -464,7 +464,7 @@ inv(x) = 1/x;
 
 
 //---------------------------------`(ma.)cbrt`--------------------------------------
-// Computes the cube root of of the input signal.
+// Computes the cube root of the input signal.
 //
 // `cbrt` calls the C `cbrt`, a foreign function: it compiles only for the
 // backends that generate C, C++, Rust or LLVM code, not for WebAssembly,
@@ -490,7 +490,7 @@ cbrt = ffunction(float cbrtf|cbrt|cbrtl (float), <math.h>,"");
 
 
 //---------------------------------`(ma.)hypot`-------------------------------------
-// Computes the euclidian distance of the two input signals x and y,
+// Computes the Euclidean distance of the two input signals x and y,
 // sqrt(x*x+y*y), without undue overflow or underflow.
 //
 // `hypot` calls the C `hypot`, a foreign function: it compiles only for the
@@ -616,7 +616,7 @@ log1p(x) = select2(abs(x) < 0.5, log(1.0 + x), 2.0*atanh(x/(2.0 + x)));
 
 
 //---------------------------------`(ma.)logb`---------------------------------------
-// Return exponent of the (positive) input signal as a floating-point number.
+// Return the exponent of the (positive) input signal as a floating-point number.
 //
 // `logb` calls the C `logb`, a foreign function: it compiles only for the
 // backends that generate C, C++, Rust or LLVM code, not for WebAssembly,
@@ -642,7 +642,7 @@ logb = ffunction(float logbf|logb|logbl (float), <math.h>,"");
 
 
 //---------------------------------`(ma.)ilogb`-------------------------------------
-// Return exponent of the (positive) input signal as an integer number.
+// Return the exponent of the (positive) input signal as an integer number.
 //
 // `ilogb` calls the C `ilogb`, a foreign function: it compiles only for the
 // backends that generate C, C++, Rust or LLVM code, not for WebAssembly,
@@ -690,7 +690,7 @@ log2(x) = log(x)/log(2.0);
 
 
 //---------------------------------`(ma.)expm1`-------------------------------------
-// Return exponent of the input signal x minus 1, `exp(x) - 1`, with better
+// Return the exponential of the input signal x minus 1, `exp(x) - 1`, with better
 // precision near 0, where `exp(x) - 1` loses all its digits in single
 // precision.
 //
@@ -731,7 +731,7 @@ expm1(x) = 2.0*exp(0.5*y)*sinh(0.5*y) with { y = max(x, -80.0); };
 
 
 //---------------------------------`(ma.)acosh`-------------------------------------
-// Computes the principle value of the inverse hyperbolic cosine
+// Computes the principal value of the inverse hyperbolic cosine
 // of the input signal (greater than or equal to 1).
 //
 // #### Usage
@@ -942,7 +942,7 @@ gamma = ffunction(float tgammaf|tgamma|tgammal(float), <math.h>,"");
 
 
 //---------------------------------`(ma.)lgamma`------------------------------------
-// Calculates the natural logorithm of the absolute value of
+// Calculates the natural logarithm of the absolute value of
 // the gamma function of the positive input signal.
 //
 // `lgamma` calls the C `lgamma`, a foreign function: it compiles only for the
@@ -1164,7 +1164,7 @@ fmax = max;
 fmin = min;
 
 //-------------------------------`(ma.)np2`--------------------------------------
-// Gives the next power of 2 of x.
+// Gives the next power of 2 of n.
 //
 // #### Usage
 //
@@ -1231,7 +1231,7 @@ decimal = frac;
 
 
 //-------------------------------`(ma.)modulo`---------------------------------------
-// Modulus operation using the `(x%y+y)%y` formula to ensures the result is always non-negative, even if `x` is negative.
+// Modulus operation using the `(x%y+y)%y` formula to ensure the result is always non-negative, even if `x` is negative.
 //
 // #### Usage
 //
@@ -1447,8 +1447,8 @@ signum(x) = (x>0)-(x<0);
 
 
 //------------------`(ma.)nextpow2`----------------------------
-// The nextpow2(x) returns the lowest integer m such that
-// 2^m >= x.
+// `nextpow2(n)` returns the lowest integer m such that
+// 2^m >= n.
 //
 // #### Usage
 //

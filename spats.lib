@@ -56,7 +56,7 @@ fi = library("filters.lib");
 de = library("delays.lib");
 
 declare name "Faust Spatialization Library";
-declare version "1.3.3";
+declare version "1.3.4";
 
 //=====================================Stereo Panning=====================================
 // Placing a mono source, or balancing a stereo pair, between two loudspeakers
@@ -166,8 +166,8 @@ with {
 // Where:
 //
 // * `N`: number of outputs (a constant numerical expression)
-// * `r`: rotation (between 0 et 1)
-// * `d`: distance of the source (between 0 et 1)
+// * `r`: rotation (between 0 and 1)
+// * `d`: distance of the source (between 0 and 1)
 //
 // #### Test
 // ```
@@ -247,7 +247,7 @@ with {
     // Helper: Wrap phase between -PI and PI
     wrap_pi(x) = x - 2.0 * ma.PI * floor((x + ma.PI) / (2.0 * ma.PI));
 
-    // 1. Basic Amplitude Panning@
+    // 1. Basic Amplitude Panning
     P(i) = max(0.0, cos(wrap_pi(theta_s - th(i)) / 2.0)) ^ alpha;
 
     // 2. Density Factor (Placement Correction)
@@ -335,7 +335,7 @@ with {
 
 //-------`(sp.)wfs`-------------------
 // Wave Field Synthesis algorithm for multiple sound sources. 
-// Implementation generalized starting from Pierre Lecomte version. 
+// Implementation generalized starting from Pierre Lecomte's version. 
 //
 // #### Usage
 //
@@ -597,7 +597,7 @@ binauralFir(hL, hR) = _ <: fi.fir(hL), fi.fir(hR);
 //----------------------------------------
 stereoize(p) = S(inputs(p), outputs(p))
 with {
-    // degenerated processor with no outputs
+    // degenerate processor with no outputs
     S(n,0) = !,! : 0,0;           // just in case, probably a rare case
     // processors with no inputs
     S(0,1) = !,! : p <: _,_;      // add two fake inputs and split output

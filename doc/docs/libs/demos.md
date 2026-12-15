@@ -6,7 +6,7 @@ This library provides a collection of example DSP algorithms and demonstrations
 used to illustrate Faust features, syntax, and best practices. It includes simple
 oscillators, filters, effects, and synthesis examples useful for learning and testing.
 
-The Demos library is organized into 7 sections:
+The Demos library is organized into 8 sections:
 
 * [Analyzers](#analyzers)
 * [Filters](#filters)
@@ -15,6 +15,7 @@ The Demos library is organized into 7 sections:
 * [Generators](#generators)
 * [Motion](#motion)
 * [Hysteresis](#hysteresis)
+* [Pink Trombone](#pink-trombone)
 
 #### References
 
@@ -264,7 +265,7 @@ xfer_ott_demo_test = (os.tosc(220)*0.3, os.tosc(3000)*0.03) : dm.xfer_ott_demo;
 
 ### `(dm.)moog_vcf_demo`
 
-Illustrate and compare all three Moog VCF implementations above.
+Illustrate and compare all three Moog VCF implementations of vaeffects.lib.
 
 #### Usage
 
@@ -469,12 +470,12 @@ _,_ : fdnrev0_demo(N,NB,BBSO) : _,_
 
 Where:
 
-* `N`: feedback Delay Network (FDN) order / number of delay lines used =
-   order of feedback matrix / 2, 4, 8, or 16 [extend primes array below for
+* `N`: Feedback Delay Network (FDN) order / number of delay lines used =
+   order of feedback matrix / 2, 4, 8, or 16 [extend the primes array of `de.prime_power_delays` for
    32, 64, ...]
 * `NB`: number of frequency bands / Number of (nearly) independent T60 controls
    / Integer 3 or greater
-* `BBSO` : butterworth band-split order / order of lowpass/highpass bandsplit
+* `BBSO` : Butterworth band-split order / order of lowpass/highpass bandsplit
    used at each crossover freq / odd positive integer
 
 #### Test
@@ -1040,7 +1041,7 @@ exciter_test = no.noise : dm.exciter;
 
 ### `(dm.)vocoder_demo`
 
-Use example of the vocoder function where an impulse train is used
+Usage example of the vocoder function where an impulse train is used
 as excitation. The vocoder output is duplicated on two outputs.
 
 #### Usage
@@ -1085,7 +1086,7 @@ Motion, gravity, and orientation demos based on motion helpers.
 
 Debounced shock trigger driving a tone. UI:
 
-- [Auto Pulse] synths periodic impacts.
+- [Auto Pulse] synthesizes periodic impacts.
 - [Pulse Rate] sets the tempo.
 - [Axis Offset] trims the accelerometer input before HP/threshold.
 - [High-pass], [Threshold], [Debounce] shape the trigger window.

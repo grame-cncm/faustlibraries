@@ -74,7 +74,7 @@ determinant_4_test = (2, 0, 1, 3, 1, 3, 2, 0, 1, 1, 4, 2, 0, 5, 1, 1) : la.deter
 
 ### `(la.)minor`
 
-An utility for finding the matrix minor when inverting a matrix.
+A utility for finding the matrix minor when inverting a matrix.
 It returns the determinant of the submatrix formed by deleting the row at
 index `ROW` and column at index `COL`.
 The following implementation doesn't work but looks simple.

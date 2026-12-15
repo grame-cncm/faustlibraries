@@ -5,7 +5,7 @@
 // used to illustrate Faust features, syntax, and best practices. It includes simple
 // oscillators, filters, effects, and synthesis examples useful for learning and testing.
 //
-// The Demos library is organized into 7 sections:
+// The Demos library is organized into 8 sections:
 //
 // * [Analyzers](#analyzers)
 // * [Filters](#filters)
@@ -14,6 +14,7 @@
 // * [Generators](#generators)
 // * [Motion](#motion)
 // * [Hysteresis](#hysteresis)
+// * [Pink Trombone](#pink-trombone)
 // 
 // #### References
 //
@@ -78,7 +79,7 @@ hy = library("hysteresis.lib");
 pt = library("pinktrombone.lib");
 
 declare name "Faust Demos Library";
-declare version "1.8.2";
+declare version "1.8.3";
 
 //########################################################################################
 /************************************************************************
@@ -87,7 +88,7 @@ FAUST library file, jos section
 Except where noted otherwise, The Faust functions below in this
 section are Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>
 ([jos](http://ccrma.stanford.edu/~jos/)), and released under the
-(MIT-style) [STK-4.3](#stk-4.3-license) license.
+(MIT-style) [STK-4.3](https://github.com/grame-cncm/faustlibraries/blob/master/LICENSES/stk-4.3.0.md) license.
 
 MarkDown comments in this section are Copyright 2016-2019 by Romain
 Michon and Julius O. Smith III, and are released under the
@@ -599,7 +600,7 @@ with {
 
 
 //-------------------------`(dm.)moog_vcf_demo`---------------------------
-// Illustrate and compare all three Moog VCF implementations above.
+// Illustrate and compare all three Moog VCF implementations of vaeffects.lib.
 //
 // #### Usage
 //
@@ -1024,12 +1025,12 @@ with {
 //
 // Where:
 //
-// * `N`: feedback Delay Network (FDN) order / number of delay lines used =
-//    order of feedback matrix / 2, 4, 8, or 16 [extend primes array below for
+// * `N`: Feedback Delay Network (FDN) order / number of delay lines used =
+//    order of feedback matrix / 2, 4, 8, or 16 [extend the primes array of `de.prime_power_delays` for
 //    32, 64, ...]
 // * `NB`: number of frequency bands / Number of (nearly) independent T60 controls
 //    / Integer 3 or greater
-// * `BBSO` : butterworth band-split order / order of lowpass/highpass bandsplit
+// * `BBSO` : Butterworth band-split order / order of lowpass/highpass bandsplit
 //    used at each crossover freq / odd positive integer
 //
 // #### Test
@@ -2472,7 +2473,7 @@ with{
 
 
 //----------------------------`(dm.)vocoder_demo`-------------------------
-// Use example of the vocoder function where an impulse train is used
+// Usage example of the vocoder function where an impulse train is used
 // as excitation. The vocoder output is duplicated on two outputs.
 //
 // #### Usage
@@ -2542,7 +2543,7 @@ with {
 //-----------------`(dm.)shock_trigger_demo`--------------------
 // Debounced shock trigger driving a tone. UI:
 //
-// - [Auto Pulse] synths periodic impacts.
+// - [Auto Pulse] synthesizes periodic impacts.
 // - [Pulse Rate] sets the tempo.
 // - [Axis Offset] trims the accelerometer input before HP/threshold.
 // - [High-pass], [Threshold], [Debounce] shape the trigger window.

@@ -17,9 +17,9 @@ The Interpolators library is organized into 8 sections:
 * [Lagrange based interpolators](#lagrange-based-interpolators)
 * [Misc functions](#misc-functions)
 
-The first four sections provide several basic interpolation functions, as well as interpolators
+Sections 2 to 5 provide several basic interpolation functions, as well as interpolators
 taking a `gen` circuit of N outputs producing values to be interpolated, triggered
-by a `idv` read index signal. Two points and four points interpolations are implemented.
+by an `idv` read index signal. Two points and four points interpolations are implemented.
 
 The `idv` parameter is to be used as a read index. In `-single` (= singleprecision) mode, 
 a technique based on 2 signals with the pure integer index and a fractional part in the [0,1] 
@@ -259,7 +259,7 @@ interpolate_linear(dv,v0,v1) : _
 
 Where:
 
-* `dv`: in the fractional value in [0..1] range
+* `dv`: is the fractional value in [0..1] range
 * `v0`: is the first value
 * `v1`: is the second value
 
@@ -291,7 +291,7 @@ interpolate_cosine(dv,v0,v1) : _
 
 Where:
 
-* `dv`: in the fractional value in [0..1] range
+* `dv`: is the fractional value in [0..1] range
 * `v0`: is the first value
 * `v1`: is the second value
 
@@ -316,7 +316,7 @@ interpolate_cosine_modulated_test = it.interpolate_cosine(tri, 0.0, 1.0) with { 
 Logarithmic (exponential) interpolation between 2 values.
 The output traces a constant-ratio (geometric) curve from `v0` to `v1`, so it is
 the natural choice for perceptually even sweeps of quantities such as frequency or
-amplitude. Both bounds must be strictly positive and have the same sign.
+amplitude. Both bounds must be nonzero and have the same sign.
 Used for pitch and frequency sweeps and for octave-spaced oscillator or filter
 banks, where equal steps should mean equal pitch ratios rather than equal Hz.
 
@@ -328,7 +328,7 @@ interpolate_logarithmic(dv,v0,v1) : _
 
 Where:
 
-* `dv`: in the fractional value in [0..1] range
+* `dv`: is the fractional value in [0..1] range
 * `v0`: is the first value (same sign as `v1`, != 0)
 * `v1`: is the second value (same sign as `v0`, != 0)
 
@@ -364,7 +364,7 @@ interpolate_power(p,dv,v0,v1) : _
 Where:
 
 * `p`: the skew exponent (p > 0); 1 is linear, > 1 biases toward `v0`, < 1 toward `v1`
-* `dv`: in the fractional value in [0..1] range
+* `dv`: is the fractional value in [0..1] range
 * `v0`: is the first value
 * `v1`: is the second value
 
@@ -407,7 +407,7 @@ interpolate_exponential(k,dv,v0,v1) : _
 Where:
 
 * `k`: the curvature; > 0 clusters near `v0`, < 0 near `v1`, -> 0 approaches linear
-* `dv`: in the fractional value in [0..1] range
+* `dv`: is the fractional value in [0..1] range
 * `v0`: is the first value
 * `v1`: is the second value
 
@@ -441,7 +441,7 @@ interpolate_smoothstep(dv,v0,v1) : _
 
 Where:
 
-* `dv`: in the fractional value in [0..1] range
+* `dv`: is the fractional value in [0..1] range
 * `v0`: is the first value
 * `v1`: is the second value
 
@@ -475,7 +475,7 @@ interpolate_smootherstep(dv,v0,v1) : _
 
 Where:
 
-* `dv`: in the fractional value in [0..1] range
+* `dv`: is the fractional value in [0..1] range
 * `v0`: is the first value
 * `v1`: is the second value
 
@@ -510,7 +510,7 @@ interpolate_mel(dv,v0,v1) : _
 
 Where:
 
-* `dv`: in the fractional value in [0..1] range
+* `dv`: is the fractional value in [0..1] range
 * `v0`: is the first frequency in Hz
 * `v1`: is the second frequency in Hz
 
@@ -541,7 +541,7 @@ interpolate_cubic(dv,v0,v1,v2,v3) : _
 
 Where:
 
-* `dv`: in the fractional value in [0..1] range
+* `dv`: is the fractional value in [0..1] range
 * `v0`: is the first value
 * `v1`: is the second value
 * `v2`: is the third value
@@ -702,7 +702,7 @@ with {
 
 ### `(it.)interpolator_four_points`
 
-Generic interpolator on interpolator_four_points points (previous, current and two next indexes), assuming an increasing index.
+Generic interpolator on four points (previous, current and two next indexes), assuming an increasing index.
 
 #### Usage
 
@@ -798,7 +798,7 @@ linear_test = it.linear, it.cosine, it.cubic, it.nointerp, it.MAX_INTER;
 
 ### `(it.)interpolator_select`
 
-Generic configurable interpolator (with selector between in [0..3]). The value 3 is used for no interpolation.
+Generic configurable interpolator (with a selector in [0..3]). The value 3 is used for no interpolation.
 
 #### Usage
 
@@ -971,7 +971,7 @@ process = x, yCoords : it.lagrangeInterpolation(N, xCoordsList);
 
 which outputs ~1.938.
 
-Example: output the dashed curve showed on the Wikipedia page (top figure in [https://en.wikipedia.org/wiki/Lagrange_polynomial](https://en.wikipedia.org/wiki/Lagrange_polynomial)):
+Example: output the dashed curve shown on the Wikipedia page (top figure in [https://en.wikipedia.org/wiki/Lagrange_polynomial](https://en.wikipedia.org/wiki/Lagrange_polynomial)):
 
 ```
 N = 3;
@@ -1008,7 +1008,7 @@ with {
 
 
 Look-up circular table with Nth-order Lagrange interpolation for fractional
-indexes. The index is wrapped-around and the table is cycles for an index
+indexes. The index is wrapped-around and the table cycles for an index
 span of size S, which is the table size in samples.
 
 #### Usage
@@ -1050,7 +1050,7 @@ frdtable_test = it.frdtable(3, 16, os.sinwaveform(16), os.phasor(16, 200));
 
 
 Look-up updatable circular table with Nth-order Lagrange interpolation for
-fractional indexes. The index is wrapped-around and the table is circular
+fractional indexes. The index is wrapped-around and the table is circular, with
 indexes ranging from 0 to S, which is the table size in samples.
 
 #### Usage
@@ -1112,7 +1112,7 @@ Where:
 * `to1`: the range's lower bound.
 * `to2`: the range's upper bound.
 
-Note that having `from1` == `from2` in the mapping will cause a division by zero that has to be taken in account.
+Note that having `from1` == `from2` in the mapping will cause a division by zero that has to be taken into account.
 
 #### Example test program
 An oscillator remapped from [-1., 1.] to [100., 1000.]:

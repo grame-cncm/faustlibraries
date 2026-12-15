@@ -24,7 +24,7 @@ The Noises library is organized into 1 section:
 
 ![noise — response plots](../img/no_noise.svg)
 
-White noise generator (outputs random number between -1 and 1).
+White noise generator (outputs a random number between -1 and 1).
 `noise` is a standard Faust function.
 
 #### Usage
@@ -175,7 +175,7 @@ randomseed_test = no.randomseed;
 
 ### `(no.)rnoise`
 
-A randomized white noise generator (outputs random number between -1 and 1).
+A randomized white noise generator (outputs a random number between -1 and 1).
 
 WARNING: built on the foreign function `arc4random`, so it compiles only for the backends that
 generate C, C++, Rust or LLVM code, not for WebAssembly, the interpreter, Cmajor, Codebox, Julia, C# or Java.

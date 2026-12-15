@@ -146,7 +146,7 @@ _ : moogLadder(normFreq,Q) : _
 Where:
 
 * `normFreq`: normalized frequency (0-1), mapped logarithmically to `20*1000^normFreq` Hz whatever the sample rate: 20 Hz at 0, 632 Hz at 0.5, 20 kHz at 1 (from a frequency `f` in Hz: `log10(f/20)/3`)
-* `Q`: quality factor between .707 (0 feedback coefficient) to 25 (feedback = 4, which is the self-oscillating threshold).
+* `Q`: quality factor between .707 (0 feedback coefficient) and 25 (feedback = 4, which is the self-oscillating threshold).
 
 #### Test
 ```
@@ -431,7 +431,7 @@ the `(ef.)cubicnl` function.
 
 ### `(ve.)oberheim`
 
-Generic multi-outputs Oberheim filter that produces the BSF, BPF, HPF and LPF outputs (see description above).
+Generic multi-output Oberheim filter that produces the BSF, BPF, HPF and LPF outputs (see description above).
 
 #### Usage
 
@@ -643,7 +643,7 @@ and the state `s`. The value of the state is only used for feedback to the next
 step of recursion. It is blocked (!) from also being routed to the output. 
 
 A trick used for calculating the state `s` is to observe that the input to 
-the delay block is the sum of two signal: what appears to be a feedforward 
+the delay block is the sum of two signals: what appears to be a feedforward 
 path and a feedback path. In reality, the signals being summed are identical 
 `(signal*2)` plus the value of the current state.
 

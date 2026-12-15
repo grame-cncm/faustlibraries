@@ -12,7 +12,7 @@ The library contains trigonometric functions as well as other nonlinear
 functions such as bounded and unbounded saturators.
 
 Due to their limited domains or ranges, some of these functions may not 
-suitable for audio nonlinear processing or waveshaping, although
+be suitable for audio nonlinear processing or waveshaping, although
 they have been included for completeness. Some other functions,
 for example, tan() and tanh(), are only available with first-order
 antialiasing due to the complexity of the antiderivative of the 
@@ -374,7 +374,7 @@ ADAA2_test = aa.ADAA2(0.001, f, F1, F2, sig)
 These antialiased saturators perform best with high-amplitude input
 signals. If the input is only slightly saturated, hence producing
 negligible aliasing, the trivial saturator may result in a better
-overall output, as noise can be introduced by first and second ADAA
+overall output, as noise can be introduced by first- and second-order ADAA
 at low amplitudes. 
 
 Once determining the lowest saturation level for which the antialiased 
@@ -1179,7 +1179,7 @@ cosine2_fast_test = aa.cosine2(0.9*os.tosc(5000));
 First-order ADAA acos().
 
 The domain of this function is [-1.0; 1.0]; its theoretical range is
-[π; 0.0].
+[0.0; π].
 
 #### Usage
 ```
@@ -1208,7 +1208,7 @@ arccos_test = aa.arccos(sig);
 Second-order ADAA acos().
 
 The domain of this function is [-1.0; 1.0]; its theoretical range is 
-[π; 0.0].
+[0.0; π].
 
 Note that this function is not accurate for low-amplitude or low-frequency 
 input signals. In that case, the first-order ADAA arccos() can be used.

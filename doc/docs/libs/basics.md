@@ -98,7 +98,7 @@ db2linear_test = ba.db2linear(-6);
 
 ### `(ba.)linear2db`
 
-linea-to-dB value converter. It can be used to convert a linear gain ]0-N] to an amplitude in dB.
+linear-to-dB value converter. It can be used to convert a linear gain ]0-N] to an amplitude in dB.
 `linear2db` is a standard Faust function.
 
 #### Usage
@@ -308,7 +308,7 @@ mel2hz_test = ba.mel2hz(1000.0);
 
 ### `(ba.)semi2ratio`
 
-Converts semitones in a frequency multiplicative ratio.
+Converts semitones to a frequency multiplicative ratio.
 `semi2ratio` is a standard Faust function.
 
 #### Usage
@@ -319,7 +319,7 @@ semi2ratio(semi) : _
 
 Where:
 
-* `semi`: number of semitone
+* `semi`: number of semitones
 
 #### Test
 ```
@@ -331,7 +331,7 @@ semi2ratio_test = ba.semi2ratio(7);
 
 ### `(ba.)ratio2semi`
 
-Converts a frequency multiplicative ratio in semitones.
+Converts a frequency multiplicative ratio to semitones.
 `ratio2semi` is a standard Faust function.
 
 #### Usage
@@ -354,7 +354,7 @@ ratio2semi_test = ba.ratio2semi(2.0);
 
 ### `(ba.)cent2ratio`
 
-Converts cents in a frequency multiplicative ratio.
+Converts cents to a frequency multiplicative ratio.
 
 #### Usage
 
@@ -376,7 +376,7 @@ cent2ratio_test = ba.cent2ratio(100);
 
 ### `(ba.)ratio2cent`
 
-Converts a frequency multiplicative ratio in cents.
+Converts a frequency multiplicative ratio to cents.
 
 #### Usage
 
@@ -445,8 +445,8 @@ hz2pianokey_test = ba.hz2pianokey(440);
 
 ### `(ba.)counter`
 
-Starts counting 0, 1, 2, 3..., and raise the current integer value
-at each upfront of the trigger.
+Starts counting 0, 1, 2, 3..., and raises the current integer value
+at each rising edge of the trigger.
 
 #### Usage
 
@@ -456,7 +456,7 @@ counter(trig) : _
 
 Where:
 
-* `trig`: the trigger signal, each upfront will move the counter to the next integer
+* `trig`: the trigger signal, each rising edge will move the counter to the next integer
 
 #### Test
 ```
@@ -651,7 +651,7 @@ Where:
 
 * `p`: period as a number of samples
 
-NOTE: may be this should go in oscillators.lib
+NOTE: maybe this should go in oscillators.lib
 #### Test
 ```
 ba = library("basics.lib");
@@ -697,7 +697,7 @@ Where:
 
 * `p`: period as a number of samples
 
-NOTE: may be this should go in oscillators.lib
+NOTE: maybe this should go in oscillators.lib
 #### Test
 ```
 ba = library("basics.lib");
@@ -721,7 +721,7 @@ Where:
 * `n`: pulse length as a number of samples
 * `p`: period as a number of samples
 
-NOTE: may be this should go in oscillators.lib
+NOTE: maybe this should go in oscillators.lib
 #### Test
 ```
 ba = library("basics.lib");
@@ -1153,7 +1153,7 @@ The purpose of function tabulation is to speed up the computation of heavy funct
 so that the computation at runtime can be faster than directly using the function. 
 Two techniques are implemented: 
 
-* `tabulate` computes the function in a table and read the points using interpolation. `tabulateNd` is the N dimensions version of `tabulate`
+* `tabulate` computes the function in a table and reads the points using interpolation. `tabulateNd` is the N dimensions version of `tabulate`
 
 * `tabulate_chebychev` uses Chebyshev polynomial approximation
 
@@ -1336,7 +1336,7 @@ Some examples:
 
 * Our 2D linear example has two interpolators feeding into one.
 * A 3D linear interpolator has four interpolators feeding into two, feeding into one.
-* A 2D cubic interpolater has four interpolators feeding into one.
+* A 2D cubic interpolator has four interpolators feeding into one.
 * A 3D cubic interpolator has sixteen interpolators feeding into four, feeding into one.
 
 To understand which values we need to look up, let's consider the 2D linear example again.
@@ -1370,9 +1370,9 @@ The same principle applies to the cubic interpolation in nD. The only difference
 
 This is what the ``mixers`` function does.
 
-Besides the values, each interpolator also needs to know the weight of each value in it's output.  
+Besides the values, each interpolator also needs to know the weight of each value in its output.  
 Let's call this `d`, like in ``ba.interpolate``. It is the same for each group of interpolators, since it correlates to a dimension.  
-It's value is calculated the similarly to ``ba.interpolate``:
+Its value is calculated similarly to ``ba.interpolate``:
 
 * First we prepare a "float table read-index" for that dimension (``id`` in ``ba.tabulate``)
 * If the table only had that dimension and it could read a float index, what would it be.
@@ -1394,7 +1394,7 @@ The 1D array representation of this 2D table will have a size of 3 * 4 = 12.
 
 The values are stored in the following way:
 
-* First 3 values: A is 0, then 3, then 5 while B is at 0.
+* First 3 values: A is 0, then 2.5, then 5 while B is at 0.
 * Next 3 values: A changes from 0 to 5 while B is at 1/3.
 * Next 3 values: A changes from 0 to 5 while B is at 2/3.
 * Last 3 values: A changes from 0 to 5 while B is at 1.
@@ -1417,7 +1417,7 @@ For the general n-dimensional case, we iterate through all dimensions, changing 
 
 To get the float read index (``id``) corresponding to a particular dimension, we scale the function input value to be between 0 and 1, and multiply it by the size of that dimension minus one.
 
-To understand how we get the ``readIndex``for ``.val``, let's work trough how we'd do it in our 2D linear example.  
+To understand how we get the ``readIndex`` for ``.val``, let's work through how we'd do it in our 2D linear example.  
 For simplicity's sake, the ranges of the inputs to our ``function`` are both 0 to 1.  
 Say we wanted to read the value closest to ``x=0.5`` and ``y=0``, so the ``id`` of ``x`` is ``1`` (the second value) and the ``id`` of ``y`` is 0 (first value). In this case, the read index is just the ``id`` of ``x``, rounded to the nearest integer, just like in ``ba.tabulate``.
 
@@ -1426,7 +1426,7 @@ If we want to read the value belonging to ``x=0.5`` and ``y=2/3``, things get mo
 For the general nD case, we need to do the same operation N times, each feeding into the next. This operation is the ``riN`` function. We take four parameters: the size of the dimension before it ``prevSize``, the index of the previous dimension ``prevIX``, the current size ``sizeX`` and the current id ``idX``.  ``riN`` has 2 outputs, the size, for feeding into the next dimension's ``prevSize``, and the read index feeding into the next dimension's ``prevIX``.  
 The size is the ``sizeX`` times ``prevSize``. The read index is the rounded ``idX`` times ``prevSize`` added to the ``prevIX``. Our final ``readIndex`` is the read index output of the last dimension.
 
-To get the read values for the  interpolators need a pattern of offsets in each dimension, since we are looking for the read indexes surrounding the point of interest. These offsets are best explained by looking at the code of ``tabulate2d``, the hardcoded 2D version:
+To get the read values for the interpolators, we need a pattern of offsets in each dimension, since we are looking for the read indexes surrounding the point of interest. These offsets are best explained by looking at the code of ``tabulate2d``, the hardcoded 2D version:
 
 ```
 tabulate2d(C,function, sizeX,sizeY, rx0,ry0, rx1,ry1, x,y) =
@@ -1824,7 +1824,7 @@ selectbus_test = (1,2,3,4) : ba.selectbus(2, 2, 1);
 ### `(ba.)selectxbus`
 
 Like `ba.selectbus`, but with a cross-fade when selecting the bus using the same 
-technique than `ba.selectmulti`.
+technique as `ba.selectmulti`.
 
 #### Usage
 
@@ -2182,7 +2182,7 @@ impulsify_test = os.tosc(440) : ba.impulsify;
 
 ### `(ba.)automat`
 
-Record and replay in a loop the successives values of the input signal.
+Record and replay in a loop the successive values of the input signal.
 
 #### Usage
 
@@ -2222,7 +2222,7 @@ A minimal break-point function must contain at least a start and an end point:
 f = bpf.start(x0,y0) : bpf.end(x1,y1);
 ```
 
-A more involved break-point function can contains any number of intermediate
+A more involved break-point function can contain any number of intermediate
 points:
 
 ```
@@ -2311,8 +2311,8 @@ listInterp_test = ba.listInterp((800,400,350,450,325), 1.5);
 
 ### `(ba.)bypass1`
 
-Takes a mono input signal, route it to `e` and bypass it if `bpc = 1`.
-When bypassed, `e` is feed with zeros so that its state is cleanup up.
+Takes a mono input signal, routes it to `e` and bypasses it if `bpc = 1`.
+When bypassed, `e` is fed with zeros so that its state is cleaned up.
 `bypass1` is a standard Faust function.
 
 #### Usage
@@ -2337,8 +2337,8 @@ bypass1_test = os.tosc(440) : ba.bypass1(button("bypass"), *(0.5));
 
 ### `(ba.)bypass2`
 
-Takes a stereo input signal, route it to `e` and bypass it if `bpc = 1`.
-When bypassed, `e` is feed with zeros so that its state is cleanup up.
+Takes a stereo input signal, routes it to `e` and bypasses it if `bpc = 1`.
+When bypassed, `e` is fed with zeros so that its state is cleaned up.
 `bypass2` is a standard Faust function.
 
 #### Usage
@@ -2364,8 +2364,8 @@ bypass2_test = (os.tosc(440), os.tosc(660)) : ba.bypass2(button("bypass"), par(i
 ### `(ba.)bypass1to2`
 
 Bypass switch for effect `e` having mono input signal and stereo output.
-Effect `e` is bypassed if `bpc = 1`.When bypassed, `e` is feed with zeros
-so that its state is cleanup up.
+Effect `e` is bypassed if `bpc = 1`. When bypassed, `e` is fed with zeros
+so that its state is cleaned up.
 `bypass1to2` is a standard Faust function.
 
 #### Usage
@@ -2392,8 +2392,8 @@ bypass1to2_test = os.tosc(440) : ba.bypass1to2(button("bypass"), monoToStereo);
 ### `(ba.)bypass_fade`
 
 Bypass an arbitrary (N x N) circuit with 'n' samples crossfade.
-Inputs and outputs signals are faded out when 'e' is bypassed,
-so that 'e' state is cleanup up.
+Input and output signals are faded out when 'e' is bypassed,
+so that the state of 'e' is cleaned up.
 Once bypassed the effect is replaced by `par(i,N,_)`.
 Bypassed circuits can be chained.
 
@@ -2452,7 +2452,7 @@ toggle_test = ba.toggle(ba.pulse(10));
 
 ### `(ba.)on_and_off`
 
-The first channel set the output to 1, the second channel to 0.
+The first channel sets the output to 1, the second channel to 0.
 
 #### Usage
 
@@ -2497,7 +2497,7 @@ Where:
 ```
 ba = library("basics.lib");
 os = library("oscillators.lib");
-bitcrusher_test = os.tosc(440) : ba.bitcrusher(8);
+bitcrusher_test = os.tosc(440) : *(0.99) : ba.bitcrusher(8);
 ```
 
 ----
@@ -2595,8 +2595,8 @@ simpleMax(x) =
 ```
 
 `max(x@2,x@3)` is the same as `max(x@0,x@1)@2` but the latter re-uses a
-value we already computed,so is more efficient. Using the same trick for
-values 4 trough 7, we can write:
+value we already computed, so is more efficient. Using the same trick for
+values 4 through 7, we can write:
 
 ```
 efficientMax(x)=
@@ -2615,8 +2615,8 @@ efficientMax(x)=
  :max;
 ```
 
-We can rewrite it recursively, so it becomes possible to get the maximum at
-have any number of values, as long as it's a power of 2.
+We can rewrite it recursively, so it becomes possible to get the maximum of
+any number of values, as long as it's a power of 2.
 
 ```
 recursiveMax =
@@ -2682,7 +2682,7 @@ binaryMaxSix(x) =
  ):max;
 ```
 
-Note that `recursiveMax(2,x)` is used at a different delay then in
+Note that `recursiveMax(2,x)` is used at a different delay than in
 `binaryMaxThree`, since it represents 1 and 2, not 2 and 3. Each block is
 delayed the combined size of the previous blocks.
 
@@ -2736,7 +2736,7 @@ Where:
 * `op`: the operator. Needs to be a commutative one.
 * `disabledVal`: the value to use when we want to ignore a value.
 
-In other words, `op(x,disabledVal)` should equal to `x`. For example,
+In other words, `op(x,disabledVal)` should equal `x`. For example,
 `+(x,0)` equals `x` and `min(x,ma.MAX)` equals `x`. So if we want to
 calculate the sum, we need to give 0 as `disabledVal`, and if we want the
 minimum, we need to give `ma.MAX` as `disabledVal`.

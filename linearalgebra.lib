@@ -83,7 +83,7 @@ si = library("signals.lib");
 ro = library("routes.lib");
 
 declare name "Faust Linear Algebra Library";
-declare version "0.1.2";
+declare version "0.1.3";
 
 
 //-----------`(la.)determinant`-------------------------
@@ -118,7 +118,7 @@ declare determinant copyright "MIT License";
 
 
 //-----------`(la.)minor`----------------------------------------------------
-// An utility for finding the matrix minor when inverting a matrix.
+// A utility for finding the matrix minor when inverting a matrix.
 // It returns the determinant of the submatrix formed by deleting the row at
 // index `ROW` and column at index `COL`.
 // The following implementation doesn't work but looks simple.

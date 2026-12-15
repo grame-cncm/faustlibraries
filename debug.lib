@@ -114,7 +114,7 @@ si = library("signals.lib");
 db = library("debug.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Debug Library";
-declare version "0.5.1";
+declare version "0.5.2";
 
 //------------------`(db.)DEBUG`----------------------------------------
 // Global switch enabling or disabling every probe in this library: 1 makes
@@ -773,7 +773,7 @@ declare probe_spectral_centroid author "David Löwenfels";
 probe_spectral_centroid(id, hide, x) = _probe_spectral_centroid_impl(DEBUG, id, hide, x);
 
 //------------------`(db.)probe_multiband`--------------------------------------
-// Multi-band analyzer - outputs energy in N frequency bands.
+// Multi-band analyzer - outputs energy in 8 frequency bands.
 // Designed for STFT-like time-frequency analysis via time-series capture.
 //
 // #### Usage
@@ -1013,7 +1013,7 @@ declare probe_env_db author "David Löwenfels";
 probe_env_db(id, hide, att, rel, x) = _probe_env_db_impl(DEBUG, id, hide, att, rel, x);
 
 //------------------`(db.)probe_peak_hold`--------------------------------------
-// Peak hold probe - captures and holds peak value until reset.
+// Peak hold probe - captures the peak value, which then decays over `decay_s`.
 // Useful for measuring maximum amplitude reached.
 //
 // #### Usage
@@ -1273,7 +1273,7 @@ declare probe_sample_count author "David Löwenfels";
 probe_sample_count(id, hide, x) = _probe_sample_count_impl(DEBUG, id, hide, x);
 
 //------------------`(db.)probe_time_ms`----------------------------------------
-// Time probe in milliseconds (wraps at ~16 seconds at 44.1kHz).
+// Time probe in milliseconds (wraps at 16 seconds).
 //
 // #### Usage
 //
@@ -1416,7 +1416,7 @@ probe_tap_n(n, f) = _probe_tap_n_impl(DEBUG, n, f);
 
 // Deprecated aliases of the internal probe implementations, kept for one
 // version: the canonical names now carry the internal underscore prefix
-// (see CONTRIBUTING.md, "Variables and identifiers scoping").
+// (see doc/docs/contributing.md, "Variables and identifiers scoping").
 declare probe_attack_state_impl deprecated "internal implementation, renamed _probe_attack_state_impl";
 probe_attack_state_impl = _probe_attack_state_impl;
 declare probe_band_hi_impl deprecated "internal implementation, renamed _probe_band_hi_impl";

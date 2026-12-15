@@ -36,7 +36,7 @@ os = library("oscillators.lib");
 an = library("analyzers.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Analyzer Library";
-declare version "1.7.0";
+declare version "1.7.1";
 
 /************************************************************************
 FAUST library file, jos section
@@ -44,7 +44,7 @@ FAUST library file, jos section
 Except where noted otherwise, The Faust functions below in this
 section are Copyright (C) 2003-2017 by Julius O. Smith III <jos@ccrma.stanford.edu>
 ([jos](http://ccrma.stanford.edu/~jos/)), and released under the
-(MIT-style) [STK-4.3](#stk-4.3-license) license.
+(MIT-style) [STK-4.3](https://github.com/grame-cncm/faustlibraries/blob/master/LICENSES/stk-4.3.0.md) license.
 
 All MarkDown comments in this section is Copyright 2016-2017 by Romain
 Michon and Julius O. Smith III, and is released under the
@@ -616,7 +616,7 @@ pitchTracker(N, t, x) = loop ~ _
 //
 // This function implements a time-domain spectral centroid by means of RMS 
 // measurements and adaptive crossover filtering. The weight difference of the
-// upper and lower spectral powers are used to recursively adjust the crossover
+// upper and lower spectral powers is used to recursively adjust the crossover
 // cutoff so that the system (minimally) oscillates around a balancing point.
 //
 // Unlike block processing techniques such as FFT, this algorithm provides
@@ -1089,7 +1089,7 @@ with {
 };
 
 //---------------`(an.)goertzelComp` --------------------------
-// Complex Goertzel filter: the same magnitude as [`goertzelOpt`](#goertzelopt),
+// Complex Goertzel filter: the same magnitude as [`goertzelOpt`](#angoertzelopt),
 // computed from the real and imaginary parts of the bin. The output is
 // updated on the last sample of each block of `n` samples and held until
 // the end of the next one (0 until the first block completes).
@@ -1136,7 +1136,7 @@ with {
 };
 
 //---------------`(an.)goertzel` --------------------------
-// Same as [`goertzelOpt`](#goertzelopt). 
+// Same as [`goertzelOpt`](#angoertzelopt). 
 //
 // #### Usage
 //
@@ -2231,7 +2231,7 @@ with {
 // sample, so the output is refreshed every 1600 samples (33 ms at 48 kHz),
 // independently of the 10 Hz sampling; between two refreshes it holds.
 //
-// The one difference with the offline measurement of Tech 3342, which
+// The one difference from the offline measurement of Tech 3342, which
 // reads a whole file, is the bins, which round each value to 0.1 LU. On the
 // test signals of Tech 3342 (cases 1 to 4) it reads the expected 10, 5, 20
 // and 15 LU in double precision, and up to 0.2 LU more in single precision

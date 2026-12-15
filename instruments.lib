@@ -28,14 +28,14 @@ re = library("reverbs.lib");
 declare name "Faust-STK Tools Library";
 declare author "Romain Michon (rmichon@ccrma.stanford.edu)";
 declare copyright "Romain Michon";
-declare version "1.0.5";
+declare version "1.0.6";
 declare licence "LicenseRef-STK-4.3"; // Synthesis Tool Kit 4.3 (MIT style license);
 
 
 //========================= ENVELOPE GENERATORS ===============================
 
 //-----------------------`envVibrato`----------------------------
-// 4 phases envelope to control vibrato gain.
+// 4-phase envelope to control vibrato gain.
 //
 // #### Usage
 //
@@ -66,7 +66,7 @@ envVibrato(b,a,s,r,t) = env ~ (_,_,_) : (!,!,_) // the 3 'state' signals are fed
         env(p2,cnt,y) =
             (t>0) & (p2|(y>=1)),
             (cnt + 1)*(t>0), // counter for the first step "b"
-            (y + p1*p3*u*(s/100) - p4*w*y)*((p4==0)|(y>=eps))    // y  = envelop signal
+            (y + p1*p3*u*(s/100) - p4*w*y)*((p4==0)|(y>=eps))    // y  = envelope signal
             //*(y>=eps) // cut off tails to prevent denormals
         with {
             p1 = (p2==0) & (t>0) & (y<1) & (cnt>(b*ma.SR)); // p1 = attack phase
@@ -432,7 +432,7 @@ bandPassH(resonance,radius) = fi.tf2_tpt(P, S, fq, 1, 1, 1)
 jetTable(x) = x <: _*(_*_-1) : saturationPos : saturationNeg;
 
 //-----------------------`nonLinearModulator`----------------------------
-// `nonLinearModulator` adapts the function `fi.allpassnn` for using it
+// `nonLinearModulator` adapts the function `fi.allpassnn` for use
 // with waveguide instruments (see the corresponding DAFx paper,
 // Faust-STK: a Set of Linear and Nonlinear Physical Models for the
 // Faust Programming Language, for more details).
@@ -501,8 +501,8 @@ nonLinearModulator(nonlinearity,env,freq,typeMod,freqMod,order) =
 //========================= TOOLS ===============================
 
 //-----------------------`stereoizer`----------------------------
-// This function takes a mono input signal and spacializes it in stereo
-// in function of the period duration of the tone being played.
+// This function takes a mono input signal and spatializes it in stereo
+// as a function of the period duration of the tone being played.
 //
 // #### Usage
 //

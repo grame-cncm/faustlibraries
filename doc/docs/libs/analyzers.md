@@ -515,7 +515,7 @@ pitchTracker_slider_test = an.pitchTracker(4, hslider("pitchTracker:tau", 0.02, 
 
 This function implements a time-domain spectral centroid by means of RMS 
 measurements and adaptive crossover filtering. The weight difference of the
-upper and lower spectral powers are used to recursively adjust the crossover
+upper and lower spectral powers is used to recursively adjust the crossover
 cutoff so that the system (minimally) oscillates around a balancing point.
 
 Unlike block processing techniques such as FFT, this algorithm provides
@@ -879,7 +879,7 @@ goertzelOpt_test = an.goertzelOpt(440, 128, os.tosc(440));
 
 ### `(an.)goertzelComp` 
 
-Complex Goertzel filter: the same magnitude as [`goertzelOpt`](#goertzelopt),
+Complex Goertzel filter: the same magnitude as [`goertzelOpt`](#angoertzelopt),
 computed from the real and imaginary parts of the bin. The output is
 updated on the last sample of each block of `n` samples and held until
 the end of the next one (0 until the first block completes).
@@ -910,7 +910,7 @@ goertzelComp_test = an.goertzelComp(440, 128, os.tosc(440));
 
 ### `(an.)goertzel` 
 
-Same as [`goertzelOpt`](#goertzelopt). 
+Same as [`goertzelOpt`](#angoertzelopt). 
 
 #### Usage
 
@@ -1903,7 +1903,7 @@ reference of Tech 3342. The histogram is scanned twice, one bin per
 sample, so the output is refreshed every 1600 samples (33 ms at 48 kHz),
 independently of the 10 Hz sampling; between two refreshes it holds.
 
-The one difference with the offline measurement of Tech 3342, which
+The one difference from the offline measurement of Tech 3342, which
 reads a whole file, is the bins, which round each value to 0.1 LU. On the
 test signals of Tech 3342 (cases 1 to 4) it reads the expected 10, 5, 20
 and 15 LU in double precision, and up to 0.2 LU more in single precision

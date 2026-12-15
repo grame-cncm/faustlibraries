@@ -17,9 +17,9 @@ The WDM library is organized into 8 sections:
 This library is intended for use for creating Wave Digital (WD) based models of audio circuitry for real-time audio processing within the Faust programming language. The goal is to provide a framework to create real-time virtual-analog audio effects and synthesizers using WD models without the use of C++. Furthermore, we seek to provide access to the technique of WD modeling to those without extensive knowledge of advanced digital signal processing techniques. Finally, we hope to provide a library which can integrate with all aspects of Faust, thus creating a platform for virtual circuit bending. 
 The library itself is written in Faust to maintain portability. 
 
-This library is heavily based on Kurt Werner's Dissertation, "Virtual Analog Modeling of Audio Circuitry Using Wave Digital Filters." I have tried to maintain consistent notation between the adaptors appearing within thesis and my adaptor code. The majority of the adaptors found in chapter 1 and chapter 3 are currently supported. 
+This library is heavily based on Kurt Werner's Dissertation, "Virtual Analog Modeling of Audio Circuitry Using Wave Digital Filters." I have tried to maintain consistent notation between the adaptors appearing within the thesis and my adaptor code. The majority of the adaptors found in chapter 1 and chapter 3 are currently supported. 
 
-For inquires about use of this library in a commercial product, please contact dirk [dot] roosenburg [dot] 30 [at] gmail [dot] com.
+For inquiries about use of this library in a commercial product, please contact dirk [dot] roosenburg [dot] 30 [at] gmail [dot] com.
 This documentation is taken directly from the [readme](https://github.com/droosenb/faust-wdf-library). Please refer to it for a more updated version. 
 
 Many of the more in depth comments within the library include jargon. I plan to create videos detailing the theory of WD models.
@@ -30,7 +30,7 @@ This library currently includes the majority of the adaptors covered in chapter 
 
 ## Using this Library
 
-Use of this library expects some level of familiarity with WDF techniques, especially simplification and decomposition of electronic circuits into WDF connection trees. I plan to create video to cover both these techniques and use of the library. 
+Use of this library expects some level of familiarity with WDF techniques, especially simplification and decomposition of electronic circuits into WDF connection trees. I plan to create videos to cover both these techniques and use of the library. 
 
 ### Quick Start
 
@@ -39,13 +39,13 @@ Note that the `wdmodels.lib` library is now embedded in the [online Faust IDE](h
 
 ### A Simple RC Filter Model
 
-Creating a model using this library consists fo three steps. First, declare a set of components. 
-Second, model the relationship between them using a tree. Finally, build the tree using the libraries build functions.  
+Creating a model using this library consists of three steps. First, declare a set of components. 
+Second, model the relationship between them using a tree. Finally, build the tree using the library's build functions.  
 
 First, a set of components is declared using adaptors from the library. 
 This list of components is created based on analysis of the circuit using WDF techniques, 
 though generally each circuit element (resistor, capacitor, diode, etc.) can be expected to appear 
-within the component set. For example, first order RC lowpass filter would require an unadapted voltage source, 
+within the component set. For example, a first order RC lowpass filter would require an unadapted voltage source, 
 a 47k resistor, and a 10nF capacitor which outputs the voltage across itself. These can be declared with: 
 
 ```
@@ -57,7 +57,7 @@ c1(i) = wd.capacitor_Vout(i, 10*10^-9);
 Note that the first argument, i, is left un-parametrized. Components must be declared in this form, as the build algorithm expects to receive adaptors which have exactly one parameter. 
 
 Also note that we have chosen to declare a white noise function as the input to our voltage source. 
-We could potentially declare this as a direct input to our model, but to do so is more complicated 
+We could potentially declare this as a direct input to our model, but to do so is a more complicated 
 process which cannot be covered within this tutorial. For information on how to do this see 
 [Declaring Model Parameters as Inputs](#declaring-model-parameters-as-inputs) or see various implementations 
 in [examples](https://github.com/droosenb/faust-wdf-library/tree/main/examples).
@@ -70,12 +70,12 @@ For example, to produce our first order RC lowpass circuit model, the following 
 
 For more information on how to represent trees in Faust, see [Trees in Faust](#trees-in-faust). 
 
-Finally, the tree is built using the the `buildtree` function. To build and compute our first order 
+Finally, the tree is built using the `buildtree` function. To build and compute our first order 
 RC lowpass circuit model, we use:
 
 `process = wd.buildtree(tree_lowpass);`
 
-More information about build functions, see [Model Building Functions](#model-building-functions). 
+For more information about build functions, see [Model Building Functions](#model-building-functions). 
 
 ### Building a Model
 
@@ -94,7 +94,7 @@ currently be used on trees which have parameters declared as inputs.
 
 Wave Digital Filters are an explicit state-space model, meaning they use a previous system state 
 in order to calculate the current output. This is achieved in Faust by using a single global feedback operator.
-The models feed-forward terms are generated using `builddown` and the models feedback terms are generated 
+The model's feed-forward terms are generated using `builddown` and the model's feedback terms are generated 
 using `buildup`. Thus, the most common model implementation (the method used by `buildtree`) is:
 
 `builddown(connection_tree)~buildup(connection_tree) : buildout(connection_tree)`
@@ -110,7 +110,7 @@ the upward-facing port resistance of an element.
 ### Declaring Model Parameters as Inputs
 
 When possible, parameters of components should be declared explicitly, meaning they are dependent on a function with no inputs. 
-This might be something as simple as integer(declaring a static component), a function dependent on a UI input (declaring a component with variable value), 
+This might be something as simple as an integer (declaring a static component), a function dependent on a UI input (declaring a component with variable value), 
 or even a time-dependent function like an oscillator (declaring an audio input or circuit bending). 
 
 However, it is often necessary to declare parameters as input. To achieve this there are two possible methods. 
@@ -134,9 +134,9 @@ Note that the tree and components must be declared inside a `with {...}` stateme
 
 ##### The Empty Signal Operator
 
-The Empty signal operator, `_` should NEVER be used to declare a parameter as in input in a wave-digital model. 
+The Empty signal operator, `_` should NEVER be used to declare a parameter as an input in a wave-digital model. 
 
-Using it will result on breaking the internal routing of the model and thus breaks the model. 
+Using it will result in breaking the internal routing of the model and thus breaks the model. 
 Instead, use explicit declaration as shown directly above. 
 
 ### Trees in Faust
@@ -155,7 +155,7 @@ The series operator ` : ` is used to separate parent and child elements. For exa
 
 is represented by `A : B` in Faust. 
 
-To denote a parent element with multiple child elements, simply use a list `(a1, a2, ... an)` of children connected to a single parent. `
+To denote a parent element with multiple child elements, simply use a list `(a1, a2, ... an)` of children connected to a single parent.
 For example the tree:
 
 ```
@@ -191,7 +191,7 @@ or more simply, using parentheses:
 
 `A : ((B : X), (C : (Y, Z)))`
 ### How Adaptors are Structured
-In wave digital filters, adaptors can be described by the form `b = Sa` where `b` is a vector of output waves `b = (b0, b1, b2, ... bn)`, `a` is a vector of input waves`a = (a0, a1, a2, ... an)`, and `S` is an n x n scattering matrix. 
+In wave digital filters, adaptors can be described by the form `b = Sa` where `b` is a vector of output waves `b = (b0, b1, b2, ... bn)`, `a` is a vector of input waves `a = (a0, a1, a2, ... an)`, and `S` is an n x n scattering matrix. 
 `S` is dependent on `R`, a list of port resistances `(R0, R1, R2, ... Rn)`. 
 
 The output wave vector `b` can be divided into downward-going and upward-going waves 
@@ -227,7 +227,7 @@ These values are used to calculate the upward going port resistance of the eleme
 
 ##### Unadapted Adaptors
 
-Unadapted adaptor's names will always begin `u_`
+Unadapted adaptors' names will always begin `u_`
 An unadapted adaptor MUST be used as the root of the WD connection tree.
 Unadapted adaptors can ONLY be used as a root of the WD connection tree. 
 While unadapted adaptors contain all three cases, the second and third are purely structural. 
@@ -683,7 +683,7 @@ buildtree( i1 : B );
 Where:
 
 * `i`: index used by model-building functions. Should never be user declared.
-* `R` : Resistance/Impedance of the series resistor in Ohms
+* `R` : Resistance/Impedance of the parallel resistor in Ohms
 * `jin` : Current through the ideal current source in Amps
 
 #### Test
@@ -828,7 +828,7 @@ buildtree( A : cout ) : _
 Where:
 
 * `i`: index used by model-building functions. Should never be user declared
-* `R` : Capacitance/Impedence of the capacitor being modeled in Farads
+* `R` : Capacitance/Impedance of the capacitor being modeled in Farads
 
 #### Test
 ```
@@ -844,7 +844,7 @@ with {
 };
 ```
 
-Note: the adaptor must be declared as a seperate function before integration into the connection tree.
+Note: the adaptor must be declared as a separate function before integration into the connection tree.
 Correct implementation is shown above.
 
 #### References
@@ -900,7 +900,7 @@ K. Werner, "Virtual Analog Modeling of Audio Circuitry Using Wave Digital Filter
 
 ### `(wd.)inductor`
 
-Unadapted Inductor.
+Adapted Inductor.
 
 A basic adaptor implementing an inductor for use within Wave Digital Filter connection trees.
 
@@ -948,7 +948,7 @@ K. Werner, "Virtual Analog Modeling of Audio Circuitry Using Wave Digital Filter
 
 ### `(wd.)inductor_Vout`
 
-Unadapted Inductor + Voltage out.
+Adapted Inductor + Voltage out.
 
 A basic adaptor implementing an inductor for use within Wave Digital Filter connection trees.
 
@@ -993,7 +993,7 @@ K. Werner, "Virtual Analog Modeling of Audio Circuitry Using Wave Digital Filter
 
 ### `(wd.)inductor_Iout`
 
-Unadapted Inductor + current out.
+Adapted Inductor + current out.
 
 A basic adaptor implementing an inductor for use within Wave Digital Filter connection trees.
 
@@ -1100,8 +1100,8 @@ buildtree( chua1 : B );
 Where:
 
 * `i`: index used by model-building functions. Should never be user declared
-* `G1` : resistance parameter 1 of the chua diode
-* `G2` : resistance parameter 2 of the chua diode
+* `G1` : conductance parameter 1 of the chua diode
+* `G2` : conductance parameter 2 of the chua diode
 * `V0` : voltage parameter of the chua diode
 
 #### Test
@@ -1133,7 +1133,7 @@ Meerkotter and Scholz, "Digital Simulation of Nonlinear Circuits by Wave Digital
 An implementation of the lambert function.
 It uses Halley's method of iteration to approximate the output.
 Included in the WD library for use in non-linear diode models.
-Adapted from K M Brigg's c++ lambert function approximation.
+Adapted from K M Briggs' c++ lambert function approximation.
 Below -1/e, where the function has no real value, the output is -1, its value at -1/e.
 
 #### Usage
@@ -1162,7 +1162,7 @@ lambert_domain_test = w, ((z >= -0.37) | (w == -1)) with { z = os.tosc(220) - 1;
 Unadapted pair of diodes facing in opposite directions.
 
 An unadapted adaptor implementing two antiparallel diodes for Wave Digital Filter connection trees.
-The behavior is approximated using Schottkey's ideal diode law.
+The behavior is approximated using Shockley's ideal diode law.
 
 #### Usage
 
@@ -1175,7 +1175,7 @@ Where:
 
 * `i`: index used by model-building functions. Should never be user declared
 * `Is` : saturation current of the diodes
-* `Vt` : thermal resistances of the diodes
+* `Vt` : thermal voltages of the diodes
 
 #### Test
 ```
@@ -1203,7 +1203,7 @@ K. Werner et al. "An Improved and Generalized Diode Clipper Model for Wave Digit
 Unadapted single diode.
 
 An unadapted adaptor implementing a single diode for Wave Digital Filter connection trees.
-The behavior is approximated using Schottkey's ideal diode law.
+The behavior is approximated using Shockley's ideal diode law.
 
 #### Usage
 
@@ -1216,7 +1216,7 @@ Where:
 
 * `i`: index used by model-building functions. Should never be user declared
 * `Is` : saturation current of the diodes
-* `Vt` : thermal resistances of the diodes
+* `Vt` : thermal voltages of the diodes
 
 #### Test
 ```
@@ -1242,7 +1242,7 @@ K. Werner et al. "An Improved and Generalized Diode Clipper Model for Wave Digit
 Unadapted set of antiparallel diodes with M diodes facing forwards and N diodes facing backwards.
 
 An unadapted adaptor implementing antiparallel diodes for Wave Digital Filter connection trees.
-The behavior is approximated using Schottkey's ideal diode law.
+The behavior is approximated using Shockley's ideal diode law.
 
 #### Usage
 
@@ -1255,7 +1255,7 @@ Where:
 
 * `i`: index used by model-building functions. Should never be user declared
 * `Is` : saturation current of the diodes
-* `Vt` : thermal resistances of the diodes
+* `Vt` : thermal voltages of the diodes
 
 #### Test
 ```
@@ -1520,7 +1520,7 @@ K. Werner, "Virtual Analog Modeling of Audio Circuitry Using Wave Digital Filter
 
 Adapted 2-port parallel connection + ideal current source.
 
-An adaptor implementing a 2-port series connection and internal idealized current source between adaptors for Wave Digital Filter connection trees.
+An adaptor implementing a 2-port parallel connection and internal idealized current source between adaptors for Wave Digital Filter connection trees.
 This adaptor connects the two connected elements and an additional ideal current source in parallel.
 
 #### Usage
@@ -1575,7 +1575,7 @@ buildtree( A : v1 : B );
 Where:
 
 * `i`: index used by model-building functions. Should never be user declared
-* `vin` :  voltage across the ideal current source in Volts
+* `vin` :  voltage across the ideal voltage source in Volts
 
 #### Test
 ```
@@ -1673,7 +1673,7 @@ with {
 ```
 
 Note: the adaptor must be declared as a separate function before integration into the connection tree.
-It should be used within the connection tree with one backward and one forward nodes.
+It should be used within the connection tree with one backward and one forward node.
 
 #### References
 
@@ -1757,7 +1757,7 @@ with {
 ```
 
 Note: the adaptor must be declared as a separate function before integration into the connection tree.
-It should be used within the connection tree with two forward nodes.
+It should be used within the connection tree with one backward and one forward node.
 
 #### References
 
@@ -1908,7 +1908,7 @@ n1(i) = genericNode(i, scatter, upRes);
 Where:
 
 * `i`: index used by model-building functions. Should never be user declared
-* `scatter` : the function which describes the the node's scattering behavior
+* `scatter` : the function which describes the node's scattering behavior
 * `upRes` : the function which describes the node's upward-facing port-resistance
 
 #### Test
@@ -1956,13 +1956,13 @@ n1(i) = genericNode_Vout(i, scatter, upRes);
 Where:
 
 * `i`: index used by model-building functions. Should never be user declared
-* `scatter` : the function which describes the the node's scattering behavior
+* `scatter` : the function which describes the node's scattering behavior
 * `upRes` : the function which describes the node's upward-facing port-resistance
 
 Note: `scatter` must be a function with 1 input and 1 output. 
  It should give the output from the node based on the incident wave. 
  
- The model will automatically introduce a one-sample delay to the output of the function
+ The model will automatically introduce a one-sample delay to the output of the function.
  Thus, the output of the node at sample t based on the input, a[t], should be the output one sample ahead, b[t+1]. 
  This may require transformation of the output signal. 
 
@@ -2001,7 +2001,7 @@ n1(i) = genericNode_Iout(i, scatter, upRes);
 Where:
 
 * `i`: index used by model-building functions. Should never be user declared
-* `scatter` : the function which describes the the node's scattering behavior
+* `scatter` : the function which describes the node's scattering behavior
 * `upRes` : the function which describes the node's upward-facing port-resistance
 
 Note: `scatter` must be a function with 1 input and 1 output. 
@@ -2043,7 +2043,7 @@ n1(i) = u_genericNode(i, scatter);
 Where:
 
 * `i`: index used by model-building functions. Should never be user declared
-* `scatter` : the function which describes the the node's scattering behavior
+* `scatter` : the function which describes the node's scattering behavior
 
 #### Test
 ```

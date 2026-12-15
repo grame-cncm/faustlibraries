@@ -2,8 +2,8 @@
 
 An implementation of the WebAudio API filters (https://www.w3.org/TR/webaudio/). Its official prefix is `wa`.
 
-This library implement WebAudio filters, using their C++ version as a starting point, 
-taken from Mozilla Firefox implementation.
+This library implements WebAudio filters, using their C++ version as a starting point, 
+taken from the Mozilla Firefox implementation.
 
 The cutoff, detune included, is kept between 0.01 and 0.99 times the Nyquist
 frequency, a limit the Web Audio API does not have: no `f0` below 220.5 Hz at
@@ -164,7 +164,7 @@ bandpass2_jump_test = no.noise : wa.bandpass2(20*pow(250, sq), 1, 0) with { P = 
 ![notch2 — response plots](../img/wa_notch2.svg)
 
 Standard notch filter, also called a band-stop or band-rejection filter.
-It is the opposite of a bandpass filter: frequencies outside the give range of frequencies 
+It is the opposite of a bandpass filter: frequencies outside the given range of frequencies 
 pass through, frequencies inside it are attenuated.
 
 #### Usage

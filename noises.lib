@@ -23,7 +23,7 @@ si = library("signals.lib");
 no = library("noises.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Noise Generator Library";
-declare version "1.9.3";
+declare version "1.9.4";
 
 //=============================Functions Reference========================================
 //========================================================================================
@@ -92,7 +92,7 @@ _noise_env(seed) = environment {
 
 
 //-------`(no.)noise`----------
-// White noise generator (outputs random number between -1 and 1).
+// White noise generator (outputs a random number between -1 and 1).
 // `noise` is a standard Faust function.
 //
 // #### Usage
@@ -242,7 +242,7 @@ randomseed = ffunction(int arc4random(), <stdlib.h>, ""), 12345 : select2(1');
 
 
 //-----------------------`(no.)rnoise`-----------------------
-// A randomized white noise generator (outputs random number between -1 and 1).
+// A randomized white noise generator (outputs a random number between -1 and 1).
 //
 // WARNING: built on the foreign function `arc4random`, so it compiles only for the backends that
 // generate C, C++, Rust or LLVM code, not for WebAssembly, the interpreter, Cmajor, Codebox, Julia, C# or Java.
@@ -344,7 +344,7 @@ FAUST library file, jos section
 Except where noted otherwise, The Faust functions below in this
 section are Copyright (C) 2003-2017 by Julius O. Smith III <jos@ccrma.stanford.edu>
 ([jos](http://ccrma.stanford.edu/~jos/)), and released under the
-(MIT-style) [STK-4.3](#stk-4.3-license) license.
+(MIT-style) [STK-4.3](https://github.com/grame-cncm/faustlibraries/blob/master/LICENSES/stk-4.3.0.md) license.
 
 All MarkDown comments in this section are Copyright 2016-2017 by Romain
 Michon and/or Julius O. Smith III, and are released under the
@@ -627,7 +627,7 @@ with {
 gnoise(N) = uvgwn
 with {
     uwn = multinoise(N); // uniform white noise in [-1,1] on N channels
-    gwn = uwn :> _;         // sum of uniform approaches Gaussian by centeral limit thm
+    gwn = uwn :> _;         // sum of uniform approaches Gaussian by central limit thm
     sigma = sqrt(N/3.0);    // rms of each uwn channel
     uvgwn = gwn / sigma;    // approaches zero-mean, unit-variance Gaussian white noise, for large N
 };
@@ -1013,6 +1013,6 @@ with {
 
 // Deprecated backward-compatibility alias, kept for one version and
 // scheduled for removal: the canonical name now carries the internal
-// underscore prefix (see CONTRIBUTING.md, "Variables and identifiers scoping").
+// underscore prefix (see doc/docs/contributing.md, "Variables and identifiers scoping").
 declare noise_env deprecated "internal machinery, renamed _noise_env";
 noise_env = _noise_env;

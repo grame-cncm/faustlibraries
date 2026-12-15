@@ -55,7 +55,7 @@ fi = library("filters.lib"); // only for programs that import this file; its own
 la = library("linearalgebra.lib");
 
 declare name "Faust Filters Library";
-declare version "1.13.8";
+declare version "1.13.9";
 
 //===============================Basic Filters============================================
 //========================================================================================
@@ -369,7 +369,7 @@ lpt19(tN, x) = lptN(19, tN, x); // T19 constant, i.e., 1/e^2.2 atten. after tN s
 
 //------`(fi.)ff_comb`--------
 // Feed-Forward Comb Filter. Note that `ff_comb` requires integer delays
-// (uses `delay`  internally).
+// (uses `delay` internally).
 // `ff_comb` is a standard Faust function. It computes
 //
 // ```
@@ -497,7 +497,7 @@ ffcombfilter(maxdel,del,g) = ff_comb(maxdel,del,1,g);
 // _ : fb_comb_common(dop,N,b0,aN) : _
 // ```
 //
-// Where
+// Where:
 //
 // * `dop`: delay operator, e.g. `@` or `de.fdelay4a(2048)`
 // * `N`: current delay
@@ -862,7 +862,7 @@ declare rev2 license "LicenseRef-STK-4.3";
 rev2(maxlen,len,g) = allpass_comb(maxlen,len,-g);
 
 //-------------------`(fi.)allpass_fcomb5`, `(fi.)allpass_fcomb1a`-----------------
-// Same as `allpass_fcomb` but use `fdelay5` and `fdelay1a` internally
+// Same as `allpass_fcomb` but uses `fdelay5` and `fdelay1a` internally
 // (Interpolation helps - look at an fft of faust2octave on:
 // `1-1' <: allpass_fcomb(1024,10.5,0.95), allpass_fcomb5(1024,10.5,0.95);`)
 //
@@ -2816,7 +2816,7 @@ with {
 };
 
 //-----------------------------`(fi.)tf1s`--------------------------------
-// First-order direct-form digital filter,
+// First-order digital filter,
 // specified by ANALOG transfer-function polynomials B(s)/A(s),
 // and a frequency-scaling parameter.
 //
@@ -3410,7 +3410,7 @@ with {
 
 
 //------------------`(fi.)resonhp`-----------------
-// Simple resonant highpass filters based on `tf2s` (virtual analog).
+// Simple resonant highpass filter based on `tf2s` (virtual analog).
 // `resonhp` is a standard Faust function. It is the second-order highpass
 // gain*s^2/(s^2 + s/Q + 1), with s normalized by 2*PI*fc: it rolls off at
 // 12 dB per octave below fc, and its gain is `gain` well above fc.
@@ -3462,7 +3462,7 @@ with {
 
 
 //------------------`(fi.)resonbp`-----------------
-// Simple resonant bandpass filters based on `tf2s` (virtual analog).
+// Simple resonant bandpass filter based on `tf2s` (virtual analog).
 // `resonbp` is a standard Faust function. It is
 // gain*s/(s^2 + s/Q + 1), with s normalized by 2*PI*fc, so its peak gain,
 // at fc, is gain*Q.
@@ -4016,7 +4016,7 @@ highpass_plus_lowpass_odd(N,fc) = highpass(N,fc) + lowpass(N,fc);
 // highpass_minus_lowpass_odd_jump_test = (no.noise <: _, _) : fi.highpass_minus_lowpass_odd(3, 20*pow(250, sq)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
 // ```
 // FIXME: Rewrite the following, as for orders 3 and 5 above,
-//        to eliminate pole-zero cancellations/
+//        to eliminate pole-zero cancellations:
 //------------------------------
 highpass_minus_lowpass_odd(N,fc) = highpass(N,fc) - lowpass(N,fc);
 declare highpass_minus_lowpass_odd author "Julius O. Smith III";
@@ -4363,7 +4363,7 @@ bandpass(Nh,fl,fu) = bandpass0_bandstop1(0,Nh,fl,fu);
 
 //--------------------`(fi.)bandstop`----------------
 // Order 2*Nh Butterworth bandstop filter made using the transformation
-// `s <- s + wc^2/s` on `highpass(Nh)`, where `wc` is the desired bandpass center
+// `s <- s + wc^2/s` on `highpass(Nh)`, where `wc` is the desired bandstop center
 // frequency.  The `highpass(Nh)` cutoff `w1` is the desired bandstop width.
 // `bandstop` is a standard Faust function.
 //
@@ -4603,7 +4603,7 @@ with { // octave script output:
 // _ : pospass(N,fc) : _,_
 // ```
 //
-// where
+// Where:
 //
 // * `N`: filter order (Butterworth bandpass for positive frequencies).
 // * `fc`: lower bandpass cutoff frequency in Hz.
@@ -4993,7 +4993,7 @@ lowshelf_other_freq(N, L0, fx) = ba.db2linear(ba.linear2db(fx) + L0/N); // conve
 //
 // * `N`: filter order 1, 3, 5, ... (odd only, a constant numerical expression).
 // * `Lpi`: desired level (dB) between fx and SR/2 (boost Lpi>0 or cut Lpi<0)
-// * `fx`: -3dB frequency of highpass band (L0>0) or lower band (L0<0)
+// * `fx`: -3dB frequency of highpass band (Lpi>0) or lower band (Lpi<0)
 //        (Use highshelf_other_freq() below to find the other one.)
 //
 // The gain at dc is constrained to be 1.
@@ -6005,7 +6005,7 @@ with {
 //
 // Where:
 //
-// * `freq`: cut frequency in Hz, clamped to [0, 0.499*SR]: 0 holds the
+// * `freq`: cutoff frequency in Hz, clamped to [0, 0.499*SR]: 0 holds the
 //   filter's states (see the section
 //   [Digital Filter Sections Specified as Analog Filter Sections](#digital-filter-sections-specified-as-analog-filter-sections))
 // * `Q`: quality factor
@@ -6811,7 +6811,7 @@ avg_rect(period, x) = x : ba.slidingMean(rint(period * ma.SR));
 // Averaging function based on a one-pole filter and the tau response time.
 // Tau represents the effective length of the one-pole impulse response,
 // that is, tau is the integral of the filter's impulse response. This
-// response is slower to reach the final value but has less ripples in
+// response is slower to reach the final value but has fewer ripples in
 // non-steady signals.
 //
 // #### Usage
@@ -6961,7 +6961,7 @@ kalmanEnv = environment {
     // * `F`: State transition matrix (NxN)
     // * `Q`: Process noise covariance matrix (NxN)
     // * `P`: Current state covariance matrix (NxN)
-    // No implict arguments.
+    // No implicit arguments.
     predictCovariance(N, F, Q, P) = si.vecOp((FPF_T, Q), +)
     with {
         // FP = F @ P
@@ -6976,7 +6976,7 @@ kalmanEnv = environment {
     // * `M`: Measurement size
     // * `H`: Observation matrix (MxN)
     // * `R`: Measurement noise covariance matrix (MxM)
-    // Implict arguments:
+    // Implicit arguments:
     // * `P_pred`: Predicted covariance matrix (NxN)
     kalmanGain(N, M, H, R) = P_pred <: 
         matMul(N, M, M, M, matMul(N, N, N, M, P_pred, H_T), S_inv)
@@ -7031,7 +7031,7 @@ kalmanEnv = environment {
     // * `H`: Observation matrix (MxN)
     // * `K`: Kalman gain matrix (NxM)
     // * `P_pred`: Predicted covariance matrix (NxN)
-    // No implict arguments.
+    // No implicit arguments.
     updateCovariance(N, M, H, K, P_pred) = 
         matMul(N, N, N, N, I_minus_KH, P_pred)
     with {
@@ -7042,7 +7042,7 @@ kalmanEnv = environment {
         I_minus_KH = si.vecOp((la.identity(N), KH), -);
     };
 
-    // implict arguments:
+    // implicit arguments:
     // * `u`: Control input (Mx1)
     // * `z`: Measurement signal (Mx1)
     kalmanFilter(N, M, B, R, H, Q, F, reset) = (p, x, u, z <: pNew, xNew) ~ (pBus, xBus) : pCut, xBus
@@ -7356,7 +7356,7 @@ PERFORMANCE OF THIS SOFTWARE.
 
 // Deprecated backward-compatibility alias, kept for one version and
 // scheduled for removal: the canonical name now carries the internal
-// underscore prefix (see CONTRIBUTING.md, "Variables and identifiers scoping").
+// underscore prefix (see doc/docs/contributing.md, "Variables and identifiers scoping").
 declare pospass0 author "Julius O. Smith III";
 declare pospass0 copyright "Copyright (C) 2003-2019 by Julius O. Smith III <jos@ccrma.stanford.edu>";
 declare pospass0 license "LicenseRef-STK-4.3";

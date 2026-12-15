@@ -225,7 +225,7 @@ ba = library("basics.lib");
 ma = library("maths.lib");
 oscsin_test = os.oscsin(440);
 oscsin_slider_test = os.oscsin(hslider("oscsin:freq", 440, -20000, 20000, 1));
-oscsin_modulated_test = os.oscsin(2000*(2*tri - 1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+oscsin_modulated_test = os.oscsin(1999.7*(2*tri - 1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 ```
 
 ----
@@ -312,7 +312,7 @@ oscp(freq,phase) : _
 Where:
 
 * `freq`: the frequency in Hz
-* `phase`: the phase in radian
+* `phase`: the phase in radians
 
 #### Test
 ```
@@ -349,7 +349,7 @@ osci_test = os.osci(440);
 
 ![osc — response plots](../img/os_osc.svg)
 
-Default sine wave oscillator (same as [oscsin](#oscsin)).
+Default sine wave oscillator (same as [oscsin](#ososcsin)).
 `osc` is a standard Faust function.
 
 #### Usage
@@ -369,7 +369,7 @@ ba = library("basics.lib");
 ma = library("maths.lib");
 osc_test = os.osc(440);
 osc_slider_test = os.osc(hslider("osc:freq", 440, -20000, 20000, 1));
-osc_modulated_test = os.osc(2000*(2*tri - 1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+osc_modulated_test = os.osc(1999.7*(2*tri - 1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 ```
 
 ----
@@ -647,7 +647,7 @@ lf_squarewave_test = os.lf_squarewave(3);
 
 ### `(os.)lf_trianglepos`
 
-Positive unit-amplitude LF positive triangle wave.
+Positive unit-amplitude LF triangle wave.
 
 #### Usage
 
@@ -1138,7 +1138,7 @@ artifacts.  For this reason, `saw2` is presently defined as `saw2ptr`.
 ### `(os.)saw2dpw`
 
 Alias-Suppressed Sawtooth Audio-Frequency Oscillator
-using the Differentiated Polynomial Waveform (DWP) method.
+using the Differentiated Polynomial Waveform (DPW) method.
 
 #### Usage
 
@@ -1152,7 +1152,7 @@ where
 
 This is the original Faust `saw2` function using the DPW method.
 Since `saw2` is now defined as `saw2ptr`, the DPW version
-is now available as `saw2dwp`.
+is now available as `saw2dpw`.
 
 #### Test
 ```
@@ -1169,7 +1169,7 @@ saw2dpw_zero_test = os.saw2dpw(220*(ba.period(9600) >= 4800));
 
 ### `(os.)sawtooth`
 
-Alias-suppressed aliasing-suppressed sawtooth oscillator, presently defined as `saw2`.
+Alias-suppressed sawtooth oscillator, presently defined as `saw2`.
 `sawtooth` is a standard Faust function.
 
 #### Usage
@@ -1774,14 +1774,14 @@ This is based on the trivial trigonometric identities:
    sin((n + 1) x) = 2 cos(x) sin(n x) - sin((n - 1) x)
 ```
 
-Note that the calculation of the cosine/sine parts do not depend
+Note that the calculation of the cosine/sine parts does not depend
 on each other, so if you only need the sine part you can do:
 
 ```
    process = os.quadosc(F) : sidebands(vs) : !,_;
 ```
 
-and the compiler will discard the half of the calculations.
+and the compiler will discard half of the calculations.
 
 ----
 
@@ -1837,7 +1837,7 @@ but much more efficient.
 
 ### `(os.)dsf`
 
-An environment with sine/cosine oscsillators with exponentially decaying
+An environment with sine/cosine oscillators with exponentially decaying
 harmonics based on direct summation formula.
 
 #### Usage
@@ -2121,7 +2121,7 @@ There are two sets:
 
 * a set with a res parameter
 
-The "index oscillators" outputs a sine wave at index=0 and gets brighter with a higher index.
+The "index oscillators" output a sine wave at index=0 and get brighter with a higher index.
 There are two versions of the "index oscillators":
 
 * with P appended to the name: is phase aligned with `fund:sin`
@@ -2168,7 +2168,7 @@ CZsaw_modulated_test = os.CZsaw(float(os.tphase(N, 1100))/N, tri) with { N = 10*
 ### `(os.)CZsawP`
 
 Oscillator that mimics the Casio CZ saw oscillator,
-with it's phase aligned to `fund:sin`.
+with its phase aligned to `fund:sin`.
 `CZsawP` is a standard Faust function.
 
 #### Usage
@@ -2198,7 +2198,7 @@ CZsawP_modulated_test = os.CZsawP(float(os.tphase(N, 1100))/N, tri) with { N = 1
 
 ![CZsquare — response plots](../img/os_CZsquare.svg)
 
-Oscillator that mimics the Casio CZ square oscillator
+Oscillator that mimics the Casio CZ square oscillator.
 `CZsquare` is a standard Faust function.
 
 #### Usage
@@ -2227,7 +2227,7 @@ CZsquare_modulated_test = os.CZsquare(float(os.tphase(N, 1100))/N, tri) with { N
 ### `(os.)CZsquareP`
 
 Oscillator that mimics the Casio CZ square oscillator,
-with it's phase aligned to `fund:sin`.
+with its phase aligned to `fund:sin`.
 `CZsquareP` is a standard Faust function.
 
 #### Usage
@@ -2284,7 +2284,7 @@ CZpulse_modulated_test = os.CZpulse(float(os.tphase(N, 1100))/N, tri) with { N =
 ### `(os.)CZpulseP`
 
 Oscillator that mimics the Casio CZ pulse oscillator,
-with it's phase aligned to `fund:sin`.
+with its phase aligned to `fund:sin`.
 `CZpulseP` is a standard Faust function.
 
 #### Usage
@@ -2341,7 +2341,7 @@ CZsinePulse_modulated_test = os.CZsinePulse(float(os.tphase(N, 1100))/N, tri) wi
 ### `(os.)CZsinePulseP`
 
 Oscillator that mimics the Casio CZ sine/pulse oscillator,
-with it's phase aligned to `fund:sin`.
+with its phase aligned to `fund:sin`.
 `CZsinePulseP` is a standard Faust function.
 
 #### Usage
@@ -2398,7 +2398,7 @@ CZhalfSine_modulated_test = os.CZhalfSine(float(os.tphase(N, 1100))/N, tri) with
 ### `(os.)CZhalfSineP`
 
 Oscillator that mimics the Casio CZ half sine oscillator,
-with it's phase aligned to `fund:sin`.
+with its phase aligned to `fund:sin`.
 `CZhalfSineP` is a standard Faust function.
 
 #### Usage
@@ -2484,7 +2484,7 @@ CZresTriangle_modulated_test = os.CZresTriangle(float(os.tphase(N, 1100))/N, 1 +
 
 ### `(os.)CZresTrap`
 
-Oscillator that mimics the Casio CZ resonant trapeze oscillator
+Oscillator that mimics the Casio CZ resonant trapeze oscillator.
 `CZresTrap` is a standard Faust function.
 
 #### Usage

@@ -71,7 +71,7 @@ fi = library("filters.lib");
 declare name "Faust Hysteresis Library";
 declare author "Thomas Mandolini";
 declare contributor "Bart Brouns a.k.a magnetophon";
-declare version "1.0.2";
+declare version "1.0.3";
 
 //========================== Jiles-Atherton Core =====================================
 // The core hysteresis function implementing the Jiles-Atherton model with
@@ -319,7 +319,7 @@ with {
     core_group(x) = ja_group(vgroup("[0]Core", x));
     drive_group(x) = ja_group(vgroup("[1]Drive", x));
 
-    // Core material parameters (no smoothing on J-A params - matches original)
+    // Core material parameters (only Ms is smoothed among the J-A params)
     Ms_ui = core_group(hslider("[0]Saturation Ms", 380, 100, 1000, 1)) : si.smoo;
     a_ui = core_group(hslider("[1]Anhysteretic a", 720, 100, 2000, 1));
     k_ui = core_group(hslider("[2]Coercivity k", 380, 50, 1000, 1));
@@ -360,7 +360,7 @@ with {
     core_group(x) = ja_group(vgroup("[0]Core", x));
     drive_group(x) = ja_group(vgroup("[1]Drive", x));
 
-    // Core material parameters (no smoothing on J-A params - matches original)
+    // Core material parameters (only Ms is smoothed among the J-A params)
     Ms_ui = core_group(hslider("[0]Saturation Ms", 380, 100, 1000, 1)) : si.smoo;
     a_ui = core_group(hslider("[1]Anhysteretic a", 720, 100, 2000, 1));
     k_ui = core_group(hslider("[2]Coercivity k", 380, 50, 1000, 1));

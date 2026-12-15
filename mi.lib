@@ -4,7 +4,7 @@
 // GIPSA-Lab (Université Grenoble Alpes).
 //
 // This library implements basic 1-DoF mass-interaction physics algorithms,
-// allowing to declare and connect physical elements (masses, springs, non
+// allowing one to declare and connect physical elements (masses, springs, non
 // linear interactions, etc.) together to form topological networks.
 // Models can be assembled by hand, however in more complex scenarios it is
 // recommended to use a scripting tool (such as MIMS) to generate the FAUST
@@ -58,7 +58,7 @@ ma = library("maths.lib");
 ba = library("basics.lib");
 
 declare name "Faust mass-interaction physical modelling library";
-declare version "1.1.3";
+declare version "1.1.4";
 declare author "James Leonard";
 declare author "Romain Michon";
 declare copyright "2018-2020 GRAME / GIPSA-Lab";
@@ -103,12 +103,12 @@ with{
 //=================================Mass Algorithms========================================
 // All mass-type physical element functions are declared here. They all expect to receive
 // a force input signal and produce a position signal.
-// All physical parameters are expressed in sample-rate dependant values.
+// All physical parameters are expressed in sample-rate dependent values.
 //========================================================================================
 
 
 //------------------------`(mi.)mass`----------------------
-// Implementation of a punctual mass element.
+// Implementation of a point mass element.
 // Takes an input force and produces output position.
 //
 // #### Usage
@@ -209,7 +209,7 @@ with{
 //---------------------------------------------------------
 ground(x0) = equation
 with{
-  // could this term be removed or simlified? Need "unused" input force signal for the routing scheme to work
+  // could this term be removed or simplified? Need "unused" input force signal for the routing scheme to work
   C = 0;
   equation = x 
     letrec{
@@ -248,7 +248,7 @@ posInput(init) = _,_ : !,_ : initState(init);
 // receive two position signals (coming from the two mass-elements that they connect) and
 // produce two equal and opposite force signals that must be routed back to the mass
 // elements' inputs.
-// All physical parameters are expressed in sample-rate dependant values.
+// All physical parameters are expressed in sample-rate dependent values.
 //=========================================================================================
 
 
@@ -364,7 +364,7 @@ with{
 // Implementation of a non-linear viscoelastic spring-damper interaction
 // containing a quadratic term (function of squared distance).
 // Beware: at high displacements, this interaction will break numerical
-// stability conditions ! The `nlSpringDamperClipped` is a safer option.
+// stability conditions! The `nlSpringDamperClipped` is a safer option.
 //
 // Inputs: the positions `x1` and `x2` of the two connected masses. Outputs:
 // the two equal and opposite forces, the one applied to mass 1 first, to be
@@ -404,7 +404,7 @@ with{
 // Implementation of a non-linear viscoelastic spring-damper interaction
 // containing a cubic term (function of distance^3).
 // Beware: at high displacements, this interaction will break numerical
-// stability conditions ! The `nlSpringDamperClipped` is a safer option.
+// stability conditions! The `nlSpringDamperClipped` is a safer option.
 //
 // Inputs: the positions `x1` and `x2` of the two connected masses. Outputs:
 // the two equal and opposite forces, the one applied to mass 1 first, to be
@@ -557,7 +557,7 @@ with{
 //------------------------`(mi.)nlBow`----------------------
 // Implementation of a non-linear friction based interaction
 // that allows for stick-slip bowing behaviour.
-// Two versions are proposed : a piecewise linear function (very
+// Two versions are proposed: a piecewise linear function (very
 // similar to the `nlPluck`) or a mathematical approximation (see
 // Stefan Bilbao's book, Numerical Sound Synthesis).
 //
@@ -650,7 +650,7 @@ with{
 // visco-elastic repulsion forces when two mass elements are interpenetrating.
 // Bound by an upper stiffness value to maintain stability.
 // This interaction is particularly useful for more realistic contact dynamics
-// (greater difference in velocity provides sharper contacts, and reciprocally).
+// (greater difference in velocity provides sharper contacts, and vice versa).
 //
 // Inputs: the positions `x1` and `x2` of the two connected masses. Outputs:
 // the two equal and opposite forces, the one applied to mass 1 first, to be

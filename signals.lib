@@ -58,7 +58,7 @@ ma = library("maths.lib");
 si = library("signals.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Routing Library";
-declare version "1.8.3";
+declare version "1.8.4";
 
 //=============================Functions Reference========================================
 //========================================================================================
@@ -217,7 +217,7 @@ smoo = smooth(1 - 44.1/ma.SR);
 //-----------------------`(si.)polySmooth`--------------------------------
 // A smoothing function based on `smooth` that doesn't smooth when a
 // trigger signal is given. This is very useful when making
-// polyphonic synthesizer to make sure that the value of the parameter
+// polyphonic synthesizers to make sure that the value of the parameter
 // is the right one when the note is started.
 //
 // #### Usage
@@ -230,7 +230,7 @@ smoo = smooth(1 - 44.1/ma.SR);
 //
 // * `g`: the gate/trigger signal used when making polyphonic synths
 // * `s`: the smoothness (see `smooth`)
-// * `d`: the number of samples to wait before the signal start being
+// * `d`: the number of samples to wait before the signal starts being
 //     smoothed after `g` switched to 1
 //
 // #### Test
@@ -247,7 +247,7 @@ polySmooth(g,s,d) = smooth(s*((g==(g@d)) | (g == 0)));
 // A smoothing function based on `smooth` that holds its output
 // signal when a trigger is sent to it. This feature is convenient
 // when implementing polyphonic instruments to prevent some
-// smoothed parameter to change when a note-off event is sent.
+// smoothed parameter from changing when a note-off event is sent.
 //
 // #### Usage
 //
@@ -326,7 +326,7 @@ FAUST library file, jos section
 Except where noted otherwise, The Faust functions below in this
 section are Copyright (C) 2003-2017 by Julius O. Smith III <jos@ccrma.stanford.edu>
 ([jos](http://ccrma.stanford.edu/~jos/)), and released under the
-(MIT-style) [STK-4.3](#stk-4.3-license) license.
+(MIT-style) [STK-4.3](https://github.com/grame-cncm/faustlibraries/blob/master/LICENSES/stk-4.3.0.md) license.
 
 All MarkDown comments in this section are Copyright 2016-2017 by Romain
 Michon and Julius O. Smith III, and are released under the
@@ -589,8 +589,8 @@ released under LGPL, STK-4.3, MIT, BSD, or a similar FOSS license.
 // 
 // Where:
 //
-// * `att`: the attack tau time constant in second
-// * `rel`: the release tau time constant in second
+// * `att`: the attack tau time constant in seconds
+// * `rel`: the release tau time constant in seconds
 //
 // #### Test
 // ```
@@ -628,8 +628,8 @@ onePoleSwitching(att, rel, x) = loop ~ _
 //
 // Where:
 //
-// * `up`: the attack tau time constant in second
-// * `dn`: the release tau time constant in second
+// * `up`: the attack tau time constant in seconds
+// * `dn`: the release tau time constant in seconds
 //
 // #### Test
 // ```
@@ -643,10 +643,10 @@ declare lag_ud licence "LicenseRef-STK-4.3";
 lag_ud = onePoleSwitching;
 
 
-// end further further contributions section
+// end further contributions section
 
 //-------------`(si.)rev`---------------
-// Reverse the input signal by blocks of n>0 samples. `rev(1)` is the indentity
+// Reverse the input signal by blocks of n>0 samples. `rev(1)` is the identity
 // function. `rev(n)` has a latency of `n-1` samples.
 //
 // #### Usage
@@ -676,7 +676,7 @@ with {
 //--------------------`(si.)vecOp`----------------------------------------------
 //
 // This function is a generalisation of Faust's iterators such as `prod` and
-// `sum`, and it allows to perform operations on an arbitrary number of
+// `sum`, and it allows one to perform operations on an arbitrary number of
 // vectors, provided that they all have the same length. Unlike Faust's
 // iterators `prod` and `sum` where the vector size is equal to one and the 
 // vector space dimension must be specified by the user, this function will 
@@ -690,7 +690,7 @@ with {
 // be the sum of the inputs in each input vector.
 //
 // Note that we must provide a list of at least two vectors, each with a size 
-// that is greater or equal to one.
+// that is greater than or equal to one.
 //
 // #### Usage
 //
@@ -713,7 +713,7 @@ with {
 // };
 // ```
 //
-// For example, consider the following vectors lists:
+// For example, consider the following vector lists:
 //
 //      v0 = (0 , 1 , 2 , 3);
 //      v1 = (4 , 5 , 6 , 7);
@@ -1015,7 +1015,7 @@ softmax(N, temp) = bus(N) <: vecOp((bus(N), (ba.parallelMax(N) <: bus(N))), -)
 
 // Deprecated backward-compatibility alias, kept for one version and scheduled
 // for removal: a frozen copy of the internal implementation selector that was
-// folded into si.smooth (see CONTRIBUTING.md, "Variables and identifiers
+// folded into si.smooth (see doc/docs/contributing.md, "Variables and identifiers
 // scoping").
 declare smooth_imp deprecated "internal implementation selector, folded into si.smooth";
 smooth_imp = case {

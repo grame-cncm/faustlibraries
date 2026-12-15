@@ -17,7 +17,7 @@ ba = library("basics.lib");
 it = library("interpolators.lib");
 
 declare name "Faust Frequency Quantization Library";
-declare version "1.1.3";
+declare version "1.1.4";
 
 //=============================Functions Reference========================================
 //========================================================================================
@@ -328,7 +328,7 @@ locrian = (1,pow(2,1/12),pow(2,3/12),pow(2,5/12),pow(2,6/12),pow(2,8/12),pow(2,1
 
 
 //---------------------`(qu.)pentanat`--------------------------
-// List of the frequency ratios of the notes of the pythagorean tuning for the minor pentatonic scale.
+// List of the frequency ratios of the notes of the Pythagorean tuning for the minor pentatonic scale.
 //
 // #### Usage
 // ```
@@ -352,7 +352,7 @@ pentanat = (1,32/27,4/3,3/2,16/9);
 
 
 //---------------------`(qu.)kumoi`--------------------------
-// List of the frequency ratios of the notes of the kumoijoshi, the japanese pentatonic scale.
+// List of the frequency ratios of the notes of the kumoijoshi, the Japanese pentatonic scale.
 //
 // #### Usage
 // ```

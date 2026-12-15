@@ -178,7 +178,7 @@ Where:
 * `depth`: effect strength between 0 and 1 (1 typical) (aka "intensity")
            when depth=2, "vibrato mode" is obtained (pure allpass chain)
 * `fb`: feedback gain between -1 and 1 (0 typical)
-* `invert`: 0 for normal, 1 to invert sign of flanging sum
+* `invert`: 0 for normal, 1 to invert the sign of the allpass-chain signal
 
 #### Test
 ```
@@ -221,7 +221,7 @@ Where:
 * `depth`: effect strength between 0 and 1 (1 typical) (aka "intensity")
            when depth=2, "vibrato mode" is obtained (pure allpass chain)
 * `fb`: feedback gain between -1 and 1 (0 typical)
-* `invert`: 0 for normal, 1 to invert sign of flanging sum
+* `invert`: 0 for normal, 1 to invert the sign of the allpass-chain signal
 
 #### Test
 ```

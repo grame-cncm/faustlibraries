@@ -119,8 +119,8 @@ _ : spat(N,r,d) : si.bus(N)
 Where:
 
 * `N`: number of outputs (a constant numerical expression)
-* `r`: rotation (between 0 et 1)
-* `d`: distance of the source (between 0 et 1)
+* `r`: rotation (between 0 and 1)
+* `d`: distance of the source (between 0 and 1)
 
 #### Test
 ```
@@ -241,7 +241,7 @@ to its distance from the source.
 ### `(sp.)wfs`
 
 Wave Field Synthesis algorithm for multiple sound sources. 
-Implementation generalized starting from Pierre Lecomte version. 
+Implementation generalized starting from Pierre Lecomte's version. 
 
 #### Usage
 

@@ -163,15 +163,15 @@ additiveDrum(freq,freqRatio,gain,harmDec,att,rel,gate) : _
 Where:
 
 * `freq`: the resonance frequency of the drum in Hz
-* `freqRatio`: a list of ratio to choose the frequency of the mode in
-               function of `freq` e.g.(1 1.2 1.5 ...). The first element should always
+* `freqRatio`: a list of ratios to choose the frequency of the mode as a
+               function of `freq`, e.g. (1 1.2 1.5 ...). The first element should always
                be one (fundamental).
 * `gain`: the gain of each mode as a list (1 0.9 0.8 ...). The first element
           is the gain of the fundamental.
 * `harmDec`: harmonic decay ratio (0-1): configure the speed at which
-             higher modes decay compare to lower modes.
-* `att`: attack duration in second
-* `rel`: release duration in second
+             higher modes decay compared to lower modes.
+* `att`: attack duration in seconds
+* `rel`: release duration in seconds
 * `gate`: trigger signal (0 or 1)
 
 #### Test
@@ -207,7 +207,7 @@ fm(freqs,indices) : _
 Where:
 
 * `freqs`: a list of frequencies where the first one is the frequency of the carrier
-           and the others, the frequency of the modulator(s)
+           and the others, the frequencies of the modulator(s)
 * `indices`: the indices of modulation (Nfreqs-1)
 
 #### Test
@@ -302,7 +302,7 @@ logicEFM1_modulated_test = sy.logicEFM1(1, 2, 0, 0, 0, 0.3, 9*tri, 0.5, 0.2, 0.3
 
 ## Drum Synthesis
 
-Drum Synthesis ported in Faust from a version written in [Elementary](https://www.elementary.audio/) 
+Drum Synthesis ported to Faust from a version written in [Elementary](https://www.elementary.audio/) 
 and JavaScript by Nick Thompson. 
 
 #### References
@@ -362,7 +362,7 @@ clap(tone, attack, decay, gate) : _
 
 Where:
 
-* `tone`: bandpass filter cutoff frequency, tuned for [400Hz, 3500Hz]
+* `tone`: resonant lowpass filter cutoff frequency, tuned for [400Hz, 3500Hz]
 * `attack`: attack time in seconds, tuned for [0s, 0.2s]
 * `decay`: decay time in seconds, tuned for [0s, 4.0s]
 * `gate`: the gate which triggers the amp envelope
@@ -398,7 +398,7 @@ hat(pitch, tone, attack, decay, gate): _
 Where:
 
 * `pitch`: base frequency in the range [317Hz, 3170Hz]
-* `tone`: bandpass filter cutoff frequency, tuned for [800Hz, 18kHz]
+* `tone`: resonant lowpass filter cutoff frequency, tuned for [800Hz, 18kHz]
 * `attack`: attack time in seconds, tuned for [0.005s, 0.2s]
 * `decay`: decay time in seconds, tuned for [0.005s, 4.0s]
 * `gate`: the gate which triggers the amp envelope

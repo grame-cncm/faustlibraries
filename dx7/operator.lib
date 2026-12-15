@@ -3,7 +3,7 @@ ma = library("maths.lib");
 os = library("oscillators.lib");
 si = library("signals.lib");
 
-declare version "2.0.5";
+declare version "2.0.6";
 
 // env(rates, levels, outLevel, rateScale, gate) : _
 import("env.lib");
@@ -157,7 +157,7 @@ with {
       mtsLogFreqToNoteLogFreq = float(1 << 24) / log(2.);
       logfreq = log(base_freq) * mtsLogFreqToNoteLogFreq;
 
-      // could use more precision, closer enough for now. those numbers comes from my DX7
+      // could use more precision, close enough for now. those numbers come from my DX7
       detuneRatio = 0.0209 * exp(-0.396 * (logfreq/float(1<<24))) / 7.;
       logfreq_b = logfreq + detuneRatio * logfreq * detune;
       logfreq_c = logfreq_b + coarsemul(int(freqCoarse) & 31);

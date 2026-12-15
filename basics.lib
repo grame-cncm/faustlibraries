@@ -66,7 +66,7 @@ it = library("interpolators.lib");
 si = library("signals.lib");
 
 declare name "Faust Basic Element Library";
-declare version "1.23.12";
+declare version "1.23.13";
 
 //=============================Conversion Tools===========================================
 //========================================================================================
@@ -141,7 +141,7 @@ db2linear(l) = pow(10.0, l/20.0);
 
 
 //-------`(ba.)linear2db`----------
-// linea-to-dB value converter. It can be used to convert a linear gain ]0-N] to an amplitude in dB.
+// linear-to-dB value converter. It can be used to convert a linear gain ]0-N] to an amplitude in dB.
 // `linear2db` is a standard Faust function.
 //
 // #### Usage
@@ -215,7 +215,7 @@ FAUST library file, jos section
 Except where noted otherwise, The Faust functions below in this
 section are Copyright (C) 2003-2017 by Julius O. Smith III <jos@ccrma.stanford.edu>
 ([jos](http://ccrma.stanford.edu/~jos/)), and released under the
-(MIT-style) [STK-4.3](#stk-4.3-license) license.
+(MIT-style) [STK-4.3](https://github.com/grame-cncm/faustlibraries/blob/master/LICENSES/stk-4.3.0.md) license.
 
 The MarkDown comments in this section are Copyright 2016-2017 by Romain
 Michon and Julius O. Smith III, and are released under the
@@ -375,7 +375,7 @@ mel2hz(mel) = 700.0*(pow(10.0, mel/2595.0)-1.0);
 
 
 //-------`(ba.)semi2ratio`----------
-// Converts semitones in a frequency multiplicative ratio.
+// Converts semitones to a frequency multiplicative ratio.
 // `semi2ratio` is a standard Faust function.
 //
 // #### Usage
@@ -386,7 +386,7 @@ mel2hz(mel) = 700.0*(pow(10.0, mel/2595.0)-1.0);
 //
 // Where:
 //
-// * `semi`: number of semitone
+// * `semi`: number of semitones
 //
 // #### Test
 // ```
@@ -398,7 +398,7 @@ semi2ratio(semi) = pow(2.0, semi/12.0);
 
 
 //-------`(ba.)ratio2semi`----------
-// Converts a frequency multiplicative ratio in semitones.
+// Converts a frequency multiplicative ratio to semitones.
 // `ratio2semi` is a standard Faust function.
 //
 // #### Usage
@@ -421,7 +421,7 @@ ratio2semi(ratio) = 12.0*log(ratio)/log(2.0);
 
 
 //-------`(ba.)cent2ratio`----------
-// Converts cents in a frequency multiplicative ratio.
+// Converts cents to a frequency multiplicative ratio.
 //
 // #### Usage
 //
@@ -443,7 +443,7 @@ cent2ratio(cent) = pow(2.0, cent/1200.0);
 
 
 //-------`(ba.)ratio2cent`----------
-// Converts a frequency multiplicative ratio in cents.
+// Converts a frequency multiplicative ratio to cents.
 //
 // #### Usage
 //
@@ -518,8 +518,8 @@ FAUST library file, GRAME section 2
 //========================================================================================
 
 //----------------------------`(ba.)counter`------------------------------
-// Starts counting 0, 1, 2, 3..., and raise the current integer value
-// at each upfront of the trigger.
+// Starts counting 0, 1, 2, 3..., and raises the current integer value
+// at each rising edge of the trigger.
 //
 // #### Usage
 //
@@ -529,7 +529,7 @@ FAUST library file, GRAME section 2
 //
 // Where:
 //
-// * `trig`: the trigger signal, each upfront will move the counter to the next integer
+// * `trig`: the trigger signal, each rising edge will move the counter to the next integer
 //
 // #### Test
 // ```
@@ -740,7 +740,7 @@ tempo(t) = (60*ma.SR)/t;
 //
 // * `p`: period as a number of samples
 //
-// NOTE: may be this should go in oscillators.lib
+// NOTE: maybe this should go in oscillators.lib
 // #### Test
 // ```
 // ba = library("basics.lib");
@@ -792,7 +792,7 @@ with {
 //
 // * `p`: period as a number of samples
 //
-// NOTE: may be this should go in oscillators.lib
+// NOTE: maybe this should go in oscillators.lib
 // #### Test
 // ```
 // ba = library("basics.lib");
@@ -816,7 +816,7 @@ pulse(p) = period(p) : \(x).(x <= x');
 // * `n`: pulse length as a number of samples
 // * `p`: period as a number of samples
 //
-// NOTE: may be this should go in oscillators.lib
+// NOTE: maybe this should go in oscillators.lib
 // #### Test
 // ```
 // ba = library("basics.lib");
@@ -1324,7 +1324,7 @@ processArray(N, processor, interp, smoother, loBounds, hiBounds) = build(nSignal
 // so that the computation at runtime can be faster than directly using the function. 
 // Two techniques are implemented: 
 //
-// * `tabulate` computes the function in a table and read the points using interpolation. `tabulateNd` is the N dimensions version of `tabulate`
+// * `tabulate` computes the function in a table and reads the points using interpolation. `tabulateNd` is the N dimensions version of `tabulate`
 //
 // * `tabulate_chebychev` uses Chebyshev polynomial approximation
 //
@@ -1402,10 +1402,10 @@ tabulate(C, FX, S, r0, r1, x) = environment {
     rid(x, 0) = x;
     rid(x, 1) = max(0, min(x, mid));
 
-    // Tabulate an unary 'FX' function on a range [r0, r1]
+    // Tabulate a unary 'FX' function on a range [r0, r1]
     val = y0 with { y0 = rdtable(S, wf, rid(int(id+0.5), C)); };
 
-    // Tabulate an unary 'FX' function over the range [r0, r1] with linear interpolation
+    // Tabulate a unary 'FX' function over the range [r0, r1] with linear interpolation
     lin = it.interpolate_linear(d,y0,y1)
     with {
         x0 = int(id);
@@ -1415,7 +1415,7 @@ tabulate(C, FX, S, r0, r1, x) = environment {
         y1 = rdtable(S, wf, rid(x1, C));
     };
 
-    // Tabulate an unary 'FX' function over the range [r0, r1] with cubic interpolation
+    // Tabulate a unary 'FX' function over the range [r0, r1] with cubic interpolation
     cub = it.interpolate_cubic(d,y0,y1,y2,y3)
     with {
         x0 = x1-1;
@@ -1582,7 +1582,7 @@ declare tabulate_chebychev license "LicenseRef-STK-4.3";
 //
 // * Our 2D linear example has two interpolators feeding into one.
 // * A 3D linear interpolator has four interpolators feeding into two, feeding into one.
-// * A 2D cubic interpolater has four interpolators feeding into one.
+// * A 2D cubic interpolator has four interpolators feeding into one.
 // * A 3D cubic interpolator has sixteen interpolators feeding into four, feeding into one.
 //
 // To understand which values we need to look up, let's consider the 2D linear example again.
@@ -1616,9 +1616,9 @@ declare tabulate_chebychev license "LicenseRef-STK-4.3";
 //
 // This is what the ``mixers`` function does.
 //
-// Besides the values, each interpolator also needs to know the weight of each value in it's output.  
+// Besides the values, each interpolator also needs to know the weight of each value in its output.  
 // Let's call this `d`, like in ``ba.interpolate``. It is the same for each group of interpolators, since it correlates to a dimension.  
-// It's value is calculated the similarly to ``ba.interpolate``:
+// Its value is calculated similarly to ``ba.interpolate``:
 // 
 // * First we prepare a "float table read-index" for that dimension (``id`` in ``ba.tabulate``)
 // * If the table only had that dimension and it could read a float index, what would it be.
@@ -1640,7 +1640,7 @@ declare tabulate_chebychev license "LicenseRef-STK-4.3";
 //
 // The values are stored in the following way:
 //
-// * First 3 values: A is 0, then 3, then 5 while B is at 0.
+// * First 3 values: A is 0, then 2.5, then 5 while B is at 0.
 // * Next 3 values: A changes from 0 to 5 while B is at 1/3.
 // * Next 3 values: A changes from 0 to 5 while B is at 2/3.
 // * Last 3 values: A changes from 0 to 5 while B is at 1.
@@ -1663,7 +1663,7 @@ declare tabulate_chebychev license "LicenseRef-STK-4.3";
 //
 // To get the float read index (``id``) corresponding to a particular dimension, we scale the function input value to be between 0 and 1, and multiply it by the size of that dimension minus one.
 //
-// To understand how we get the ``readIndex``for ``.val``, let's work trough how we'd do it in our 2D linear example.  
+// To understand how we get the ``readIndex`` for ``.val``, let's work through how we'd do it in our 2D linear example.  
 // For simplicity's sake, the ranges of the inputs to our ``function`` are both 0 to 1.  
 // Say we wanted to read the value closest to ``x=0.5`` and ``y=0``, so the ``id`` of ``x`` is ``1`` (the second value) and the ``id`` of ``y`` is 0 (first value). In this case, the read index is just the ``id`` of ``x``, rounded to the nearest integer, just like in ``ba.tabulate``.
 // 
@@ -1672,7 +1672,7 @@ declare tabulate_chebychev license "LicenseRef-STK-4.3";
 // For the general nD case, we need to do the same operation N times, each feeding into the next. This operation is the ``riN`` function. We take four parameters: the size of the dimension before it ``prevSize``, the index of the previous dimension ``prevIX``, the current size ``sizeX`` and the current id ``idX``.  ``riN`` has 2 outputs, the size, for feeding into the next dimension's ``prevSize``, and the read index feeding into the next dimension's ``prevIX``.  
 // The size is the ``sizeX`` times ``prevSize``. The read index is the rounded ``idX`` times ``prevSize`` added to the ``prevIX``. Our final ``readIndex`` is the read index output of the last dimension.
 //
-// To get the read values for the  interpolators need a pattern of offsets in each dimension, since we are looking for the read indexes surrounding the point of interest. These offsets are best explained by looking at the code of ``tabulate2d``, the hardcoded 2D version:
+// To get the read values for the interpolators, we need a pattern of offsets in each dimension, since we are looking for the read indexes surrounding the point of interest. These offsets are best explained by looking at the code of ``tabulate2d``, the hardcoded 2D version:
 //
 // ```
 // tabulate2d(C,function, sizeX,sizeY, rx0,ry0, rx1,ry1, x,y) =
@@ -1899,7 +1899,7 @@ tabulateNd(C,function,parameters) =
             // we do this by creating a tree, where each branch has 4 sub-branches
             // there are N splits, so we end up with nrReadIndexes "leaves"
             cubifiers =
-                // iterate trough the dimensions, each feeding into the next
+                // iterate through the dimensions, each feeding into the next
                 seq(i, N,
                     si.bus(4*(N-i-1)),cubifier(pow(4,i)));
             // take the 4 offsets of a dimension and ``len`` input indexes and create
@@ -1941,7 +1941,7 @@ tabulateNd(C,function,parameters) =
 
         // i is the current dimension
         // mult is the number of inputs of each interpolator
-        // sieve tells us which outputs to let trough and which to block, more on this soon
+        // sieve tells us which outputs to let through and which to block, more on this soon
         mixerUniversal(i,mult,sieve,it) =
             // bypass the weights needed for the next dimension
             si.bus(N-i-1),
@@ -2027,13 +2027,13 @@ tabulateNd(C,function,parameters) =
             // the first iteration gets:
             // 1 as the size of the previous dimension and 0 as the read index of the previous dimension
             : (1,0
-                 // pass trough the sizes and ids
+                 // pass through the sizes and ids
                ,si.bus(2*N))
               // for each dimension
             : seq(i, N,
                   // get the step size and the partial index for the next dimension
                   riN
-                  // pass trough the sizes and ids for the next dimensions
+                  // pass through the sizes and ids for the next dimensions
                   , si.bus(2*(N-i-1))) ;
 
         // get the step size and the partial index for the next dimension
@@ -2366,7 +2366,7 @@ declare selectbus license "MIT";
 
 //----------------------`(ba.)selectxbus`-----------------------------------------
 // Like `ba.selectbus`, but with a cross-fade when selecting the bus using the same 
-// technique than `ba.selectmulti`.
+// technique as `ba.selectmulti`.
 //
 // #### Usage
 //
@@ -2809,7 +2809,7 @@ impulsify = _ <: _,mem : - <: >(0)*_;
 
 
 //-----------------------`(ba.)automat`------------------------------
-// Record and replay in a loop the successives values of the input signal.
+// Record and replay in a loop the successive values of the input signal.
 //
 // #### Usage
 //
@@ -2833,7 +2833,7 @@ impulsify = _ <: _,mem : - <: >(0)*_;
 automat(t, size, init, input) = rwtable(size+1, init, windex, input, rindex)
 with {
     clock = beat(t);
-    rindex = int(clock) : (+ : %(size)) ~ _;    // each clock read the next entry of the table
+    rindex = int(clock) : (+ : %(size)) ~ _;    // each clock reads the next entry of the table
     windex = if(timeToRenew, rindex, size);     // we ignore input unless it is time to renew
     timeToRenew = int(clock) & (inputHasMoved | (input <= init));
     inputHasMoved = abs(input-input') : countfrom(int(clock)') : >(0);
@@ -2857,7 +2857,7 @@ with {
 // f = bpf.start(x0,y0) : bpf.end(x1,y1);
 // ```
 //
-// A more involved break-point function can contains any number of intermediate
+// A more involved break-point function can contain any number of intermediate
 // points:
 //
 // ```
@@ -2985,8 +2985,8 @@ listInterp(v) =
 
 
 //-------------------`(ba.)bypass1`-------------------------
-// Takes a mono input signal, route it to `e` and bypass it if `bpc = 1`.
-// When bypassed, `e` is feed with zeros so that its state is cleanup up.
+// Takes a mono input signal, routes it to `e` and bypasses it if `bpc = 1`.
+// When bypassed, `e` is fed with zeros so that its state is cleaned up.
 // `bypass1` is a standard Faust function.
 //
 // #### Usage
@@ -3017,8 +3017,8 @@ with {
 
 
 //-------------------`(ba.)bypass2`-------------------------
-// Takes a stereo input signal, route it to `e` and bypass it if `bpc = 1`.
-// When bypassed, `e` is feed with zeros so that its state is cleanup up.
+// Takes a stereo input signal, routes it to `e` and bypasses it if `bpc = 1`.
+// When bypassed, `e` is fed with zeros so that its state is cleaned up.
 // `bypass2` is a standard Faust function.
 //
 // #### Usage
@@ -3050,8 +3050,8 @@ with {
 
 //-------------------`(ba.)bypass1to2`-------------------------
 // Bypass switch for effect `e` having mono input signal and stereo output.
-// Effect `e` is bypassed if `bpc = 1`.When bypassed, `e` is feed with zeros
-// so that its state is cleanup up.
+// Effect `e` is bypassed if `bpc = 1`. When bypassed, `e` is fed with zeros
+// so that its state is cleaned up.
 // `bypass1to2` is a standard Faust function.
 //
 // #### Usage
@@ -3084,8 +3084,8 @@ with {
 
 //-------------------`(ba.)bypass_fade`-------------------------
 // Bypass an arbitrary (N x N) circuit with 'n' samples crossfade.
-// Inputs and outputs signals are faded out when 'e' is bypassed,
-// so that 'e' state is cleanup up.
+// Input and output signals are faded out when 'e' is bypassed,
+// so that the state of 'e' is cleaned up.
 // Once bypassed the effect is replaced by `par(i,N,_)`.
 // Bypassed circuits can be chained.
 //
@@ -3157,7 +3157,7 @@ with {
 
 
 //----------------------------`(ba.)on_and_off`------------------------------------------
-// The first channel set the output to 1, the second channel to 0.
+// The first channel sets the output to 1, the second channel to 0.
 //
 // #### Usage
 //
@@ -3322,8 +3322,8 @@ with {
 // ```
 //
 // `max(x@2,x@3)` is the same as `max(x@0,x@1)@2` but the latter re-uses a
-// value we already computed,so is more efficient. Using the same trick for
-// values 4 trough 7, we can write:
+// value we already computed, so is more efficient. Using the same trick for
+// values 4 through 7, we can write:
 //
 // ```
 // efficientMax(x)=
@@ -3342,8 +3342,8 @@ with {
 //  :max;
 // ```
 //
-// We can rewrite it recursively, so it becomes possible to get the maximum at
-// have any number of values, as long as it's a power of 2.
+// We can rewrite it recursively, so it becomes possible to get the maximum of
+// any number of values, as long as it's a power of 2.
 //
 // ```
 // recursiveMax =
@@ -3409,7 +3409,7 @@ with {
 //  ):max;
 // ```
 //
-// Note that `recursiveMax(2,x)` is used at a different delay then in
+// Note that `recursiveMax(2,x)` is used at a different delay than in
 // `binaryMaxThree`, since it represents 1 and 2, not 2 and 3. Each block is
 // delayed the combined size of the previous blocks.
 //
@@ -3466,7 +3466,7 @@ with {
 // * `op`: the operator. Needs to be a commutative one.
 // * `disabledVal`: the value to use when we want to ignore a value.
 //
-// In other words, `op(x,disabledVal)` should equal to `x`. For example,
+// In other words, `op(x,disabledVal)` should equal `x`. For example,
 // `+(x,0)` equals `x` and `min(x,ma.MAX)` equals `x`. So if we want to
 // calculate the sum, we need to give 0 as `disabledVal`, and if we want the
 // minimum, we need to give `ma.MAX` as `disabledVal`.
@@ -3497,7 +3497,7 @@ slidingReduce(op,n,maxN,disabledVal) =
         allBlockSizes = par(i, maxNrBits(maxN-1), (pow2(i)) * isUsed(i));
         maxNrBits(n) = int2nrOfBits(n);
 
-        // Decide wether or not to use a certain value, based on n
+        // Decide whether or not to use a certain value, based on n
         useVal(i) = select2(isUsed(i), disabledVal, _);
 
         isUsed(i) = take(i+1, (int2bin(n,(maxN-1)*2+1)));
@@ -3899,10 +3899,10 @@ declare parallelRMS copyright "Copyright (c) 2020 Bart Brouns <bart@magnetophon.
 // considered as "deprecated": kept for backward compatibility only, they should
 // not be used in new code.
 //
-// WARNING: despite their names, the '1s'/'2s'/.../'43s' suffixes do NOT denote
-// durations in seconds. They are fixed power-of-two sizes in SAMPLES (65536,
-// 131072, ..., 2097152), so the actual duration depends on the sampling rate:
-// 65536 samples last 1.49 s at 44.1 kHz but 1.37 s at 48 kHz.
+// WARNING: unlike the delays and echoes of the same names, the '1s'/'2s'/.../'43s'
+// suffixes here are the maximum of a "time" slider in milliseconds (1000, 2000,
+// 5000, 10000, 21000 and 43000 ms), converted to samples with `millisec`: the
+// range in seconds does not depend on the sampling rate.
 //////////////////////////////////////////////////////////////////////////////////////////
 
 declare millisec deprecated "the 1s..43s names are power-of-two related ranges in milliseconds of a fixed slider, not seconds";

@@ -175,7 +175,7 @@ Where:
 * `posSig`: positive-facing accelerometer axis signal (normalized, typically [-1, 1])
 * `negSig`: negative-facing accelerometer axis signal (normalized, typically [-1, 1])
 
-Output peaks at 1 near either pole and returns to 0 near the midpoint.
+Output peaks at 1 near the midpoint and returns to 0 near either pole.
 
 #### Example
 
@@ -336,7 +336,7 @@ Where:
 * `sig`: input signal (normalized)
 
 Same conditioning as `motionEnvelope` but fed to `an.amp_follower_ud` instead
-of `an.amp_follower_ar`: a peak follower with a `envDownMs` decay, cascaded
+of `an.amp_follower_ar`: a peak follower with an `envDownMs` decay, cascaded
 with a symmetric one-pole of time constant `envUpMs`. Two poles instead of
 one, so the decay is rounder and never discontinuous, which suits slow hand
 gestures better than the switching follower. Note that the two parameters are

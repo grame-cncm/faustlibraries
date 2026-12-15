@@ -23,7 +23,7 @@
  **  Guitar(ix) tube amp emulations
  **
  **
- **  this tubes.library provide the following tube models:
+ **  this tubes.library provides the following tube models:
  **  T1_12AX7, T2_12AX7, T3_12AX7, T1_12AT7, T2_12AT7, T3_12AT7,
  **  T1_12AU7, T2_12AU7, T3_12AU7, T1_6V6, T2_6V6, T3_6V6,
  **  T1_6DJ8, T2_6DJ8, T3_6DJ8, T1_6C16, T2_6C16, T3_6C16
@@ -32,7 +32,7 @@
  **  USAGE:
  **        _ : component("tubes.lib").model : _
  **  where
- **       model is on of the models above.
+ **       model is one of the models above.
  **
  **  EXAMPLE 2 STAGE TUBE PREAMP:
  **    process = component("tubes.lib").T1_12AX7 : *(preamp):
@@ -46,7 +46,7 @@
 
 fi = library("filters.lib");
 
-declare version "1.1.2";
+declare version "1.1.3";
 
 /*******************************************************************************
   * 1-dimensional function tables for linear interpolation

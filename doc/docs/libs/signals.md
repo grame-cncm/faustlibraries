@@ -171,7 +171,7 @@ smoo_test = select2(ba.period(2*P) < P, -0.5, 0.5) : si.smoo with { P = int(ma.S
 
 A smoothing function based on `smooth` that doesn't smooth when a
 trigger signal is given. This is very useful when making
-polyphonic synthesizer to make sure that the value of the parameter
+polyphonic synthesizers to make sure that the value of the parameter
 is the right one when the note is started.
 
 #### Usage
@@ -184,7 +184,7 @@ Where:
 
 * `g`: the gate/trigger signal used when making polyphonic synths
 * `s`: the smoothness (see `smooth`)
-* `d`: the number of samples to wait before the signal start being
+* `d`: the number of samples to wait before the signal starts being
     smoothed after `g` switched to 1
 
 #### Test
@@ -202,7 +202,7 @@ polySmooth_test = select2(ba.period(2*P) < P, -0.5, 0.5) : si.polySmooth(ba.peri
 A smoothing function based on `smooth` that holds its output
 signal when a trigger is sent to it. This feature is convenient
 when implementing polyphonic instruments to prevent some
-smoothed parameter to change when a note-off event is sent.
+smoothed parameter from changing when a note-off event is sent.
 
 #### Usage
 
@@ -446,8 +446,8 @@ _ : onePoleSwitching(att,rel) : _
 
 Where:
 
-* `att`: the attack tau time constant in second
-* `rel`: the release tau time constant in second
+* `att`: the attack tau time constant in seconds
+* `rel`: the release tau time constant in seconds
 
 #### Test
 ```
@@ -477,8 +477,8 @@ _ : lag_ud(up,dn) : _
 
 Where:
 
-* `up`: the attack tau time constant in second
-* `dn`: the release tau time constant in second
+* `up`: the attack tau time constant in seconds
+* `dn`: the release tau time constant in seconds
 
 #### Test
 ```
@@ -490,7 +490,7 @@ lag_ud_test = hslider("lag_ud:input", 0.5, -1, 1, 0.01) : si.lag_ud(0.05, 0.2);
 
 ### `(si.)rev`
 
-Reverse the input signal by blocks of n>0 samples. `rev(1)` is the indentity
+Reverse the input signal by blocks of n>0 samples. `rev(1)` is the identity
 function. `rev(n)` has a latency of `n-1` samples.
 
 #### Usage
@@ -516,7 +516,7 @@ rev_test = os.tosc(440) : si.rev(32);
 
 
 This function is a generalisation of Faust's iterators such as `prod` and
-`sum`, and it allows to perform operations on an arbitrary number of
+`sum`, and it allows one to perform operations on an arbitrary number of
 vectors, provided that they all have the same length. Unlike Faust's
 iterators `prod` and `sum` where the vector size is equal to one and the 
 vector space dimension must be specified by the user, this function will 
@@ -530,7 +530,7 @@ clarifying example later; in general, the number of total inputs will
 be the sum of the inputs in each input vector.
 
 Note that we must provide a list of at least two vectors, each with a size 
-that is greater or equal to one.
+that is greater than or equal to one.
 
 #### Usage
 
@@ -553,7 +553,7 @@ with {
 };
 ```
 
-For example, consider the following vectors lists:
+For example, consider the following vector lists:
 
      v0 = (0 , 1 , 2 , 3);
      v1 = (4 , 5 , 6 , 7);

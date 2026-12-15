@@ -486,7 +486,7 @@ for example a group recording where one instrument is recorded with both a close
 and the instrument is loud enough in the room mic when playing loud, but you want to boost it when it is playing soft.
 
 To save CPU we cheat a bit, in a similar way as in the original libs:
-instead of crosfading between two sets of gain calculators as above,
+instead of crossfading between two sets of gain calculators as above,
 we take the `abs` of the audio from both the FF and FB, and crossfade between those,
 and feed that into one set of gain calculators
 again the strength is much higher when in FB mode, but implemented differently.
@@ -512,7 +512,7 @@ RMS_FBFFcompressor_N_chan_slider_test = (os.tosc(330), os.tosc(550)) : co.RMS_FB
 N channel RMS feed back compressor into peak limiter feeding back into the FB compressor.
 By combining them this way, they complement each other optimally:
 the RMS compressor doesn't have to deal with the peaks,
-and the peak limiter get's spared from the steady state signal.
+and the peak limiter gets spared from the steady state signal.
 The feedback part has a much higher strength, so they end up sounding similar.
 `RMS_FBcompressor_peak_limiter_N_chan` is a standard Faust function.
 
@@ -1028,7 +1028,7 @@ si.bus(N) : peak_expansion_gain_N_chan_db(strength,thresh,range,att,hold,rel,kne
 
 Where:
 
-* `strength`: strength of the expansion (0 = no expansion, 100 means gating, <1 means upward compression)
+* `strength`: strength of the expansion (0 = no expansion, 100 means gating, <0 means upward compression)
 * `thresh`: dB level threshold below which expansion kicks in
 * `range`: maximum amount of expansion in dB, as an attenuation: 20 and -20 both
 mean at most 20 dB of gain reduction (the sign is ignored)
@@ -1071,7 +1071,7 @@ _ : peak_expansion_gain_mono_db(maxHold,strength,thresh,range,attack,hold,releas
 Where:
 
 * `maxHold`: the maximum hold time in samples, known at compile time
-* `strength`: strength of the expansion (0 = no expansion, 100 means gating, <1 means upward compression)
+* `strength`: strength of the expansion (0 = no expansion, 100 means gating, <0 means upward compression)
 * `thresh`: dB level threshold below which expansion kicks in
 * `range`: maximum amount of expansion in dB, as an attenuation: 20 and -20 both
 mean at most 20 dB of gain reduction (the sign is ignored)
@@ -1115,7 +1115,7 @@ si.bus(N) : expander_N_chan(strength,thresh,range,att,hold,rel,knee,prePost,link
 
 Where:
 
-* `strength`: strength of the expansion (0 = no expansion, 100 means gating, <1 means upward compression)
+* `strength`: strength of the expansion (0 = no expansion, 100 means gating, <0 means upward compression)
 * `thresh`: dB level threshold below which expansion kicks in
 * `range`: maximum amount of expansion in dB, as an attenuation: 20 and -20 both
 mean at most 20 dB of gain reduction (the sign is ignored)
@@ -1160,7 +1160,7 @@ si.bus(N) : expanderSC_N_chan(strength,thresh,range,att,hold,rel,knee,prePost,li
 
 Where:
 
-* `strength`: strength of the expansion (0 = no expansion, 100 means gating, <1 means upward compression)
+* `strength`: strength of the expansion (0 = no expansion, 100 means gating, <0 means upward compression)
 * `thresh`: dB level threshold below which expansion kicks in
 * `range`: maximum amount of expansion in dB, as an attenuation: 20 and -20 both
 mean at most 20 dB of gain reduction (the sign is ignored)
@@ -1178,7 +1178,7 @@ this turns it from a linear return-to-zero detector into a log  domain return-to
 `meter = _<:(_, (ba.linear2db:max(maxGR):meter_group((hbargraph("[1][unit:dB][tooltip: gain reduction in dB]", maxGR, 0))))):attach;`
 * `maxHold`: the maximum hold time in samples, known at compile time
 * `N`: the number of channels of the expander, known at compile time
-* `SCfunction` : a function that get's placed before the level-detector, needs to have a single input and output
+* `SCfunction` : a function that gets placed before the level-detector, needs to have a single input and output
 * `SCswitch` : use either the regular audio input or the SCsignal as the input for the level detector
 * `SCsignal` : an audio signal, to be used as the input for the level detector when SCswitch is 1
 
@@ -1215,7 +1215,7 @@ amount as the attack time to synchronise input and amplitude profile,
 realising a system that is particularly effective as a colourless
 (ideally) brickwall limiter.
 
-Note that the effectiveness of the ceiling settings are dependent on
+Note that the effectiveness of the ceiling settings is dependent on
 the other parameters, especially the time constant used for the
 smoothing filters and the lookahead delay. 
 

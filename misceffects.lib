@@ -67,7 +67,7 @@ aa = library("aanl.lib");
 ef = library("misceffects.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Misc Effects Library";
-declare version "2.7.5";
+declare version "2.7.6";
 
 //======================================Dynamic===========================================
 //========================================================================================
@@ -661,7 +661,7 @@ with {
 //
 // The mesh is constructed recursively using 2x2 embeddings. Thus,
 // the top level of `mesh_square(M)` is a block 2x2 mesh, where each
-// block is a `mesh(M/2)`. Let these blocks be numbered 1,2,3,4 in the
+// block is a `mesh_square(M/2)`. Let these blocks be numbered 1,2,3,4 in the
 // geometry NW,NE,SW,SE, i.e., as:
 //
 //         1 2
@@ -669,7 +669,7 @@ with {
 // 
 // Each block has four vector inputs and four vector outputs, where the
 // length of each vector is `M/2`. Label the input vectors as Ni,Ei,Wi,Si,
-// i.e., as the inputs from the North, East South, and West,
+// i.e., as the inputs from the North, East, South, and West,
 // and similarly for the outputs. Then, for example, the upper
 // left input block of M/2 signals is labeled 1Ni. Most of the
 // connections are internal, such as 1Eo -> 2Wi. The `8*(M/2)` input
@@ -688,8 +688,8 @@ with {
 //        4So 4Eo
 // or:
 //
-//        In: 1No 1Wo 2No 2Eo 3So 3Wo 4So 4Eo
-//        Out: 1Ni 2Ni 3Si 4Si 1Wi 3Wi 2Ei 4Ei
+//        In: 1Ni 2Ni 3Si 4Si 1Wi 3Wi 2Ei 4Ei
+//        Out: 1No 1Wo 2No 2Eo 3So 3Wo 4So 4Eo
 //
 // Thus, the inputs are grouped by direction N,S,W,E, while the
 // outputs are grouped by block number 1,2,3,4, which can also be
@@ -917,7 +917,7 @@ mixingEnv = environment
   //
   // * `N`: number of output weights
   // * `m`: [0;N-1] (float) blend index. If m is outside [0;N-1], the behavior will loop.
-  //.       So m=-N, m=0, and m=N should give the same output.
+  //        So m=-N, m=0, and m=N should give the same output.
   //
   // #### Test
   // ```
@@ -1218,7 +1218,7 @@ declare reverseDelayRamped author "Julius O. Smith III";
 declare reverseDelayRamped license "LicenseRef-STK-4.3";
 
 //-------------------`(ef.)uniformPanToStereo`------------------
-// Pan nChans channels to the stereo field, spread uniformly left to right.
+// Pan N channels to the stereo field, spread uniformly left to right.
 //
 // #### Usage
 //
@@ -1462,7 +1462,7 @@ declare tapeStop license "LicenseRef-STK-4.3";
 // Where:
 //
 // * `w`: the window length (samples)
-// * `x`: crossfade duration duration (samples)
+// * `x`: crossfade duration (samples)
 // * `s`: shift (semitones)
 //
 // #### Test
@@ -1594,7 +1594,7 @@ with {
 
 //--------------`(ef.)doppler_shift`----------------
 // Pitch shifter for signals with known fundamental frequency.
-// Uses Doppler effect from a continuously ramping delay line,
+// Uses the Doppler effect from a continuously ramping delay line,
 // with phase-coherent phasor reset synced to the signal period.
 // Best suited for harmonic/periodic signals like oscillator outputs.
 //
@@ -1640,7 +1640,7 @@ with {
 
 nonlinearityEnv = environment
 {
-  // Turn a function f(x) into a odd function g(x) such that
+  // Turn a function f(x) into an odd function g(x) such that
   // g(x)==f(x) for x>=0, AND g(x)==-g(-x).
   makeOdd(f, x) = x : optionalNegate : f : optionalNegate
   with {
@@ -1763,6 +1763,6 @@ echo43s = vgroup("echo 43000", +~(de.delay(2097152, int(hslider("millisecond", 0
 
 // Deprecated backward-compatibility alias, kept for one version and
 // scheduled for removal: the canonical name now carries the internal
-// underscore prefix (see CONTRIBUTING.md, "Variables and identifiers scoping").
+// underscore prefix (see doc/docs/contributing.md, "Variables and identifiers scoping").
 declare dwmEnv deprecated "internal machinery, renamed _dwmEnv";
 dwmEnv = _dwmEnv;
