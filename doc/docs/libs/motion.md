@@ -1013,8 +1013,9 @@ Inputs below ilow clamp to olow; above ihigh clamp to ohigh. A very narrow
 span is honored: `scale(0.999, 1, 0, 1)` really does spread the last
 thousandth of the input over the whole output range, which is what turns the
 helper into a shock detector. Degenerate spans are absorbed by the divisor
-floor rather than by moving `ilow`: `ihigh <= ilow` leaves the output pinned
-at `olow` instead of scaling by a wrong factor.
+floor rather than by moving `ilow`: with `ihigh <= ilow` the span counts as
+0.001, the narrowest one, so the output steps from `olow` to `ohigh` just
+above `ilow` instead of scaling by a wrong factor.
 
 #### Example
 
@@ -1029,4 +1030,5 @@ mo = library("motion.lib");
 os = library("oscillators.lib");
 scale_test = (os.sawtooth(2) * 0.5 + 0.5) : mo.scale(0.2, 0.8, 0, 1);
 scale_narrow_test = (os.sawtooth(2) * 0.0005 + 0.9995) : mo.scale(0.999, 1, 0, 1);
+scale_degenerate_test = (os.sawtooth(2) * 0.5 + 0.5) : mo.scale(0.5, 0.3, 0, 1);
 ```

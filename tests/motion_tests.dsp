@@ -68,6 +68,7 @@ scale_test = (os.sawtooth(2) * 0.5 + 0.5) : mo.scale(0.2, 0.8, 0, 1);
 // widened the span tenfold and divided the gain by ten. Full scale must be
 // reached at 1.0, not at 0.91.
 scale_narrow_test = (os.sawtooth(2) * 0.0005 + 0.9995) : mo.scale(0.999, 1, 0, 1);
+scale_degenerate_test = (os.sawtooth(2) * 0.5 + 0.5) : mo.scale(0.5, 0.3, 0, 1);
 
 motionEnvelopeRange_test =
   mo.motionEnvelopeRange(0.2, 0.5, 15, 25, os.sawtooth(0.5) * 0.5 + 0.5);
