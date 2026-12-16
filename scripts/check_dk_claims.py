@@ -17,8 +17,8 @@ nothing with the library's solver:
   capacitor `h` updated by the trapezoidal rule, `h' = 2 gc v - h`;
 - `dk.diodeClipper2`: the voltage of the first node eliminated, Brent's
   method on the scalar equation of the second one (scipy.optimize.brentq);
-- `dk.tubeScreamerClip`, `dk.triodeStage` and `dk.fuzzFace`, with the
-  parameters of their `_ui` variants: ACME.jl, which builds the same schematic
+- `dk.tubeScreamerClip`, `dk.triodeStage`, `dk.fuzzFace` and `dk.wahPedal`,
+  with the parameters of their `_ui` variants: ACME.jl, which builds the same schematic
   from its components and discretizes it by the same method
   (scripts/dk_acme_reference.jl), its solver's residual below 1e-16 A (1e-14 A
   for the Fuzz Face: ACME warns that it does not reach 1e-16 on the
@@ -28,10 +28,11 @@ nothing with the library's solver:
 Each circuit is rendered by faustprobe in double and in single precision at
 the six rates of `make check-precision`, with six inputs of 0.1 s: sines of
 0.2, 2, 10 and 50 V at 1 kHz, a square of 10 V at 1 kHz and a uniform noise of
-10 V, times 0.1 for the Tube Screamer and the triode and 0.01 for the Fuzz
+10 V, times 0.1 for the Tube Screamer and the triode, 0.01 for the Fuzz
 Face (it saturates from 0.01 V, and a noise of 1 V at 192 kHz drives about an
 ampere through its input capacitor, where ACME's absolute tolerance is out of
-reach). The inputs are rounded to single precision first, so that both builds
+reach) and 0.02 for the wah pedal (up to 1 V, the levels of a guitar, where
+its count of iterations was measured). The inputs are rounded to single precision first, so that both builds
 and the reference see the same input. The error of a render is the largest
 difference with the reference. Keys:
 
@@ -55,7 +56,9 @@ difference with the reference. Keys:
   output, 2.5e-6 of the peak at 135 V); 5e-4 for the Fuzz Face, whose gain
   makes it sensitive to the rounding of its states (2.5e-4 V measured on an
   output of 0.4 V; in double precision, a perturbation of the states of the
-  size of a float rounding moves its output by as much);
+  size of a float rounding moves its output by as much); 2e-5 for the wah
+  pedal, whose resonance has a gain of 21 dB (9.3e-6 V measured on an output of
+  1.25 V);
 - `wdf`: the same circuit built with wdmodels.lib, rendered in double
   precision, differs from the DK output by more than WDF_TOL (1e-7, relative
   above 1 V, as above), sample for sample: since wdmodels.lib 2.0.4, a
@@ -139,12 +142,14 @@ CLIPPER_I = ("dk.model(1, 1, 1, 1, 2*gc/g - 1, 2*gc*gr/g, 0 - 2*gc/g, 1/g, gr/g,
 # The circuits with an amplifier, transistors or a triode: ACME.jl simulates the same schematic
 # (scripts/dk_acme_reference.jl). circuit, its parameters, the tolerance of ACME's solver.
 PNP = "dk.pnp({}, 0.026, {}, 2)"
+NPN = "dk.npn(20.3e-15, 0.026, 1430, 4)"
 ACME = {
     "dk.tubeScreamerClip": ("ts", (551e3, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453), 1e-16),
     "dk.triodeStage": ("triode", (250, 100e3, 1.5e3, 22e-6), 1e-16),
     # 1e-16 A is below what ACME reaches on the transistors' currents: it warns that it does
     # not converge
     "dk.fuzzFace": ("fuzz", (1.0, 2e-7, 0.026, 70, 2, 2e-7, 0.026, 120, 2), 1e-14),
+    "dk.wahPedal": ("wah", (0.5, 20.3e-15, 0.026, 1430, 4), 1e-14),
 }
 # case -> the DK expression, the WDF program (None: no WDF counterpart), the reference
 CASES = {
@@ -160,6 +165,7 @@ CASES = {
     "dk.tubeScreamerClip": ("dk.tubeScreamerClip(551e3, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453)", None, ("acme", None)),
     "dk.triodeStage": ("dk.triodeStage(dk.triode12AX7, 250, 100e3, 1.5e3, 22e-6)", None, ("acme", None)),
     "dk.fuzzFace": (f"dk.fuzzFace({PNP.format('2e-7', 70)}, {PNP.format('2e-7', 120)}, 1)", None, ("acme", None)),
+    "dk.wahPedal": (f"dk.wahPedal({NPN}, {NPN}, 0.5)", None, ("acme", None)),
 }
 NO_SINGLE = {"dk.model"}
 # The amplitude of the signals for a case (the diode clippers take SIGNALS as they are).
@@ -167,11 +173,14 @@ SCALE = {c: 0.1 for c in ACME}
 # The Fuzz Face saturates from 0.01 V; a noise of 1 V at 192 kHz drives about an ampere through
 # its input capacitor, where ACME's absolute tolerance is out of reach
 SCALE["dk.fuzzFace"] = 0.01
+# The wah: sines of 4 mV to 1 V, a guitar's levels, within the 5 V where its iterations were measured
+SCALE["dk.wahPedal"] = 0.02
 # Tolerances other than DOUBLE_TOL and SINGLE_TOL, with their reason in the docstring.
 TOLS = {
     "dk.tubeScreamerClip": {"double": 5e-11, "single": 2e-5},
     "dk.triodeStage": {"double": 2e-10, "single": 1e-4},
     "dk.fuzzFace": {"double": 2e-9, "single": 5e-4},
+    "dk.wahPedal": {"double": 1e-10, "single": 2e-5},
 }
 
 

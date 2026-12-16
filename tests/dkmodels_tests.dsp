@@ -62,3 +62,9 @@ fuzzFace_modulated_test = 0.1*os.tosc(110) : dk.fuzzFace(dk.pnp(2e-7, 0.026, 70,
 fuzzFace_jump_test = 0.1*os.tosc(110) : dk.fuzzFace(dk.pnp(2e-7, 0.026, 70, 2), dk.pnp(2e-7, 0.026, 120, 2), sq) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
 triodeStage_ui_test = os.tosc(110) : dk.triodeStage_ui;
 fuzzFace_ui_test = os.tosc(110) : dk.fuzzFace_ui;
+wahPedal_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), 0.5);
+wahPedal_slider_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), hslider("wahPedal:alpha", 0.7, 0, 1, 0.01));
+wahPedal_modulated_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), tri) with { P = int(ma.SR/4); tri = 1 - abs(2*ba.period(P)/P - 1); };
+wahPedal_jump_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), sq) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+wahPedal_audio_modulated_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), tri) with { P = int(ma.SR/500); tri = 1 - abs(2*ba.period(P)/P - 1); };
+wahPedal_ui_test = os.tosc(110) : dk.wahPedal_ui;

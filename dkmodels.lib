@@ -68,12 +68,12 @@
 //
 // The circuits with an amplifier, transistors or a triode were measured against
 // `ACME.jl`, which builds the same schematic from its components and discretizes it by
-// the same method: below 1e-10 V in double precision for `tubeScreamerClip` and
-// `triodeStage`, 1e-9 V for `fuzzFace`, at the tolerance of ACME's solver. In single
-// precision, the error is the rounding of the circuit's voltages amplified by its gain:
-// 9e-6 of the peak for `tubeScreamerClip`, 6e-5 V to 2.5e-6 of the peak for
-// `triodeStage`, whose plate sits near 150 V, and up to 2.5e-4 V on 0.4 V for
-// `fuzzFace`, which saturates from 0.01 V.
+// the same method: below 1e-10 V in double precision for `tubeScreamerClip`,
+// `triodeStage` and `wahPedal`, 1e-9 V for `fuzzFace`, at the tolerance of ACME's solver.
+// In single precision, the error is the rounding of the circuit's voltages amplified by
+// its gain: 9e-6 of the peak for `tubeScreamerClip`, 6e-5 V to 2.5e-6 of the peak for
+// `triodeStage`, whose plate sits near 150 V, up to 2.5e-4 V on 0.4 V for `fuzzFace`,
+// which saturates from 0.01 V, and 9.3e-6 V on 1.25 V for `wahPedal`.
 //
 // In single precision, with `-O3` with and without `-ffast-math`, on an Apple M5
 // (`scripts/check_cpu.py`), the circuits cost 55 to 95 ns per sample, 0.3 to 0.45% of a
@@ -84,8 +84,14 @@
 // linear part costs little: the second state of `diodeClipper2` adds 2 to 4 ns per
 // sample. A coefficient that depends on a slider is computed once per block, so a
 // potentiometer costs nothing per sample; a smoothed or modulated one is computed at
-// every sample, which adds up to a quarter to the cost of `diodeClipper`. Neither method
-// treats aliasing.
+// every sample, which adds up to 30% to the cost of the diode circuits. In a circuit
+// with a supply, a parameter that moves the operating point also recomputes it, a Newton
+// solution of the circuit at rest: smoothed, the fuzz of `fuzzFace` triples its cost, the
+// cathode resistor of `triodeStage` multiplies it by 7 to 8. Their `_ui` variants keep
+// these parameters at block rate. The pedal of `wahPedal` does not move its operating
+// point: smoothed or modulated, it adds a sixth to the cost of the wah, which, with four
+// ports and 24 iterations, is 1.0 to 1.4 us per sample at block rate, 5 to 6.5% of a core.
+// Neither method treats aliasing.
 //
 // #### References
 //
@@ -149,7 +155,7 @@ ro = library("routes.lib");
 si = library("signals.lib");
 
 declare name "Faust DK Method Library";
-declare version "0.2.0";
+declare version "0.3.0";
 declare author "GRAME";
 declare copyright "GRAME";
 declare license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
@@ -244,7 +250,13 @@ with {
 // x' = x + (A - I) x + B u + C w: a capacitor whose time constant is long against the
 // sampling period gives A an entry close to 1, whose rounding in single precision
 // changes its leak, and so the operating point of the circuit, by up to 1e-4.
-_dkModel(vf, inc, nx, nu, nv, ny, A, B, C, D, E, F, G, H, K, law, niter, U0, X0, V0) =
+// With dv = 1, newton itself works on the deviations: it solves v~ = p~ + K i~(v~), i~ given
+// by the law's dev, instead of v = p + K i(v). Around the operating point of a transistor,
+// p and K i can be tens of volts whose difference is the junction's 0.6 V: rounded in single
+// precision, they leave the junction microvolts off. On wahPedal, this takes the error in
+// single precision from 2e-4 V to 9e-6 V; on fuzzFace, whose p and K i stay small, it
+// changes nothing, and dv = 0 spares the law its dev.
+_dkModel(vf, inc, dv, nx, nu, nv, ny, A, B, C, D, E, F, G, H, K, law, niter, U0, X0, V0) =
     core ~ si.bus(nx + nv) : si.block(nx + nv), si.bus(ny)
 with {
     L = _dkFit(nv, law);
@@ -262,21 +274,59 @@ with {
     Y0 = X0, U0, W0(vf) : _dkMatvec(ny, nxu + nv, DEF);
     // (x~, v~ of the previous sample, u) -> (x~, u~)
     XU = si.bus(nx), si.block(nv), shift(nu, U0, -);
-    // (x~, v~ of the previous sample, u) -> v
-    solve = si.bus(nx + nv + nu) <: (XU : _dkMatvec(nv, nxu, GH) : shift(nv, P0, +)),
+    // (x~, v~ of the previous sample, u) -> v (dv = 0) or v~ (dv = 1)
+    solve(0) = si.bus(nx + nv + nu) <: (XU : _dkMatvec(nv, nxu, GH) : shift(nv, P0, +)),
         (si.block(nx), shift(nv, V0, +), si.block(nu)) : _dkNewton(nv, K, law, niter);
-    // v -> (the deviation the state equation reads, v~)
-    w(0) = si.bus(nv) <: (L.i : shift(nv, I0, -)), shift(nv, V0, -);
-    w(1) = si.bus(nv) <: shift(nv, V0, -), shift(nv, V0, -);
+    solve(1) = si.bus(nx + nv + nu) <: (XU : _dkMatvec(nv, nxu, GH)), (si.block(nx), si.bus(nv), si.block(nu))
+        : _dkNewton(nv, K, S, niter);
+    S = _dkShift(L, V0, P0);
+    // v or v~ -> (the deviation the state equation reads, v~)
+    w(0, 0) = si.bus(nv) <: (L.i : shift(nv, I0, -)), shift(nv, V0, -);
+    w(0, 1) = si.bus(nv) <: shift(nv, V0, -), shift(nv, V0, -);
+    w(1, 0) = si.bus(nv) <: S.i, si.bus(nv);
+    w(1, 1) = si.bus(nv) <: si.bus(nv), si.bus(nv);
     // (x~, u~, w~) -> x~'
     next(0) = _dkMatvec(nx, nxu + nv, ABC);
     next(1) = si.bus(nxu + nv) <: (si.bus(nx), si.block(nu + nv)), _dkMatvec(nx, nxu + nv, ABC)
         : ro.interleave(nx, 2) : par(j, nx, +);
     // (x~, v~ of the previous sample, u) -> (x~', v~, y)
-    core = si.bus(nx + nv + nu) <: XU, (solve : w(vf))
+    core = si.bus(nx + nv + nu) <: XU, (solve(dv) : w(dv, vf))
         : (si.bus(nxu + nv) <: next(inc), (_dkMatvec(ny, nxu + nv, DEF) : shift(ny, Y0, +))),
           si.bus(nv)
         : si.bus(nx), ro.crossNM(ny, nv);
+};
+
+// A law moved to an operating point, for newton on the deviations (_dkModel with dv = 1):
+// its ports read v~ = v - V0 and give i(V0 + v~) - i(V0), by the law's dev. start and limit
+// see the whole voltages (p~ + P0, v~ + V0); their result s comes back as a~ when it is b,
+// the whole voltage they were given, and as a~ + (s - b) otherwise. A sum alone would not
+// do: the compiler simplifies a~ + (s - (V0 + a~)) to s - V0, the rounded whole voltage.
+_dkShift(L, V0, P0) = environment {
+    n = L.ports;
+    ports = n;
+    // v~ -> S + v~, S a block without inputs (V0 or P0)
+    plus(S) = (S, si.bus(n)) : ro.interleave(n, 2) : par(j, n, +);
+    i = (V0, si.bus(n)) : L.dev;
+    jac = plus(V0) : L.jac;
+    // (a~, s, b) -> a~ + (s - b)
+    keep = ro.interleave(n, 3) : par(j, n, k)
+    with {
+        k(a, s, b) = select2(s != b, a, a + (s - b));
+    };
+    start(kd) = si.bus(2*n) <: (si.block(n), si.bus(n)), ((plus(P0), plus(V0)) : L.start(kd)), (si.block(n), plus(V0)) : keep;
+    limit = si.bus(2*n) <: (si.block(n), si.bus(n)), ((plus(V0), plus(V0)) : L.limit), (si.block(n), plus(V0)) : keep;
+};
+
+// exp((v0 + d)/Vt) - exp(v0/Vt), accurate for a small d: exp(v0/Vt) expm1(d/Vt) up to
+// d/Vt = 0.5, where the difference loses at most a bit and a half, the difference above,
+// so that an overflow is never multiplied by zero. exp((v0 + d)/Vt) is the one of the
+// Jacobian at the same iterate, computed once; expm1(x) is 2t/(1 - t), t = tanh(x/2), one
+// call for x <= 0.5.
+_dkExpDiff(Vt, v0, d) = select2(x > 0.5, e0 * (2.0 * t / (1.0 - t)), exp((v0 + d) / Vt) - e0)
+with {
+    x = d / Vt;
+    e0 = exp(v0 / Vt);
+    t = ma.tanh(0.5 * min(x, 0.5));
 };
 
 // log(1 + exp(a)) and 1/(1 + exp(-a)), without overflow for a large a.
@@ -307,6 +357,7 @@ _dkJoin(a, b) = environment {
         kdb(j) = kd(na + j);
     };
     limit = split : a.limit, b.limit;
+    dev = split : a.dev, b.dev;
 };
 
 //=============================Component Laws============================================
@@ -323,7 +374,11 @@ _dkJoin(a, b) = environment {
 //   equation, the diagonal entry of `K`;
 // * `limit`: a block from `(v, w)`, an iterate and the next one that Newton's step
 //   proposes, to the next iterate: `w` itself, or a smaller step where an exponential
-//   would overflow.
+//   would overflow;
+// * `dev` (`npn` and `pnp` only): from `(v0, d)`, `n` voltages and `n` deviations, to
+//   `i(v0 + d) - i(v0)`, computed without the rounding of `v0 + d`. A circuit of this
+//   library whose ports sit at large voltages around its operating point (`wahPedal`)
+//   solves for the deviations with it.
 //
 // The laws of one port (`diode`, `diodePair`, `diodeAntiparallel`) also give `f(v)`, the
 // current, `df(v)`, the conductance, and `init(k, p)`, a start that makes Newton
@@ -539,6 +594,13 @@ npn(Is, Vt, Bf, Br) = environment {
         e1 = exp(vbe / Vt);
         e2 = exp(vbc / Vt);
     };
+    // (vBE0, vBC0, vBE - vBE0, vBC - vBC0) -> i(vBE, vBC) - i(vBE0, vBC0), the digits of
+    // the deviation kept (see _dkExpDiff)
+    dev(vbe0, vbc0, dbe, dbc) = Is * ((1.0 + 1.0/Bf) * d1 - d2), Is * ((1.0 + 1.0/Br) * d2 - d1)
+    with {
+        d1 = _dkExpDiff(Vt, vbe0, dbe);
+        d2 = _dkExpDiff(Vt, vbc0, dbc);
+    };
     // the previous solution, each junction at most at vcrit
     start(kd) = si.block(2), (min(vcrit), min(vcrit));
     limit = ro.interleave(2, 2) : pnjlim(Vt, vcrit), pnjlim(Vt, vcrit);
@@ -585,6 +647,7 @@ pnp(Is, Vt, Bf, Br) = environment {
     jac = par(j, 2, 0.0 - _) : npn(Is, Vt, Bf, Br).jac;
     start(kd) = si.block(2), (max(0.0 - vcrit), max(0.0 - vcrit));
     limit = par(j, 4, 0.0 - _) : npn(Is, Vt, Bf, Br).limit : par(j, 2, 0.0 - _);
+    dev = par(j, 4, 0.0 - _) : npn(Is, Vt, Bf, Br).dev : par(j, 2, 0.0 - _);
     vcrit = npn(Is, Vt, Bf, Br).vcrit;
 };
 
@@ -903,7 +966,7 @@ fromList(ncols, L, i, j) = ba.take(i*ncols + j + 1, L);
 //----------------------------------------------------------------------------------------
 declare model author "GRAME";
 declare model license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
-model(nx, nu, nv, ny, A, B, C, D, E, F, G, H, K, law, niter) = _dkModel(0, 0, nx, nu, nv, ny, A, B, C, D, E, F, G, H, K,
+model(nx, nu, nv, ny, A, B, C, D, E, F, G, H, K, law, niter) = _dkModel(0, 0, 0, nx, nu, nv, ny, A, B, C, D, E, F, G, H, K,
     law, niter, par(j, nu, 0), par(j, nx, 0), par(j, nv, 0));
 
 //---------------------------------`(dk.)modelv`------------------------------------------
@@ -973,7 +1036,7 @@ model(nx, nu, nv, ny, A, B, C, D, E, F, G, H, K, law, niter) = _dkModel(0, 0, nx
 //----------------------------------------------------------------------------------------
 declare modelv author "GRAME";
 declare modelv license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
-modelv(nx, nu, nv, ny, A, B, C, D, E, F, G, H, K, law, niter) = _dkModel(1, 0, nx, nu, nv, ny, A, B, C, D, E, F, G, H, K,
+modelv(nx, nu, nv, ny, A, B, C, D, E, F, G, H, K, law, niter) = _dkModel(1, 0, 0, nx, nu, nv, ny, A, B, C, D, E, F, G, H, K,
     law, niter, par(j, nu, 0), par(j, nx, 0), par(j, nv, 0));
 
 //=============================Circuits===================================================
@@ -981,12 +1044,13 @@ modelv(nx, nu, nv, ny, A, B, C, D, E, F, G, H, K, law, niter) = _dkModel(1, 0, n
 // in V: scale the audio signal to the level the circuit expects (a few volts make the
 // diodes conduct, a hundredth of a volt saturates the Fuzz Face). Each circuit has a
 // `_ui` variant with its controls. The diode circuits are written with `modelv` and six
-// Newton iterations. The circuits with a supply (`triodeStage`, `fuzzFace`) start at
-// their operating point, computed at init with the capacitors open, and their state is
-// kept as a deviation from it, so that single precision keeps the digits of the signal
-// rather than those of the bias. Their parameters set the operating point: one that
-// changes moves it at once, without the transient of the capacitors, and one that is
-// modulated recomputes it at every sample.
+// Newton iterations. The circuits with a supply (`triodeStage`, `fuzzFace`, `wahPedal`)
+// start at their operating point, computed at init with the capacitors open, and their
+// state is kept as a deviation from it, so that single precision keeps the digits of the
+// signal rather than those of the bias. Their parameters set the operating point: one
+// that changes moves it at once, without the transient of the capacitors, and one that is
+// modulated recomputes it at every sample. The operating point of `wahPedal` does not
+// depend on its pedal, which only moves its resonance.
 //========================================================================================
 
 //---------------------------------`(dk.)diodeClipper`------------------------------------
@@ -1039,8 +1103,9 @@ with {
 //---------------------------------`(dk.)diodeClipper_ui`---------------------------------
 // `diodeClipper` with its controls: the drive before the circuit, the cutoff, which sets
 // `r` for `c = 10 nF`, and the level after it. Silicon diodes, `Is = 1e-12` A and
-// `Vt = 0.026` V. The drive and the level are smoothed; the cutoff is not, so that the
-// coefficients of the circuit are computed once per block rather than at every sample.
+// `Vt = 0.026` V. The drive, the cutoff and the level are smoothed, the cutoff smoothed around its default value, so that a cutoff that does not move gives the
+// coefficients of that value from the first sample; they are then recomputed at every
+// sample, which costs up to 30% more than at block rate.
 //
 // #### Usage
 //
@@ -1060,7 +1125,7 @@ declare diodeClipper_ui license "LicenseRef-LGPL-2.1-or-later-with-Faust-excepti
 diodeClipper_ui = *(drive) : diodeClipper(r, 10e-9, 1e-12, 0.026) : *(level)
 with {
     drive = hslider("[0]Drive [unit:dB]", 20, 0, 40, 0.1) : ba.db2linear : si.smoo;
-    fc = hslider("[1]Cutoff [unit:Hz] [scale:log]", 1600, 200, 8000, 1);
+    fc = 1600 + si.smoo(hslider("[1]Cutoff [unit:Hz] [scale:log]", 1600, 200, 8000, 1) - 1600);
     r = 1.0 / (2.0 * ma.PI * fc * 10e-9);
     level = hslider("[2]Level [unit:dB]", 0, -40, 12, 0.1) : ba.db2linear : si.smoo;
 };
@@ -1117,8 +1182,10 @@ with {
 // sets `r` for `c = 10 nF`, and the level after it. A silicon diode, `Is = 1e-12` A and
 // `Vt = 0.026` V. The negative half-waves are not clipped: at the default drive of 20 dB,
 // they reach the input level times 10, hence the level of -60 to -8 dB, -20 dB by default.
-// The output is not centered. The drive and the level are smoothed; the cutoff is not, so that the
-// coefficients of the circuit are computed once per block rather than at every sample.
+// The output is not centered. The drive, the cutoff and the level are smoothed, the cutoff
+// smoothed around its default value, so that a cutoff that does not move gives the
+// coefficients of that value from the first sample; they are then recomputed at every
+// sample, which costs up to 30% more than at block rate.
 //
 // #### Usage
 //
@@ -1138,7 +1205,7 @@ declare diodeClipperSingle_ui license "LicenseRef-LGPL-2.1-or-later-with-Faust-e
 diodeClipperSingle_ui = *(drive) : diodeClipperSingle(r, 10e-9, 1e-12, 0.026) : *(level)
 with {
     drive = hslider("[0]Drive [unit:dB]", 20, 0, 40, 0.1) : ba.db2linear : si.smoo;
-    fc = hslider("[1]Cutoff [unit:Hz] [scale:log]", 1600, 200, 8000, 1);
+    fc = 1600 + si.smoo(hslider("[1]Cutoff [unit:Hz] [scale:log]", 1600, 200, 8000, 1) - 1600);
     r = 1.0 / (2.0 * ma.PI * fc * 10e-9);
     level = hslider("[2]Level [unit:dB]", -20, -60, -8, 0.1) : ba.db2linear : si.smoo;
 };
@@ -1206,9 +1273,10 @@ with {
 // `diodeClipper2` with its controls: the drive before the circuit, the cutoff, and the
 // level after it. The cutoff sets `r2 = 1/(2*pi*fc*c2)` and `r1 = 0.47*r2`, with
 // `c1 = 22 nF` and `c2 = 10 nF`: the two corners of the lowpass move together. Silicon
-// diodes, `Is = 1e-12` A and `Vt = 0.026` V. The drive and the level are smoothed; the
-// cutoff is not, so that the coefficients of the circuit are computed once per block
-// rather than at every sample.
+// diodes, `Is = 1e-12` A and `Vt = 0.026` V. The drive, the cutoff and the level are
+// smoothed, the cutoff smoothed around its default value, so that a cutoff that does not move gives the
+// coefficients of that value from the first sample; they are then recomputed at every
+// sample, which costs up to 30% more than at block rate.
 //
 // #### Usage
 //
@@ -1228,7 +1296,7 @@ declare diodeClipper2_ui license "LicenseRef-LGPL-2.1-or-later-with-Faust-except
 diodeClipper2_ui = *(drive) : diodeClipper2(0.47*r2, r2, 22e-9, 10e-9, 1e-12, 0.026) : *(level)
 with {
     drive = hslider("[0]Drive [unit:dB]", 20, 0, 40, 0.1) : ba.db2linear : si.smoo;
-    fc = hslider("[1]Cutoff [unit:Hz] [scale:log]", 1600, 200, 8000, 1);
+    fc = 1600 + si.smoo(hslider("[1]Cutoff [unit:Hz] [scale:log]", 1600, 200, 8000, 1) - 1600);
     r2 = 1.0 / (2.0 * ma.PI * fc * 10e-9);
     level = hslider("[2]Level [unit:dB]", 0, -40, 12, 0.1) : ba.db2linear : si.smoo;
 };
@@ -1293,8 +1361,10 @@ with {
 //---------------------------------`(dk.)tubeScreamerClip_ui`-----------------------------
 // `tubeScreamerClip` with its controls and the values of the pedal: the input level, the
 // drive, which sets `rf` from 51 to 551 kOhm with an audio taper approximated by the
-// square of the knob, and the level after the stage. The input level and the level are
-// smoothed; the drive is not, so that the coefficients are computed once per block.
+// square of the knob, and the level after the stage. All three are smoothed, the drive
+// around its default value, so that a drive that does not move gives the coefficients of
+// that value from the first sample; they are then recomputed at every sample, which costs
+// up to 20% more than at block rate.
 //
 // #### Usage
 //
@@ -1314,7 +1384,7 @@ declare tubeScreamerClip_ui license "LicenseRef-LGPL-2.1-or-later-with-Faust-exc
 tubeScreamerClip_ui = *(input) : tubeScreamerClip(rf, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453) : *(level)
 with {
     input = hslider("[0]Input [unit:dB]", 0, -20, 20, 0.1) : ba.db2linear : si.smoo;
-    drive = hslider("[1]Drive", 0.5, 0, 1, 0.01);
+    drive = 0.5 + si.smoo(hslider("[1]Drive", 0.5, 0, 1, 0.01) - 0.5);
     rf = 51e3 + 500e3 * drive * drive;
     level = hslider("[2]Level [unit:dB]", 0, -40, 12, 0.1) : ba.db2linear : si.smoo;
 };
@@ -1399,7 +1469,7 @@ triode12AX7 = triode(2.242e-3, 103.2, 1.26, 3.40, 6.177e-4, 1.314, 9.901, 8.025e
 //----------------------------------------------------------------------------------------
 declare triodeStage author "GRAME";
 declare triodeStage license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
-triodeStage(tube, vb, ra, rk, ck) = _, vb : _dkModel(0, 1, 3, 2, 2, 1, A, B, C, D, E, F, G, H, K, tube, 6, (0, vb), X0, V0)
+triodeStage(tube, vb, ra, rk, ck) = _, vb : _dkModel(0, 1, 0, 3, 2, 2, 1, A, B, C, D, E, F, G, H, K, tube, 6, (0, vb), X0, V0)
 with {
     ci = 22e-9;
     rg = 1e6;
@@ -1487,7 +1557,7 @@ with {
 declare fuzzFace author "GRAME";
 declare fuzzFace license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
 fuzzFace(q1, q2, fuzz) = _dkFuzzFace(q1, q2, fuzz, 20);
-_dkFuzzFace(q1, q2, fuzz, niter) = _, vs : _dkModel(0, 1, 3, 2, 4, 1, A, B, C, D, E, F, G, H, K, Q, niter, (0, vs), X0, V0)
+_dkFuzzFace(q1, q2, fuzz, niter) = _, vs : _dkModel(0, 1, 0, 3, 2, 4, 1, A, B, C, D, E, F, G, H, K, Q, niter, (0, vs), X0, V0)
 with {
     vs = -9.0;
     Q = laws((q1, q2));
@@ -1573,6 +1643,751 @@ with {
     X0 = (0, vs), (V0 : Q.i) : _dkMatvec(3, 6, _dkHcat(2, fromList(2, Vcu), fromList(4, Vci))) : *(c1), *(c2), *(c3);
 };
 
+//---------------------------------`(dk.)wahPedal`---------------------------------------
+// The wah-wah pedal of Holters and Zölzer (DAFx 2011), a Dunlop Crybaby without its input
+// buffer and its supply filter, with the values of their Table 1 and a supply of 8.15 V:
+// from the input `u`, 68 kOhm and 10 nF to the base of Q1, whose emitter has 390 Ohm to the
+// ground and whose collector has 22 kOhm to the supply; from the collector of Q1, 470 kOhm
+// to a node with 82 kOhm and 4.7 uF to the ground, then the inductor of 500 mH in parallel
+// with 33 kOhm to a node with 1.5 kOhm back to the base of Q1; 220 nF from the collector of
+// Q1 to the top of the 100 kOhm pedal potentiometer, whose wiper drives, through 220 nF,
+// the base of Q2, biased by 470 kOhm from the collector of Q1; Q2 has 1 kOhm to the supply
+// on its collector and 10 kOhm to the ground on its emitter, which closes the loop through
+// 10 nF to the inductor. The output is the voltage at the top of the potentiometer.
+//
+// `alpha` is the share of the potentiometer above its wiper (1 Ohm is added at each end):
+// at 0 the wiper is at the top and the peak is low, at 1 it is at the ground and the peak
+// is high. With the transistors of `wahPedal_ui`, the small-signal response peaks at
+// 414 Hz and 24 dB (Q of 22) for `alpha = 0.008`, 591 Hz and 21 dB for 0.57, 2.2 kHz and
+// 19 dB (Q of 3) for 0.999, the end positions the pedal reaches in the article. The
+// operating point does not depend on `alpha`: the potentiometer may move every sample.
+//
+// The model is in current form, with four ports, the junctions of the two transistors
+// (`laws((q1, q2))`), and the histories of the five capacitors and the inductor as states;
+// it starts at its operating point. The coefficients are rational functions of `alpha`
+// and of the sampling rate, written in scaled variables so that no term leaves the range
+// of a float. The model makes 24 iterations. A transistor that leaves saturation needs
+// more of them as the input grows: 6 up to 0.5 V, up to 12 at 1 V, up to 20 from 1.5 to
+// 5 V (measured from 44.1 to 192 kHz, with sines, squares and noises, `alpha` from 0.01
+// to 0.99). Newton works on the deviations from the operating point, where the voltages
+// of the circuit, tens of volts, would round the junctions' in single precision. Measured
+// against `ACME.jl` from 44.1 to 192 kHz with `alpha = 0.5`, on sines, a square and a
+// noise of up to 1 V: 4.5e-11 V in double precision, 9.3e-6 V in single precision on an
+// output of 1.25 V (`make check-dk-claims`).
+//
+// #### Usage
+//
+// ```
+// _ : wahPedal(q1, q2, alpha) : _
+// ```
+//
+// Where:
+//
+// * `q1`, `q2`: the laws of Q1 and Q2, such as `npn(20.3e-15, 0.026, 1430, 4)` (the values
+//   of the article)
+// * `alpha`: the position of the pedal, from 0 (heel, low peak) to 1 (toe, high peak)
+//
+// #### Test
+// ```
+// dk = library("dkmodels.lib");
+// ba = library("basics.lib");
+// ma = library("maths.lib");
+// os = library("oscillators.lib");
+// wahPedal_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), 0.5);
+// wahPedal_slider_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), hslider("wahPedal:alpha", 0.7, 0, 1, 0.01));
+// wahPedal_modulated_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), tri) with { P = int(ma.SR/4); tri = 1 - abs(2*ba.period(P)/P - 1); };
+// wahPedal_jump_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), sq) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+// wahPedal_audio_modulated_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), tri) with { P = int(ma.SR/500); tri = 1 - abs(2*ba.period(P)/P - 1); };
+// ```
+//----------------------------------------------------------------------------------------
+declare wahPedal author "GRAME";
+declare wahPedal license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+wahPedal(q1, q2, alpha) = _dkWahPedal(q1, q2, alpha, 24);
+
+_dkWahPedal(q1, q2, alpha, niter) = _, vcc : _dkModel(0, 1, 1, 6, 2, 4, 1, A, B, C, D, E, F, G, H,
+        K, Q, niter, (0, vcc), X0, V0)
+with {
+    vcc = 8.15;
+    Q = laws((q1, q2));
+    // the pedal potentiometer, 100 kOhm, 1 Ohm at each end, and the sampling rate, scaled so
+    // that no term of the coefficients leaves the range of a float: s = SR/48000, a = 1e5 ga
+    al = max(0.0, min(1.0, alpha));
+    s = ma.SR / 48000.0;
+    a = 1e5 / (1.0 + al * 1e5);
+    b = 1e5 / (1.0 + (1.0 - al) * 1e5);
+    t0 = pow(s, 4);
+    t1 = pow(s, 5);
+    t2 = pow(s, 3);
+    t3 = b*t1;
+    t4 = a*t0;
+    t5 = b*t0;
+    t6 = a*t2;
+    t7 = pow(s, 2);
+    t8 = b*t7;
+    t9 = a*t1;
+    t10 = a*t7;
+    t11 = b*t2;
+    t12 = a*t3;
+    t13 = b*s;
+    t14 = a*t13;
+    t15 = b*t4;
+    t16 = b*t6;
+    t17 = a*b;
+    t18 = t17*t7;
+    t19 = a*s;
+    t20 = 1.3670753998309327e-12*s;
+    t21 = 6.4728948855631285e-16*b;
+    t22 = a*t21 + b*t20;
+    t23 = 2.7341507996618655e-12*t19 + t22 + 2.8872632444429299e-9*t7;
+    t24 = a*t20;
+    t25 = pow(s, 6);
+    t26 = a*t25;
+    t27 = b*t25;
+    t28 = a*t27;
+    t29 = 0.038663500721349433*t12 + 1.0*t27 + 0.20116731517509728*t28;
+    t30 = 1.0/(0.0035695915482488652*t0 + 0.038642528751750142*t1 + 5.042982214145411e-8*t10 +
+        0.00022799410062124767*t11 + 6.8353769991546637e-13*t13 + 1.3834421274661642e-11*t14 +
+        0.0036196533576585974*t15 + 5.4188438243771731e-5*t16 + 3.2364474427815642e-16*t17 +
+        1.1397357739238687e-7*t18 + 4.6088859713965966e-5*t2 + t24 + 0.20365924331484394*t25 +
+        0.95719844357976654*t26 + t29 + 0.18983753810012701*t3 + 0.016813673580511854*t4 +
+        0.017545573286824381*t5 + 0.00021999793568239086*t6 + 1.443631622221465e-9*t7 +
+        2.8912871557516443e-8*t8 + 0.1818127442651526*t9);
+    t31 = 9.2242436121163736e-11*t13 + 4.3675395890702526e-14*t17 + 1.8448487224232747e-10*t19
+        + 1.9481602508789781e-7*t7;
+    t32 = s*t30;
+    t33 = -t32*(0.0042192475449436556*t0 + 9.160296492143206e-7*t10 + 4.0425964915185077e-6*t11
+        + 4.724046254287613e-10*t14 + 0.004167621792462841*t15 + 1.0641326058004178e-5*t16 +
+        1.9438793411596519e-7*t18 + 4.1641385406814521e-7*t2 + t31 + 0.019830463461235181*t4 +
+        0.020717191502184722*t5 + 5.9526446831957139e-6*t6 + 9.5677552623463201e-7*t8);
+    t34 = a*t30;
+    t35 = t13*t34;
+    t36 = 4.559626110704679e-11*t7;
+    t37 = 5.7595277187848577e-11*t2;
+    t38 = 1.9529648569013325e-15*a;
+    t39 = 4.1246617777756142e-12*s;
+    t40 = t38 + t39;
+    t41 = t13*t30;
+    t42 = 6.2994834424209381e-11*t13 + 2.9827099632674896e-14*t17 + 1.2598966884841876e-10*t19
+        + 1.3304509030393021e-7*t7;
+    t43 = t30*t7;
+    t44 = 4.3353944976946956e-8*t13 + 2.0527436068630187e-11*t17 + 8.6707889953893912e-8*t19 +
+        9.1563531791311971e-5*t7;
+    t45 = 4.053177691309987e-5*t0;
+    t46 = 9.1789348274362627e-13*a;
+    t47 = 1.9385910355545387e-9*s;
+    t48 = 1.5077303661251081e-7*t7;
+    t49 = 1.6355561244142112e-6*t2;
+    t50 = 8.6237823219361426e-6*t0;
+    t51 = 4.0832302660682493e-9*t6;
+    t52 = t2*t30;
+    t53 = 4.0028717645554761e-10*t2;
+    t54 = 2.8119694185358987e-10*t7;
+    t55 = 4.3644753517013225e-8*t7;
+    t56 = 3.3802950267508193e-6*t2;
+    t57 = 3.6593303742187634e-5*t0;
+    t58 = 0.00019285913192693555*t1;
+    t59 = 2.8922933197816807e-13*b;
+    t60 = b*t45 + 7.6905524630093558e-6*t11 + 9.1726443676441464e-9*t13 + t59 +
+        7.1041321797691357e-7*t8;
+    t61 = t19*t30;
+    t62 = -t61*(4.3644753517013225e-8*s + 0.00019285913192693555*t0 + 3.6593303742187634e-5*t2
+        + t60 + 3.3802950267508193e-6*t7 + 1.3670753998309327e-12);
+    t63 = b*t30;
+    t64 = 4.2965226851829315e-14*a + 9.0742559111063513e-11*s;
+    t65 = 3.905929713802665e-15*a;
+    t66 = 8.2493235555512284e-12*s;
+    t67 = 3.1479418687983488e-10*t7;
+    t68 = 1.3123923838376954e-15*t13 + 6.2139790901406034e-19*t17 + 2.6247847676753909e-15*t19
+        + 2.7717727146652127e-12*t7;
+    t69 = 1.8748462626252792e-16*t13 + 8.8771129859151476e-20*t17 + 3.7496925252505584e-16*t19
+        + 3.9596753066645896e-13*t7;
+    t70 = 3.8910505836575875e-6*t1;
+    t71 = 1.8423534960499941e-9*t4;
+    t72 = 0.048421619097607917*t1 + 0.047829143189137186*t12 + 0.005729347272970702*t15 +
+        0.23775802320325448*t3 + 0.22758160975875721*t9;
+    t73 = b*t38;
+    t74 = a*t66;
+    t75 = b*t39;
+    t76 = 8.7112856746620972e-9*t7;
+    t77 = t73 + t74 + t75 + t76;
+    t78 = 0.082443136549083108*t12;
+    t79 = b*t46;
+    t80 = 3.8771820711090774e-9*t19;
+    t81 = b*t47;
+    t82 = 4.0943042670911857e-6*t7;
+    t83 = 0.085603112840466926*t1;
+    t84 = 0.27543247973392184*t1 + 0.27206235061197426*t12 + 0.0048622875575293537*t15 +
+        1.3524182612626187*t3 + 1.2945326547494326*t9;
+    t85 = 0.40233463035019455*t1;
+    t86 = 0.033554160553539333*t2;
+    t87 = 0.00043323528131128008*t7;
+    t88 = 1.3570137248881771e-8*s;
+    t89 = 0.36323977026645133*t0;
+    t90 = 1.9143968871595331*t1;
+    t91 = -t86 - t87 - t88 - t89 - t90;
+    t92 = a*t86 + a*t87 + a*t88 + a*t89 + a*t90 + 1.4180989598019662e-8*t13 +
+        0.077286469665785766*t15 + t17*t85 + 6.7144837111835519e-12*t17 + 2.0*t3;
+    t93 = 0.057381766611233716*t1 + 0.056679656377494637*t12 + 0.0069133007863591193*t15 + t23
+        + 0.28175380442971222*t3 + 0.26969430307279847*t9;
+    t94 = 2.1482613425914657e-9*b;
+    t95 = 4.2965226851829315e-9*a;
+    t96 = 4.5371279555531756e-6*s + t94 + t95;
+    t97 = 3.2364474427815642e-11*a;
+    t98 = 45.321896002829855*t1;
+    t99 = 47.348484848484849*t3;
+    t100 = a*t98 + t99;
+    t101 = 1.4461466598908403e-8*b;
+    t102 = 2.0265888456549935*t1;
+    t103 = b*t102;
+    t104 = 3.9596753066645896e-7*a;
+    t105 = 1.9798376533322948e-7*b;
+    t106 = 2.0623308888878071e-12*b;
+    t107 = 1.3146787817189458e-12*a;
+    t108 = 6.5733939085947288e-13*b;
+    t109 = 1.2313205256316938e-8*b;
+    t110 = 2.4626410512633875e-8*a;
+    t111 = 4280.1556420233463*t1 + 20116.731517509728*t9;
+    t112 = 3.50185652158086e-7*a + 3.0542617456894548e-5*s + t101 + t111;
+    t113 = 25.219593280004123*t1 + 24.911012077675618*t12 + 2.9840350380055739*t15 +
+        123.83230375169504*t3 + 118.53208841601938*t9;
+    t114 = 0.091359858764498126*t12;
+    t115 = 4.8042935479772779e-8*t13 + 2.2747602026407566e-11*t17 + 9.6085870959545558e-8*t19 +
+        0.00010146667973328011*t7;
+    t116 = 143.45441652808429*t1 + 141.69914094373659*t12 + 2.532441436213205*t15 +
+        704.38451107428055*t3 + 674.23575768199617*t9;
+    t117 = t17*t30;
+    t118 = 1.0171691963027773e-12*a;
+    t119 = 1.6398655310429109e-7*t7;
+    t120 = 1.5802704178415953e-6*t2;
+    t121 = 1.9582394243868516e-6*t0;
+    t122 = 9.2719669715286534e-10*t6;
+    t123 = 1377.1623986696092*t1 + 1360.3117530598713*t12 + 3.2809809595942386e-8*t13 +
+        165.91921887261886*t15 + 1.5534947725351508e-11*t17 + 6.5619619191884771e-8*t19 +
+        6762.0913063130933*t3 + 6.9294317866630319e-5*t7 + 6472.6632737471632*t9;
+    t124 = 4.6919980687054513e-8*t13 + 2.2215899946522023e-11*t17 + 9.3839961374109026e-8*t19 +
+        9.9094999211059131e-5*t7;
+    t125 = 4.5894674137181313e-8*t13 + 2.1730432830104789e-11*t17 + 9.1789348274362627e-8*t19 +
+        9.6929551777726934e-5*t7;
+    t126 = 9.5249675745784695*t1;
+    t127 = 5.8301161251500652e-12*a;
+    t128 = 0.00045846823182910303*t7;
+    t129 = 0.035519080628427837*t2;
+    t130 = 0.3845256649110434*t0;
+    t131 = 0.00018206707618894101*t6;
+    t132 = 0.0009595591125260386*t4;
+    t133 = 4.5371279555531756e-6*t7;
+    t134 = b*t118;
+    t135 = s*t94;
+    t136 = s*t95;
+    t137 = -t133 - t134 - t135 - t136;
+    t138 = 8.5994263794140941*t0;
+    t139 = 0.79436933128644253*t2;
+    t140 = 3.2126271896026919e-7*s;
+    t141 = 0.010256517076498108*t7;
+    t142 = 6.8472853214528425e-12*b - t138 - t139 - t140 - t141 - t98;
+    t143 = 1.5896031513218636e-10*t17;
+    t144 = 3.357241855591776e-7*t13;
+    t145 = t126*t17;
+    t146 = 1.8296986189816706*t15;
+    t147 = a*t138 + a*t139 + a*t140 + a*t141 + t100 + t143 + t144 + t145 + t146;
+    t148 = 0.82988858620057894*t11 + 5.1414199685695221e-6*t14 + 0.17120087137662425*t16 +
+        0.0025485110978928606*t18 + 8.9839520011286796*t5 + 0.010715128671571426*t8;
+    t149 = t133 + t134 + t135 + t136;
+    t150 = 0.024210809548803958*t1 + 0.023914571594568593*t12 + 0.002864673636485351*t15 +
+        0.11887901160162724*t3 + 0.1137908048793786*t9;
+    t151 = 0.19455252918287938*t25 + 0.91439688715953307*t26;
+    t152 = 9.7648242845066624e-16*t17;
+    t153 = a*t39;
+    t154 = s*t106;
+    t155 = 4.3556428373310486e-9*t7;
+    t156 = 1626.1908684306643*t28;
+    t157 = -t30*(7.5275541729533583*t0 + 218.3851332711833*t1 + 0.0005381446278277367*t10 +
+        0.3790311475382421*t11 + 219.70881935867948*t12 + t124 + 2.5829111901788068e-7*t14 +
+        7.9686129924717605*t15 + t156 + 0.094160031739683119*t16 + 0.00028948622631090909*t18 +
+        0.076452426901761271*t2 + 1646.3350493186692*t25 + 7737.7747317977451*t26 +
+        8083.7727889106524*t27 + 1073.0869709880473*t3 + 35.586308716357284*t4 +
+        37.065628128513316*t5 + 0.36645477213236259*t6 + 0.00052372820271281065*t8 +
+        1027.9691557773254*t9);
+    t158 = 24.311437787646768*t12 + 6762.0913063130933*t27 + 1360.3117530598713*t28;
+    t159 = t30*(0.062332488736549122*t0 + 21.228019405021816*t1 - 2.073005013609687e-5*t10 +
+        0.0048124052919052663*t11 + t137 + 1.4073183120337481e-10*t14 + 0.11665485198547193*t15
+        + t158 + 0.0011261316131230765*t16 + 2.375530542263175e-6*t18 +
+        0.00062774052528322628*t2 + 1377.1623986696092*t25 + 6472.6632737471632*t26 +
+        104.90546100575525*t3 + 0.31306498816502123*t4 + 0.33250255598115204*t5 +
+        0.0030094074468013805*t6 + 2.9722562750152759e-7*t8 + 101.07582226294875*t9);
+    t160 = -t30*(b*t119 + b*t120 + b*t121 + b*t122 + 0.0033375311224814493*t0 +
+        0.0041358016643050306*t1 + 2.1652474497308508e-5*t10 + 7.7645148250137825e-11*t14 + t149
+        + 7.4823409935681597e-10*t18 + 0.00034633960015626277*t2 + 0.015690312754511585*t4 +
+        0.0016309566615701182*t6 + 0.019438267822233644*t9);
+    t161 = b*t127 + s*t109 + s*t110 + 2.6005489501341372e-5*t7;
+    t162 = t30*(75.078998867392648*t0 + 833.34613246622642*t1 + 0.0010400434420579444*t10 +
+        0.040126944992687118*t11 + 2.1728637343788824e-7*t14 + 0.11760500434935126*t15 + t158 +
+        0.0013015905407255898*t16 + t161 + 1.9096430021800036e-5*t18 + 0.96921542932013178*t2 +
+        5657.3180406929555*t25 + 26589.394791256891*t26 + 106.9121827982684*t3 +
+        353.66044821127786*t4 + 0.70307181107766018*t5 + 4.6264100546108624*t6 +
+        0.00045890882070081997*t8 + 3922.0841313419204*t9);
+    t163 = 20116.731517509728*t26;
+    t164 = t30*(b*t128 + b*t129 + b*t130 + b*t131 + b*t132 + 75.016298287239591*t0 +
+        812.11820429212367*t1 + 0.0010391622643145105*t10 + t103 + 2.1707776128271924e-7*t14 +
+        t161 + t163 + 1.6817746509672271e-5*t18 + 0.9682849056230656*t2 + 4280.1556420233463*t25
+        + 353.34565327984817*t4 + 4.621977217685264*t6 + 3821.0087378642912*t9);
+    t165 = -t30*(1752.7246940556227*t0 + 18974.106626383771*t1 + 0.021573807645190257*t10 + t143
+        + t144 + t145 + t146 + t148 + t163 + 6.7144837111835519e-7*t19 + 22.630351754358852*t2
+        + 100000.0*t25 + 370.54623598194102*t4 + 6.2121393097369461*t6 +
+        0.00070904947990098308*t7 + 3911.6521010846313*t9 + t99);
+    t166 = (3.0/21875.0)*s;
+    t167 = (18216.0/896875.0)*s;
+    t168 = (528.0/175.0)*s;
+    t169 = -49632.0/35.0*s;
+    t170 = (11616.0/175.0)*s;
+    t171 = (545952.0/1435.0)*s;
+    t172 = -3206016.0/7175.0*s;
+    t173 = (74427936.0/7175.0)*s;
+    A = (-t30*(0.0010126499547138756*t0 + 0.0054978074070477937*t1 + 1.0049273686931245e-7*t10
+        + 0.0004511846466395565*t11 + 0.0054305374871485504*t12 + 2.7581979998756105e-11*t14 +
+        0.0010135894099659867*t15 + 9.3123648907759152e-5*t16 + 2.2563406117002742e-7*t18 +
+        9.1790265199174801e-5*t2 + t23 + 0.026995128321028577*t3 + 0.0047646610441694652*t4 +
+        0.004974879308314181*t5 + 0.00043237319525687334*t6 + 5.7642289408235003e-8*t8 +
+        0.02583969481312463*t9), -t32*(2.720340132136464e-6*t0 + 9.1767471431899853e-7*t10 +
+        1.0575827007746041e-5*t11 + 4.7279408212967937e-10*t14 + 2.6870546695440625e-6*t15 +
+        2.1338467962204871e-6*t16 + 1.9765409682885345e-7*t18 + 2.153602604608034e-6*t2 + t31 +
+        1.2785598621041381e-5*t4 + 1.3357312380518841e-5*t5 + 1.0124508321328343e-5*t6 +
+        9.5759805878697097e-7*t8), t33, -t35*(1.9407499494327132e-11*s +
+        2.7069780278288831e-10*t2 + 2.1432969769421264e-10*t7 + 1.9529648569013325e-15),
+        t41*(2.7270491092731334e-14*t10 + 2.1589138781745639e-14*t19 + t36 + t37 + t40),
+        -t43*(0.040504776431459094*t0 + 4.6220209943248483e-6*t10 + 0.020742643116122781*t11 +
+        1.2689216912278448e-9*t14 + 0.040009169207643273*t15 + 0.004267091467950137*t16 +
+        1.0373603429296956e-5*t18 + 0.0042205247778105733*t2 + 0.19037244922785774*t4 + t42 +
+        0.19888503842097333*t5 + 0.019874823251572819*t6 + 2.6518145356249341e-6*t8),
+        -t32*(0.0012785598621041381*t0 + 0.00043130711572992931*t10 + 0.0049706386936406392*t11
+        + 2.222132186009493e-7*t14 + 0.0012629156946857094*t15 + 0.001002907994223629*t16 +
+        9.2897425509561121e-5*t18 + 0.001012193224165776*t2 + 0.0060092313518894489*t4 + t44 +
+        0.0062779368188438552*t5 + 0.0047585189110243214*t6 + 0.00045007108762987636*t8),
+        -t30*(1.7871031215619659e-5*t0 + 3.4470635168262122e-5*t1 + 1.4151754329014309e-8*t10 +
+        3.0245384037570753e-6*t11 + 3.4133695905508531e-5*t12 + 7.1414064806930975e-12*t14 +
+        1.7752042539859722e-5*t15 + 6.5149322441891842e-7*t16 + 4.3643456493254264e-9*t18 +
+        6.1418763661996066e-7*t2 + t23 + 0.0001692744737813657*t3 + 8.4026489360352037e-5*t4 +
+        8.7769413773696352e-5*t5 + 2.9036052171286064e-6*t6 + 1.4471798138085931e-8*t8 +
+        0.00016201198529083197*t9), t32*(0.0088859910416237595*t0 + 0.00043625987040409573*t10
+        + 0.030654925996623178*t11 + 2.2338574574918946e-7*t14 + 0.0087772640780656802*t15 +
+        0.0061874659365854743*t16 + 0.00010557898829542424*t18 + 0.0062423021600855157*t2 +
+        0.04176415789563167*t4 + t44 + 0.043631660890964793*t5 + 0.029347234916645886*t6 +
+        0.00045254746496695957*t8), t35*(9.182766615502407e-9*s + 7.6911970150128607e-6*t2 + t45
+        + 7.0940768312255754e-7*t7 + 9.1789348274362627e-13), -t41*(7.7441104375672877e-10*t10
+        + 7.1388748396075195e-11*t19 + t46 + t47 + t48 + t49 + t50 + t51),
+        -t52*(0.0399658634495822*t10 + 1.581136055446738*t11 + 3.9954995690754314e-6*t13 +
+        2.0530448555788089e-5*t14 + 0.31807289520076402*t16 + 1.8918085080849581e-9*t17 +
+        0.0091159306775071246*t18 + 7.9909991381508629e-6*t19 + 0.3220129726300998*t2 +
+        1.513460971361469*t6 + 0.0084384950898873112*t7 + 0.041586851267925362*t8), t33,
+        t32*(1.8906363918348425e-5*t0 + 9.2821249022148027e-7*t10 + 6.5223246801325911e-5*t11 +
+        4.752888207429563e-10*t14 + 1.8675029953331235e-5*t15 + 1.3164821141671222e-5*t16 +
+        2.2463614530941328e-7*t18 + 1.3281493957628757e-5*t2 + t31 + 8.8859910416237596e-5*t4 +
+        9.2833321044605943e-5*t5 + 6.2440925354565715e-5*t6 + 9.6286694673821185e-7*t8),
+        -t30*(0.0062429987749631028*t0 + 0.013105238586567415*t1 + 1.0064891156298914e-7*t10 +
+        0.00045447115568407399*t11 + 0.012944885870528521*t12 + 2.7618953174342442e-11*t14 +
+        0.006198385885949736*t15 + 0.0001059697854526289*t16 + 2.2720669418645746e-7*t18 +
+        9.1955185675697382e-5*t2 + t23 + 0.064348852393149515*t3 + 0.02935450450613962*t4 +
+        0.030660344819479758*t5 + 0.00043810130333388669*t6 + 5.7720376755073346e-8*t8 +
+        0.061594621356866851*t9), t35*(1.9519052846953337e-11*s + 1.8813497293410738e-9*t2 +
+        1.3218151566249669e-9*t7 + 1.9529648569013325e-15), -t41*(1.8952991309448277e-13*t10 +
+        1.3314249140794975e-13*t19 + t40 + t53 + t54), t43*(0.2815081961986407*t0 +
+        4.6292175242094699e-6*t10 + 0.020894080219054231*t11 + 1.2706254151588632e-9*t14 +
+        0.27806372599312075*t15 + 0.0048589360370995485*t16 + 1.0446067880550153e-5*t18 +
+        0.0042281243133687338*t2 + 1.3230885221336113*t4 + t42 + 1.3822510170257647*t5 +
+        0.020138764004081762*t6 + 2.655412800567245e-6*t8), -t35*(4.2696498887519691e-10*s +
+        5.9553516612235428e-9*t2 + 4.7152533492726782e-9*t7 + 4.2965226851829315e-14),
+        t35*(4.2983162881075096e-10*s + 1.8972321108259514e-6*t0 + 3.6001347729847433e-7*t2 +
+        3.3206317082332481e-8*t7 + 4.2965226851829315e-14), t35*(4.294191626329734e-10*s +
+        4.1389694045503623e-8*t2 + 2.9079933445749272e-8*t7 + 4.2965226851829315e-14),
+        -t34*(1.6615126218583694e-5*t11 + 2.7379613217345117e-11*t13 + t20 + t21 +
+        0.00094696969696969697*t3 + 0.00017977039592815058*t5 + t55 + t56 + t57 + t58 +
+        2.159035043761815e-7*t8), t62, -t6*t63*(3.9456422173777703e-8*s +
+        1.4998910479891166e-6*t7 + 3.9596753066645896e-12), t41*(5.9995080404008934e-13*t10 +
+        4.7496105319840406e-13*t19 + 1.2670960981326687e-9*t2 + t64 + 1.0031177443550294e-9*t7)
+        , -t41*(4.0366640655871306e-7*t0 + 3.6249027580102198e-11*t10 +
+        3.3416009887524559e-12*t19 + 7.6557946249175842e-8*t2 + 1.911299273478755e-10*t6 + t64
+        + 7.0574612882451869e-9*t7), -t41*(4.1696580880786209e-12*t10 +
+        2.9291348109748945e-12*t19 + 8.8063178820220473e-9*t2 + t64 + 6.1863327207789772e-9*t7)
+        , t62, -t30*(a*t55 + a*t56 + a*t57 + a*t58 + b*t55 + b*t56 + b*t57 + b*t58 +
+        4.053177691309987e-5*t12 + 2.0954358838139733e-11*t14 + 7.7818683398687003e-6*t15 +
+        7.2773959285484332e-7*t16 + 1.0773162846219345e-8*t18 + t22 + t24),
+        t11*t30*(3.9596753066645896e-12*a + 8.3628342476756133e-9*s + 1.5110120970232074e-10*t19
+        + 3.191257548913014e-7*t7), t30*(0.00087900990519659492*t0 + 1.0030427505045244e-7*t10
+        + 0.00045014416484641452*t11 + 2.7537363090882048e-11*t14 + 0.0008682545400964252*t15 +
+        9.2601811370445682e-5*t16 + 2.2512160219828465e-7*t18 + 9.1591249518458623e-5*t2 + t23
+        + 0.0041313465544239961*t4 + 0.0043160815629551504*t5 + 0.00043131126848031291*t6 +
+        5.7548058498804994e-8*t8), t32*(1.8453505212757738e-6*t10 + 7.3006060479773289e-5*t11 +
+        1.8448487224232747e-10*t13 + 9.4795584717549908e-10*t14 + 1.4686433178226767e-5*t16 +
+        8.7350791781405053e-14*t17 + 4.2091139726964782e-7*t18 + 3.6896974448465494e-10*t19 +
+        1.4868359034708361e-5*t2 + 6.9881287463129296e-5*t6 + 3.8963205017579562e-7*t7 +
+        1.9201966638928303e-6*t8), -t30*(0.0061091188411163347*t0 + 1.0046044974412912e-7*t10 +
+        0.00045343056030933661*t11 + 2.7574336266468385e-11*t14 + 0.0060343690536701551*t15 +
+        0.00010544566052733395*t16 + 2.266941814355502e-7*t18 + 9.1756169994981203e-5*t2 + t23
+        + 0.028712858553246773*t4 + 0.029996766862538295*t5 + 0.00043703914939413546*t6 +
+        5.7626145845643337e-8*t8), t35*(3.8920870988969483e-11*s + 1.4795326783352239e-9*t7 +
+        3.905929713802665e-15), -t41*(1.490502778787097e-13*t19 + t65 + t66 + t67),
+        -t30*(0.0070048464321028626*t0 + 0.058647540874716813*t1 + 1.0085566733629053e-7*t10 +
+        0.00045590396797334761*t11 + 0.057929942915233489*t12 + 2.766790103733993e-11*t14 +
+        0.0070613338279107878*t15 + 0.00010804283606638488*t16 + 2.279068509108838e-7*t18 +
+        9.2173519772303651e-5*t2 + t23 + 0.28796896188036764*t3 + 0.032978315674893603*t4 +
+        0.0344227063019877*t5 + 0.00043984892023295487*t6 + 5.7823754641724042e-8*t8 +
+        0.27564344211116902*t9));
+    B = (t32*(9.7214395652532058e-7*t0 + 5.2778951107658819e-6*t1 + 9.6473027394539956e-11*t10
+        + 4.3313726077397424e-7*t11 + 5.2133159876626083e-6*t12 + 2.6478700798805861e-14*t14 +
+        9.7304583356734727e-7*t15 + 8.9398702951448786e-8*t16 + 2.1660869872322632e-10*t18 +
+        8.8118654591207809e-8*t2 + 2.5915323188187434e-5*t3 + 4.5740746024026866e-6*t4 +
+        4.7758841359816137e-6*t5 + 4.1507826744659841e-7*t6 + t68 + 5.5336597831905603e-11*t8 +
+        2.4806107020599645e-5*t9), -t32*(5.5291466100334633e-12*t0 + 1.8651925087784523e-12*t10
+        + 2.0575650978644414e-11*t11 + 8.8215906792396056e-16*t14 + 1.2304445581040378e-14*t16
+        + 9.7422589861005747e-15*t18 + 4.3772410662764918e-12*t2 + 2.5986989067157278e-11*t4 +
+        2.5986989067157278e-11*t5 + 2.0578268945789316e-11*t6 + t69 + 1.8631199514554047e-12*t8)
+        , t43*(1.2274174676199725e-6*t0 + 4.1405483110073214e-7*t10 + 4.7718131458950136e-6*t11
+        + 4.1619787177869078e-11*t13 + 2.1332468985691133e-10*t14 + 1.212399066898281e-6*t15 +
+        9.627916744546838e-7*t16 + 1.970633862588498e-14*t17 + 8.9181528489178676e-8*t18 +
+        8.3239574355738155e-11*t19 + 9.7170549519914493e-7*t2 + 5.7688620978138709e-6*t4 +
+        6.0268193460901009e-6*t5 + 4.5681781545833486e-6*t6 + 8.7900990519659492e-8*t7 +
+        4.320682441246813e-7*t8), t32*(a*t70 + b*t70 + b*t71 + 1.5701338794376427e-7*t0 +
+        8.2788310290586969e-7*t1 + 8.8839891493425429e-10*t10 + 6.8103137579765524e-8*t11 +
+        8.8117774343388122e-14*t13 + 4.1739848252283668e-13*t14 + 3.495998643187664e-10*t16 +
+        4.1722431033801194e-17*t17 + 3.224580377829807e-11*t18 + 1.7623554868677624e-13*t19 +
+        1.4474211514801038e-8*t2 + 7.3874690354677718e-7*t4 + 7.3835491344123463e-7*t5 +
+        6.817748103996617e-8*t6 + 1.8610473941323571e-10*t7 + 8.8154559508823107e-10*t8),
+        t43*(4.0504776431459094e-6*t0 + 8.7938846324574778e-10*t10 + 3.8808926318577673e-9*t11
+        + 8.8552738676317186e-14*t13 + 4.5350844041161085e-13*t14 + 4.0009169207643273e-6*t15 +
+        1.0215673015684011e-8*t16 + 4.1928380055074425e-17*t17 + 1.8661241675132658e-10*t18 +
+        1.7710547735263437e-13*t19 + 3.997572999054194e-10*t2 + 1.9037244922785774e-5*t4 +
+        1.9888503842097333e-5*t5 + 5.7145388958678854e-9*t6 + 1.870233840843819e-10*t7 +
+        9.1850450518524673e-10*t8), t32*(3.842756893973257e-11*t0 + 1.8866107524826835e-12*t10
+        + 1.2689425503599682e-10*t11 + 8.872296748615153e-16*t14 + 8.5515896788230625e-14*t16 +
+        6.0082507119316677e-14*t18 + 2.6994906417944628e-11*t2 + 1.8060957401674308e-10*t4 +
+        1.8060957401674308e-10*t5 + 1.2691244990765389e-10*t6 + t69 + 1.8738290733075203e-12*t8)
+        , t17*t43*(4.0988638932018904e-13*s + 5.7171375947746011e-12*t2 +
+        4.526643215301771e-12*t7 + 4.1246617777756142e-17), t35*(5.4743865493601063e-13*s +
+        3.4718196248058713e-6*t0 + 1.8287937743190661e-5*t1 + 3.2088801451768383e-7*t2 +
+        4.1709886485890804e-9*t7 + 1.3146787817189458e-17), -t30*t8*(4.1246617777756142e-17*a +
+        8.7112856746620972e-14*s + 5.7595277187848577e-16*t10 + 4.559626110704679e-16*t19 +
+        1.2164122542073619e-12*t2 + 9.629930345808282e-13*t7), -t41*(1.3146787817189458e-17*a +
+        2.7766015869904135e-14*s + 7.3829303644889816e-7*t0 + 3.2291509908041526e-11*t10 +
+        4.169383803474612e-13*t19 + 6.8199668925783703e-8*t2 + 3.4957056650042526e-10*t6 +
+        8.8057385929383805e-10*t7 + t70 + t71), -t32*(8.4384950898873112e-7*t0 +
+        9.6292104048434339e-11*t10 + 4.3213839825255793e-7*t11 + 2.6435868567246766e-14*t14 +
+        8.3352435849256819e-7*t15 + 8.8897738915627854e-8*t16 + 2.1611673811035326e-10*t18 +
+        8.7927599537720278e-8*t2 + 3.9660926922470363e-6*t4 + 4.1434383004369444e-6*t5 +
+        4.1405881774110039e-7*t6 + t68 + 5.5246136158852795e-11*t8),
+        t32*(3.7507124416174265e-12*t10 + 1.420351371201815e-10*t11 + 3.7496925252505584e-16*t13
+        + 1.7691304994986129e-15*t14 + 1.7754225971830295e-19*t17 + 6.7251485378873814e-14*t18
+        + 7.4993850505011167e-16*t19 + 3.0220241940464148e-11*t2 + 1.420351371201815e-10*t6 +
+        7.9193506133291793e-13*t7 + 3.7364036149410704e-12*t8));
+    C = (t32*(0.0056814610527306907*t0 + 1.0625102450796569e-6*t10 + 0.00066293353270433233*t11
+        + 9.4211024696920279e-11*t13 + 5.1254196042752084e-10*t14 + 0.00014660550465269062*t16
+        + 4.4607492754223617e-14*t17 + 5.2383606660492078e-7*t18 + 1.8842204939384056e-10*t19 +
+        0.00013446462958172368*t2 + 0.02674872075379789*t4 + 0.02791982663247572*t5 +
+        0.0006373639304855508*t6 + 1.9897368415989563e-7*t7 + t72 + 1.0406659503692536e-6*t8),
+        t32*(0.0056813394115052699*t0 + 1.0214760098865309e-6*t10 + 0.00066248086838280216*t11
+        + 9.0086362919144665e-11*t13 + 4.9313446093319371e-10*t14 + 0.00014660523395488784*t16
+        + 4.2654527897322284e-14*t17 + 5.2362173690722656e-7*t18 + 1.8017272583828933e-10*t19 +
+        0.0001343683302782656*t2 + 0.026748149040038413*t4 + 0.027919254918716243*t5 +
+        0.00063691120856874344*t6 + 1.9026239848523353e-7*t7 + t72 + 9.9967731143723469e-7*t8),
+        -t32*(3.8759317736334578e-6*t0 + 0.040504776431459094*t1 - 3.9263180419599607e-8*t10 +
+        9.1849874565752795e-6*t11 + 0.040009169207643273*t12 + 3.9769466176899861e-13*t14 +
+        0.00010215673015684011*t15 + 1.8661241675132658e-6*t16 + 4.5350571336250158e-9*t18 +
+        1.7739345373857362e-6*t2 + 0.19888503842097333*t3 + 5.6573675199201394e-5*t4 +
+        3.8808926318577673e-5*t5 + 8.3411627156501128e-6*t6 - t73 - t74 - t75 - t76 +
+        8.3993112565612507e-10*t8 + 0.19037244922785774*t9), t32*(b*t36 + b*t37 +
+        1.2164122542073619e-7*t0 + 4.103423519312595e-8*t10 + 2.1589138781745639e-14*t14 +
+        2.7270491092731334e-14*t18 + 9.629930345808282e-8*t2 + 5.7171375947746011e-7*t4 +
+        4.5272191680736495e-7*t6 + t77), -t32*(0.067354533535645993*t0 + 0.083464387798158133*t1
+        + 0.0004369674067861195*t10 + 0.034351279294118968*t11 + 2.2355324962750948e-7*t14 +
+        0.066732749557604207*t15 + 0.007067251931487779*t16 + 0.00010740350441983109*t18 +
+        0.0069894605795026214*t2 + 0.40982371553412686*t3 + 0.31664534586355715*t4 + t44 +
+        0.33076123073970478*t5 + 0.032914247425874107*t6 + t78 + 0.00045290123315797146*t8 +
+        0.39228262265134322*t9), -t32*(0.063900239000883179*t0 + 0.065250959534229*t1 +
+        0.00041742263065756591*t10 + 0.032853010267364126*t11 + 4.1415353941392417e-8*t13 +
+        2.1437048301200708e-7*t14 + 0.066692217780691108*t15 + 0.0070595607344727661*t16 +
+        1.9609542585886561e-11*t17 + 0.00010669409673670853*t18 + 8.2830707882784834e-8*t19 +
+        0.0066710279261769986*t2 + 0.32422060269365994*t3 + 0.30039291398552805*t4 +
+        0.31451742264399762*t5 + 0.031414342842994851*t6 + 8.7469227524220785e-5*t7 + t78 +
+        0.00043350723006603037*t8 + 0.3066795098108763*t9), t32*(0.056471806202058137*t0 +
+        0.067092085735658958*t1 - 1.8712380384996213e-5*t10 + 0.0043428201075583976*t11 +
+        0.08426173514943053*t12 + 1.256746378627746e-10*t14 + 0.059399672991220553*t15 +
+        0.0010135542044058066*t16 + 2.1437287481484621e-6*t18 + 0.00056057725187097209*t2 +
+        0.41886394455326202*t3 + 0.26548102332177141*t4 + 0.29427866578526057*t5 +
+        0.0026881901730000632*t6 - t79 + 2.6542483516617996e-7*t8 - t80 - t81 - t82 +
+        0.3153328029575971*t9), -t32*(a*t83 + b*t48 + b*t49 + b*t50 + b*t51 +
+        0.003454294534762814*t0 + 0.018213428263929133*t1 + 1.9544776128553594e-5*t10 +
+        7.1388748396075195e-11*t14 + 7.7441104375672877e-10*t18 + 0.00031843265332562283*t2 +
+        0.016252431878029098*t4 + 0.0014999045828792557*t6 + t79 + t80 + t81 + t82),
+        -t32*(0.0042464310413372241*t0 + 9.2807282167429974e-7*t10 + 6.6500902844115285e-5*t11
+        + 4.7525575527250636e-10*t14 + 2.3330970397094385e-5*t16 + 2.2522650806395472e-7*t18 +
+        1.3134003971806114e-5*t2 + t31 + 0.020219052106154198*t4 + 0.02098109220115105*t5 +
+        6.5751060183906563e-5*t6 + 9.6279711246462158e-7*t8 + t84), -t32*(0.00424558563482055*t0
+        + 8.865673851196807e-7*t10 + 6.3709229233323355e-5*t11 + 8.8117774343388122e-11*t13 +
+        4.5573670242555303e-10*t14 + 2.3329089047365044e-5*t16 + 4.1722431033801194e-14*t17 +
+        2.2390469290732976e-7*t18 + 1.7623554868677624e-10*t19 + 1.2540116030611332e-5*t2 +
+        0.020215078695525829*t4 + 0.020977118790522682*t5 + 6.2958986285938177e-5*t6 +
+        1.8610473941323571e-7*t7 + 9.2157287285185613e-7*t8 + t84),
+        -t32*(0.059933633646162461*t0 + 0.12581029043104719*t1 + 1.0077349875593148e-6*t10 +
+        0.0043629234948542868*t11 + 0.1242709043570738*t12 + 1.7248585616152568e-11*t13 +
+        2.6527509296509539e-10*t14 + 0.059504504505117465*t15 + 0.0010173099403452374*t16 +
+        8.1669439470419358e-15*t17 + 2.1811844537199047e-6*t18 + 3.4497171232305137e-11*t19 +
+        0.00088336367042788964*t2 + 0.61774898297423535*t3 + 0.28180721666956872*t4 +
+        0.29433931026700568*t5 + 0.0042085645859032806*t6 + 3.6429012821314225e-8*t7 +
+        5.5439681379055771e-7*t8 + 0.59130836502592177*t9), -t32*(b*t53 + b*t54 +
+        8.4540651667411655e-7*t0 + 4.1505436554619037e-8*t10 + 1.3314249140794975e-13*t14 +
+        1.8952991309448277e-13*t18 + 5.9388794119478181e-7*t2 + 3.9734106283683478e-6*t4 +
+        2.7920738979683856e-6*t6 + t77), -t35*(4.2976975888408433e-10*s +
+        3.8876535644467287e-7*t0 + 3.1376709030174397e-7*t2 + 3.2587527823045533e-8*t7 +
+        4.2965226851829315e-14), t35*(1.161388064970815e-8*s + 0.076379642980372725*t0 +
+        0.0070592225522987425*t2 + 9.1729162741136723e-5*t7 + t85 + 2.4626410512633875e-13),
+        -t61*(7.4113851019301628e-6*t11 + 9.1722319014663688e-9*t13 + 4.0134435850263035e-5*t5
+        + t59 + 7.0629079401563702e-7*t8 + t91), -t61*(t60 + t91), t41*(8.2716033286100612e-8*t0
+        + 3.1605408356831906e-11*t10 + 3.2797310620858217e-12*t19 + 6.6750622449628986e-8*t2 +
+        3.9164788487737032e-11*t6 + t64 + 6.9267920031252555e-9*t7), -t41*(a*t45 +
+        2.4626410512633875e-13*a + 5.2010979002682745e-10*s + 0.016242364085842473*t0 +
+        7.1038161256855674e-7*t10 + 9.1693646365820606e-9*t19 + 0.0015003259657447918*t2 +
+        7.6905132982208681e-6*t6 + 1.9365698112461312e-5*t7 + t83),
+        t32*(0.035054493881112454*t11 + 2.1717357947237661e-7*t14 + 0.0072315248069486084*t16 +
+        0.00010764910877499443*t18 + 0.37948213252767543*t5 + 0.00045260703508717705*t8 + t92),
+        t32*(0.035054553269906574*t11 + 2.1717399193855439e-7*t14 + 0.0072315248469773261*t16 +
+        0.00010764913689468862*t18 + 0.37948221706832709*t5 + 0.00045260790621574452*t8 + t92),
+        t30*(0.0068580866737615738*t0 + 1.0048276041465436e-7*t10 + 0.00045390090210521651*t11
+        + 2.7579618148695004e-11*t14 + 0.0001072977495619497*t16 + 2.2691924126085743e-7*t18 +
+        9.1779730063055857e-5*t2 + 0.032287346160818823*t4 + 0.03370149264412909*t5 +
+        0.00043785913155560644*t6 + 5.7637301180905958e-8*t8 + t93),
+        t30*(0.006858751519084264*t0 + 1.0049925906176547e-7*t10 + 0.00045398310298474521*t11 +
+        2.7583524078408807e-11*t14 + 0.00010729922909462804*t16 + 2.269581621318464e-7*t18 +
+        9.1797152634405182e-5*t2 + 0.032290470933835467*t4 + 0.033704617417145734*t5 +
+        0.00043794164722932203*t6 + 5.7645550504461509e-8*t8 + t93),
+        -t32*(0.058647540874716813*t0 + 1.046935991259223e-6*t10 + 0.0043529333789696314*t11 +
+        2.1373247393928183e-11*t13 + 2.648626784359752e-10*t14 + 0.057929942915233489*t15 +
+        0.0010122783410624059*t16 + 1.0119908803943268e-14*t17 + 2.1762641417812819e-6*t18 +
+        4.2746494787856365e-11*t19 + 0.00088152407727450976*t2 + 0.27564344211116902*t4 +
+        0.28796896188036764*t5 + 0.0041987006072003444*t6 + 4.5140298495976322e-8*t7 +
+        5.5352579430505587e-7*t8), -t32*(b*t65 + b*t66 + b*t67 + 8.2515673715583383e-8*t10 +
+        1.490502778787097e-13*t14 + 1.6498647111102457e-11*t19 + 6.6484532269021126e-7*t2 +
+        3.1247730166439929e-6*t6 + 1.7422571349324194e-8*t7));
+    D = (-t32*(0.00023579266500383591*t10 + 0.00029776758306117714*t11 +
+        2.1348249443759846e-5*t13 + 2.1371997496419766e-5*t19 + 6.3354804906633434e-5*t2 +
+        0.00029776758306117714*t6 + 5.0155887217751469e-5*t7 + 0.00023576266746363391*t8 + t96)
+        , t32*(0.020183320327935653*t0 + 0.0016621283054956291*t10 + 0.018000673864923717*t11 +
+        2.1491581440537548e-5*t13 + 2.1658661489975171e-5*t19 + 0.0038278973124587921*t2 +
+        0.094861605541297569*t4 + 0.094861605541297569*t5 + 0.01801023036129111*t6 +
+        0.00035287306441225935*t7 + 0.001660315854116624*t8 + t96),
+        t32*(0.0014542051551918675*t10 + 0.0020694847022751811*t11 + 2.147095813164867e-5*t13 +
+        2.1617414872197415e-5*t19 + 0.00044031589410110237*t2 + 0.0020694847022751811*t6 +
+        0.00030931663603894886*t7 + 0.0014539966722874636*t8 + t96),
+        -t30*(3.2364474427815642e-11*b + 6.8353769991546637e-8*s + 1.8296651871093817*t0 +
+        9.6429565963467777*t1 + 0.010336543000426868*t10 + t100 + 0.8307563109291847*t11 +
+        1.3689806608672558e-6*t13 + 1.3545191942683474e-6*t19 + 0.16901475133754096*t2 +
+        8.6039921732570613*t4 + 8.9885197964075291*t5 + 0.79523565003033902*t6 +
+        0.0021822376758506613*t7 + 0.010795175218809075*t8 + t97), t30*(-s*t101 +
+        8.0025923928759926e-5*t10 - t103 - 0.035520660898845678*t11 + 1.0332564753080782e-6*t19
+        + 0.0045657938429672243*t4 - 0.38452762315046779*t5 + 0.00086631874389648756*t6 -
+        0.00045863221838220732*t8 + t97), -t52*(0.00041814171238378067*s +
+        0.07499455239945583*t10 + t104 + t105 + 0.0019728211086888852*t13 +
+        0.0019803761691740012*t19 + 0.01595628774456507*t7 + 0.07499455239945583*t8));
+    E = (t43*(4.1246617777756142e-12*a + 4.3556428373310486e-9*s + 2.2636095840368248e-7*t10 +
+        t106 + 2.8585687973873006e-7*t11 + 2.0494319466009452e-8*t13 + 2.0517117596562975e-8*t19
+        + 6.0820612710368097e-8*t2 + 2.8585687973873006e-7*t6 + 4.814965172904141e-8*t7 +
+        2.2633216076508855e-7*t8), t32*(1.3883007934952067e-9*s + 0.036914651822444908*t0 +
+        0.19455252918287938*t1 + 0.0002101640079248561*t10 + t107 + t108 +
+        0.016044400725884191*t11 + 2.7371932746800532e-8*t13 + 4.8218851764173592e-8*t19 +
+        0.0034099834462891851*t2 + 0.91439688715953307*t3 + 0.17368309891509607*t4 +
+        0.17359098124029357*t5 + 0.016061879254209213*t6 + 4.4028692964691903e-5*t7 +
+        0.00020854943242945402*t8 + 0.91439688715953307*t9));
+    F = (-t32*(0.0041358016643050306*t0 + 0.0016309566615701182*t10 + 0.015688354515087199*t11
+        + 2.1488487944204217e-5*t13 + 2.1652474497308508e-5*t19 + 0.0033375311224814493*t2 +
+        0.019438267822233644*t4 + 0.019438267822233644*t5 + 0.015690312754511585*t6 +
+        0.00034633960015626277*t7 + 0.0016293763911522766*t8 + t96),
+        t32*(2.6005489501341372e-5*s + 812.11820429212367*t0 + 4.621977217685264*t10 + t109 +
+        352.96112761493712*t11 + t110 + t111 + 0.00058069403248540748*t13 +
+        0.0010391622643145105*t19 + 75.016298287239591*t2 + 20116.731517509728*t3 +
+        3821.0087378642912*t4 + 3818.9821490186362*t5 + 353.34565327984817*t6 +
+        0.9682849056230656*t7 + 4.5864581370568361*t8), -t32*(812.1181130612046*t0 +
+        5.4177699784505035*t10 + 0.37056925509650814*t11 + t112 + 0.00045861159507331844*t13 +
+        0.011317290568692149*t19 + 75.016666378656099*t2 + 3866.3302050818015*t4 +
+        2.0067217925131518*t5 + 361.94680960252693*t6 + 0.96858768879484855*t7 +
+        0.035314539700781851*t8), -t32*(812.12234009378797*t0 + 5.4179775056332766*t10 +
+        0.38452762315046779*t11 + t112 + 0.00045863221838220732*t13 + 0.011317331815309927*t19
+        + 75.019635818362073*t2 + 3866.3500721349433*t4 + 2.0265888456549935*t5 +
+        361.96076997201677*t6 + 0.96863124522322186*t7 + 0.035520660898845678*t8));
+    G = (-t30*(2.9590942982972347*t0 + 0.00055339075264565463*t10 + 0.34527788161683976*t11 +
+        t113 + 4.9068242029645979e-8*t13 + 2.669489377226671e-7*t14 + 0.076357033673276366*t16
+        + 2.32330691428248e-11*t17 + 0.0002728312846900629*t18 + 9.8136484059291957e-8*t19 +
+        0.070033661240481082*t2 + 13.931625392603068*t4 + 14.541576371081104*t5 +
+        0.33196038046122438*t6 + 0.00010363212716661231*t7 + 0.00054201351581731958*t8),
+        t30*(0.07463933237549423*t0 + 0.092491564492639775*t1 + 0.00048422806603071753*t10 +
+        0.038066577231958076*t11 + t114 + t115 + 2.4773188123615856e-7*t14 +
+        0.073950298711884095*t15 + 0.0078316178318791877*t16 + 0.00011901984089077027*t18 +
+        0.0077454128762218766*t2 + 0.45414862093764059*t3 + 0.35089244887362273*t4 +
+        0.36653505179488562*t5 + 0.036474121704204462*t6 + 0.00050188523177966695*t8 +
+        0.43471035311540694*t9), t30*(2.2116828340298042*t0 + 0.00048337126128869778*t10 +
+        0.034635886897976711*t11 + t115 + t116 + 2.475290392044304e-7*t14 +
+        0.012151547081819992*t16 + 0.00011730547294997642*t18 + 0.0068406270686490178*t2 +
+        10.530756305288645*t4 + 10.927652188099505*t5 + 0.034245343845784668*t6 +
+        0.00050145682940865707*t8), t117*(1.0174473458430027e-8*s + 9.2037252946182025e-6*t0 +
+        7.4281981605526509e-6*t2 + 7.7148503368952492e-7*t7 + 1.0171691963027773e-12),
+        -t63*(2.1482613425914657e-9*s + 7.4823409935681597e-10*t10 + t118 + t119 + t120 + t121
+        + t122 + 7.7645148250137825e-11*t19), t32*(164.59408017027777*t0 +
+        0.0024115862499517047*t10 + 10.893621650525196*t11 + t123 + 6.619108355686801e-7*t14 +
+        2.5751459894867929*t16 + 0.0054460617902605782*t18 + 2.2027135215133406*t2 +
+        774.89630785965175*t4 + 808.83582345909816*t5 + 10.508619157334555*t6 +
+        0.001383295228341743*t8), -t30*(2.9590309434923281*t0 + 0.00053201875514923486*t10 +
+        0.34504211894937612*t11 + t113 + t124 + 2.5684086506937172e-7*t14 +
+        0.076356892684837416*t16 + 0.0002727196546391805*t18 + 0.069983505353263331*t2 +
+        13.931327625020007*t4 + 14.541278603498043*t5 + 0.33172458779622054*t6 +
+        0.00052066526637355973*t8), t30*(0.070811435063035438*t0 + 0.072308244164704122*t1 +
+        0.00046256940454074236*t10 + 0.036406261377841452*t11 + t114 + t125 +
+        2.3755594305408586e-7*t14 + 0.073905383178957344*t15 + 0.0078230947855416291*t16 +
+        0.00011823370649014687*t18 + 0.0073925398118096172*t2 + 0.35928701539634302*t3 +
+        0.33288221851233162*t4 + 0.3485343779299619*t5 + 0.034811993398708833*t6 +
+        0.0004803936503391294*t8 + 0.33984874757410937*t9), t30*(2.2112425181357031*t0 +
+        0.00046175384641650037*t10 + 0.033181890225689248*t11 + t116 + t125 +
+        2.373628658466422e-7*t14 + 0.012150567212169294*t16 + 0.00011661702755590092*t18 +
+        0.006531310432610069*t2 + 10.528686820586369*t4 + 10.92558270339723*t5 +
+        0.032791138690592801*t6 + 0.0004799858712770084*t8), -t117*(2.7494982598740884e-7*s +
+        1.80823018419443*t0 + t126 + 0.16712174602979977*t2 + 0.0021716184361064565*t7 +
+        5.8301161251500652e-12), t63*(1.2313205256316938e-8*s + 1.6817746509672271e-5*t10 + t102
+        + t127 + t128 + t129 + t130 + t131 + t132 + 2.1707776128271924e-7*t19),
+        t32*(164.61003645802234*t0 + 0.0024119822174823712*t10 + 10.895594471633885*t11 + t123
+        + 6.6200457788181136e-7*t14 + 2.5751814982710729*t16 + 0.0054469958911643135*t18 +
+        2.2031316632257244*t2 + 774.9713024120512*t4 + 808.91081801149761*t5 +
+        10.510599533503729*t6 + 0.0013834932121070762*t8), t30*(0.0020187144654340926*t0 +
+        21.096237724718278*t1 - 2.0449573135208128e-5*t10 + 0.0047838476336329581*t11 +
+        20.838108962314205*t12 + t137 + 2.0713263633802011e-10*t14 + 0.053206630290020889*t15 +
+        0.00097193967057982593*t16 + 2.362008923763029e-6*t18 + 0.00092392423822173758*t2 +
+        103.58595751092361*t3 + 0.029465455832917393*t4 + 0.020212982457592538*t5 +
+        0.0043443555810677671*t6 + 4.3746412794589848e-7*t8 + 99.152317306175907*t9),
+        -t30*(0.062579572475684992*t0 + 0.07434849926380647*t1 - 2.0736237128763534e-5*t10 +
+        0.0048125222823120541*t11 + 0.093375149766656173*t12 + t137 + 1.3926710756069881e-10*t14
+        + 0.065824105708356109*t15 + 0.0011231762016908318*t16 + 2.3755859354482071e-6*t18 +
+        0.0006212070610272297*t2 + 0.46416660522302972*t3 + 0.29419439641153746*t4 +
+        0.32610667751026216*t5 + 0.0029789341456117722*t6 + 2.9413213116819588e-7*t8 +
+        0.34943794653989041*t9), t30*(31.215434190709615*t0 + 65.526192932837076*t1 +
+        0.00052486197268714311*t10 + 2.2723559869032744*t11 + 64.724429352642606*t12 +
+        8.9836383417461294e-9*t13 + 1.3816411091932052e-7*t14 + 30.99192942974868*t15 +
+        0.52984892726314449*t16 + 4.2536166390843416e-12*t17 + 0.0011360335696457837*t18 +
+        1.7967276683492259e-8*t19 + 0.46008524501452586*t2 + 321.74426196574758*t3 +
+        146.77459201540038*t4 + 153.30172409739879*t5 + 2.1919607218246253*t6 +
+        1.8973444177767825e-5*t7 + 0.00028874834051591548*t8 + 307.97310678433426*t9),
+        t34*(0.00017545892760251332*t11 + 2.1714564160668487e-7*t13 + t142 +
+        0.00095015236387933323*t5 + 1.6720899479536861e-5*t8), -t30*(t147 + t148),
+        -t43*(1407.5409809932035*t0 + 0.025126463790221351*t10 + 104.47040109527115*t11 +
+        5.1295793745427638e-7*t13 + 6.3567042824634049e-6*t14 + 1390.3186299656037*t15 +
+        24.294680185497742*t16 + 2.4287781129463844e-10*t17 + 0.052230339402750766*t18 +
+        1.0259158749085528e-6*t19 + 21.156577854588234*t2 + 6615.4426106680565*t4 +
+        6911.2550851288233*t5 + 100.76881457280826*t6 + 0.0010833671639034317*t7 +
+        0.013284619063321341*t8), -t30*(6.3354804906633434e-5*t0 + 2.1371997496419766e-5*t10 +
+        2.9997540202004467e-8*t11 + 1.124434311549252e-11*t14 + t149 +
+        1.4203380777464236e-11*t18 + 5.0155887217751469e-5*t2 + 0.00029776758306117714*t4 +
+        0.00023579266500383591*t6 + 2.3748052659920203e-8*t8), t30*(0.0038278973124587921*t0 +
+        0.020183320327935653*t1 + 2.1658661489975171e-5*t10 + 1.8124513790051099e-6*t11 +
+        7.9109871892813824e-11*t14 + t149 + 4.5248562345614465e-9*t16 +
+        8.5816826657438915e-10*t18 + 0.00035287306441225935*t2 + 0.01801023036129111*t4 +
+        9.5564963673937751e-6*t5 + 0.0016621283054956291*t6 + 1.670800494376228e-7*t8 +
+        0.094861605541297569*t9), t30*(0.00044031589410110237*t0 + 2.1617414872197415e-5*t10 +
+        2.0848290440393105e-7*t11 + 6.9345047608307162e-11*t14 + t149 +
+        9.8713496403376442e-11*t18 + 0.00030931663603894886*t2 + 0.0020694847022751811*t4 +
+        0.0014542051551918675*t6 + 1.4645674054874473e-7*t8), t34*(0.00018206800338563816*t11 +
+        2.1715540643096938e-7*t13 + t142 + 0.0009595591125260386*t5 + 1.6818494743771628e-5*t8)
+        , -t30*(0.82988999218528821*t11 + 5.1414297333938066e-6*t14 + t147 +
+        0.17120087232427382*t16 + 0.0025485117636053177*t18 + 8.9839540025645619*t5 +
+        0.010715149294880315*t8), -t43*(s*t104 + s*t105 + 0.0019803761691740012*t10 +
+        3.5772066690890327e-9*t14 + 9.3742313131263959e-11*t17 + 0.01595628774456507*t2 +
+        0.07499455239945583*t6 + 0.00041814171238378067*t7 + 7.555060485116037e-6*t8));
+    H = (t32*(0.0028407305263653453*t0 + 5.3125512253982844e-7*t10 + 0.00033146676635216617*t11
+        + 4.710551234846014e-11*t13 + 2.5627098021376042e-10*t14 + t150 +
+        7.3302752326345311e-5*t16 + 2.2303746377111808e-14*t17 + 2.6191803330246039e-7*t18 +
+        9.4211024696920279e-11*t19 + 6.7232314790861839e-5*t2 + 0.013374360376898945*t4 +
+        0.01395991331623786*t5 + 0.0003186819652427754*t6 + 9.9486842079947815e-8*t7 +
+        5.2033297518462679e-7*t8), t30*(1.5170596011279315e-7*t0 + 1.8799098474113775e-7*t1 +
+        9.842033862412958e-10*t10 + 7.4062563234194392e-8*t11 + 9.7648242845066624e-14*t13 +
+        4.6247606629227394e-13*t14 + 4.1835114975537284e-10*t15 + 3.376453709342114e-10*t16 +
+        4.6234963468308061e-17*t17 + 3.5067501531342042e-11*t18 + 1.9529648569013325e-13*t19 +
+        1.5742709098011944e-8*t2 + 8.8355762828334744e-7*t3 + 7.1319603429598116e-7*t4 +
+        7.1310702341305448e-7*t5 + 7.4134393707732647e-8*t6 + 2.0623308888878071e-10*t7 +
+        9.7674945200928257e-10*t8 + 8.8355762828334744e-7*t9), t32*(0.002840669705752635*t0 +
+        5.1073800494326546e-7*t10 + 0.00033124043419140108*t11 + 4.5043181459572332e-11*t13 +
+        2.4656723046659685e-10*t14 + t150 + 7.330261697744392e-5*t16 +
+        2.1327263948661142e-14*t17 + 2.6181086845361328e-7*t18 + 9.0086362919144665e-11*t19 +
+        6.7184165139132798e-5*t2 + 0.013374074520019206*t4 + 0.013959627459358121*t5 +
+        0.00031845560428437172*t6 + 9.5131199242616766e-8*t7 + 4.9983865571861734e-7*t8),
+        -t30*(0.0034098317403290723*t0 + 0.036914463831460167*t1 + 4.7234648377932296e-8*t10 +
+        0.00020847536986621982*t11 + 0.00043295307157174861*t12 + 5.5969114801440626e-13*t13 +
+        1.2497719363064038e-11*t14 + 8.219228109974682e-5*t15 + t151 + 7.5964430013545352e-6*t16
+        + 2.6500527841591206e-16*t17 + 9.8709928913929841e-8*t18 + 1.1193822960288125e-12*t19 +
+        4.4012950255593891e-5*t2 + 0.91439688715953307*t27 + 0.17359009768266528*t3 +
+        0.016061166058174917*t4 + 0.016043687618860778*t5 + 0.00021008987353114836*t6 +
+        1.182067704606426e-9*t7 + 2.6395183294791249e-8*t8 + 0.17368221535746778*t9),
+        -t32*(1.9379658868167289e-6*t0 + 0.020252388215729547*t1 - 1.9631590209799803e-8*t10 +
+        4.5924937282876397e-6*t11 + 0.020004584603821637*t12 + 1.9884733088449931e-13*t14 +
+        5.1078365078420054e-5*t15 - t152 - t153 - t154 - t155 + 9.3306208375663289e-7*t16 +
+        2.2675285668125079e-9*t18 + 8.8696726869286808e-7*t2 + 0.099442519210486666*t3 +
+        2.8286837599600697e-5*t4 + 1.9404463159288837e-5*t5 + 4.1705813578250564e-6*t6 +
+        4.1996556282806254e-10*t8 + 0.095186224613928871*t9), t30*(s*t107 + s*t108 +
+        0.0034098484717570954*t0 + 0.036914459684600209*t1 + 4.8216976917910966e-8*t10 +
+        1.6052063500355387e-6*t11 + 9.870256436667494e-12*t14 + 4.3188743812696965e-8*t15 + t151
+        + 7.975405800114242e-9*t16 + 3.1124024188422012e-16*t17 + 7.600408854334937e-10*t18 +
+        4.402671312703857e-5*t2 + 9.121462693241599e-5*t3 + 0.016061244691959674*t4 +
+        1.6844057049841279e-5*t5 + 0.00021015457487109368*t6 + 1.3883007934952067e-9*t7 +
+        2.0845981594241747e-8*t8 + 0.17368219586722598*t9), t32*(6.0820612710368097e-8*t0 +
+        2.0517117596562975e-8*t10 + 2.8797638593924288e-11*t11 + 1.079456939087282e-14*t14 +
+        t152 + t153 + t154 + t155 + 1.3635245546365667e-14*t18 + 4.814965172904141e-8*t2 +
+        2.8585687973873006e-7*t4 + 2.2636095840368248e-7*t6 + 2.2798130553523395e-11*t8),
+        -t30*(0.00015960810195968003*t0 + 0.0017278769293052341*t1 + 2.2109703772805188e-9*t10
+        + 0.00022637952512584559*t11 + 2.6198309055993485e-14*t13 + 3.9637209823448527e-12*t14
+        + 0.0036196097413353008*t15 + 5.418016242543602e-5*t16 + 1.2404502393936309e-17*t17 +
+        1.1320910035857907e-7*t18 + 5.2396618111986969e-14*t19 + 2.060166749274063e-6*t2 +
+        0.0091067141319645666*t25 + 0.042801556420233463*t26 + t29 + 0.18974542042532452*t3 +
+        0.00075179432630264125*t4 + 0.01752809475849936*t5 + 9.8339277575347627e-6*t6 +
+        5.5330828726258239e-11*t7 + 8.0659525401433834e-9*t8 + 0.0081296453500565365*t9));
+    K = (-t30*(8.9230324078928972*t0 + 233.45985528603016*t1 + 0.00057946473296021231*t10 +
+        0.46957822317168097*t11 + 234.78758464000576*t12 + 4.9334821732613011e-8*t13 +
+        2.7386101677342875e-7*t14 + 9.3802870056839081*t15 + 0.11530095085291465*t16 +
+        2.3359290593093282e-11*t17 + 0.00033470740652762949*t18 + 9.8669643465226021e-8*t19 +
+        0.09477342179036426*t2 + 1725.7621542114583*t25 + 8111.082124793854*t26 +
+        8473.7727889106524*t27 + 1704.6461213489523*t28 + 1147.1430491149191*t3 +
+        42.159331725511418*t4 + 43.924090064889912*t5 + 0.45388492371006515*t6 +
+        0.00010419514349927868*t7 + 0.00055649271056444628*t8 + 1098.8955643085572*t9), t157,
+        t159, t160, t157, -t30*(82.54385246019295*t0 + 1030.503337563307*t1 +
+        0.0015773068921422472*t10 + 4.9654892845950782*t11 + 229.23378693325795*t12 +
+        5.9233185943371451e-8*t13 + 5.3324094500528952e-7*t14 + 9.7768431766661905*t15 + t156 +
+        0.26128177776948289*t16 + 2.8046016071672088e-11*t17 + 0.0024611046624173656*t18 +
+        1.184663718867429e-7*t19 + 1.0447373325248269*t2 + 5926.4906913420155*t25 +
+        27854.506249307473*t26 + 28200.50430642038*t27 + 4892.0691200066835*t3 +
+        388.93196199620545*t4 + 390.02675574345044*t5 + 4.9884319898176266*t6 +
+        0.0001251004887124005*t7 + 0.0011044222351982181*t8 + 4848.9778936416166*t9), t162, t164
+        , t159, t162, -t30*(1784.0037911859719*t0 + 19060.86374567046*t1 +
+        0.022077933380748637*t10 + 3.1070576083441028*t11 + 98.637452262485474*t12 +
+        3.4255956255833226e-7*t13 + 5.2797233465964033e-6*t14 + 32.939682493841457*t15 +
+        0.70217933154574204*t16 + 1.6219676257496793e-10*t17 + 0.0036869204963519039*t18 +
+        6.8511912511666452e-7*t19 + 23.091058206434406*t2 + 101407.5409809932*t25 +
+        26732.174128177784*t26 + 6911.2550851288233*t27 + 1390.3186299656037*t28 +
+        474.02731451472661*t3 + 517.64014885754316*t4 + 162.62506739510105*t5 +
+        8.4070799916230581*t6 + 0.00072348579612319773*t7 + 0.01100417114421851*t8 +
+        4320.7434603883137*t9), t165, t160, t164, t165, -t30*(1756.2972550435776*t0 +
+        19012.753382168105*t1 + 0.021624278713949489*t10 + 1.0578840928065359*t11 +
+        48.188468295927903*t12 + 3.3640772325909306e-7*t13 + 5.1552641546684683e-6*t14 +
+        5.449351976640268*t15 + 0.22538931056804555*t16 + 1.5928395987646452e-10*t17 +
+        0.0026624853409977046*t18 + 6.7281544651818613e-7*t19 + 22.676484170501192*t2 +
+        100203.65924331484*t25 + 21073.929961089494*t26 + 1000.0*t27 + 201.16731517509728*t28 +
+        237.18602294861186*t3 + 387.37386993194272*t4 + 26.529527289388943*t5 +
+        6.43234477260211*t6 + 0.00071049311152320455*t7 + 0.010744062166437832*t8 +
+        4093.4847124029258*t9));
+    Hdc = (0, 1.0/7.0, 0, -235.0/287.0, 0, 276.0/287.0, 0, -11.0/287.0);
+    Kdc = (-505230.0/7.0, -480500.0/7.0, -22000.0/7.0, -22000.0/7.0, -480500.0/7.0,
+        -24870500.0/287.0, 5170000.0/287.0, 5170000.0/287.0, -22000.0/7.0, 5170000.0/287.0,
+        -143832000.0/287.0, -140962000.0/287.0, -22000.0/7.0, 5170000.0/287.0,
+        -140962000.0/287.0, -141249000.0/287.0);
+    X0u = ((3.0/3125.0)*s, -t166, 0, (282.0/4375.0)*s, 0, t166, 0, t167, 0, -t167, 0, 0);
+    X0i = ((2412.0/35.0)*s, (11532.0/175.0)*s, t168, t168, -1109952.0/35.0*s, -212064.0/7.0*s,
+        t169, t169, -11808.0/175.0*s, -2256.0/35.0*s, -2208.0/175.0*s, -t168, -t170, t171, t172
+        , t172, t170, -t171, t173, t173, 1, 1, 0, 0);
+    // the operating point, the input at 0, the capacitors open and the inductor shorted
+    V0 = (0, vcc) : _dkMatvec(4, 2, fromList(2, Hdc)) : newton(4, Kdc, Q, 40);
+    X0 = (0, vcc), (V0 : Q.i) : _dkMatvec(6, 6, _dkHcat(2, fromList(2, X0u), fromList(4, X0i)));
+};
+
 //---------------------------------`(dk.)triodeStage_ui`----------------------------------
 // `triodeStage` with a 12AX7, a supply of 250 V, 100 kOhm on the plate and 1.5 kOhm with
 // 22 uF on the cathode, and its controls: the drive before the stage and the level after
@@ -1606,7 +2421,8 @@ with {
 // collector of Q2 at -4.45 V) and its controls: the input level, the fuzz and the volume,
 // the position of the wiper of the volume potentiometer with an audio taper. The input
 // level and the volume are smoothed; the fuzz is not, so that the coefficients and the
-// operating point are computed once per block.
+// operating point are computed once per block: recomputed at every sample, the operating
+// point, a Newton solution of the circuit at rest, triples the cost.
 //
 // #### Usage
 //
@@ -1628,4 +2444,34 @@ with {
     input = hslider("[0]Input [unit:dB]", -20, -40, 0, 0.1) : ba.db2linear : si.smoo;
     fuzz = hslider("[1]Fuzz", 1, 0, 1, 0.01);
     volume = hslider("[2]Volume [unit:dB]", 0, -40, 12, 0.1) : ba.db2linear : si.smoo;
+};
+
+//---------------------------------`(dk.)wahPedal_ui`-------------------------------------
+// `wahPedal` with the transistors of the article (`Is = 20.3e-15` A, `Bf = 1430`,
+// `Br = 4`) and its controls: the input level, the pedal and the output level, all
+// smoothed. The pedal is smoothed around its default value, so that a pedal that does
+// not move gives the coefficients of that value from the first sample; the coefficients
+// are then recomputed every sample. Up to 12 dB of input on a signal of 1 V, the input of
+// the circuit stays within the 5 V where its iterations were measured.
+//
+// #### Usage
+//
+// ```
+// _ : wahPedal_ui : _
+// ```
+//
+// #### Test
+// ```
+// dk = library("dkmodels.lib");
+// os = library("oscillators.lib");
+// wahPedal_ui_test = os.tosc(110) : dk.wahPedal_ui;
+// ```
+//----------------------------------------------------------------------------------------
+declare wahPedal_ui author "GRAME";
+declare wahPedal_ui license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+wahPedal_ui = *(input) : wahPedal(npn(20.3e-15, 0.026, 1430, 4), npn(20.3e-15, 0.026, 1430, 4), pedal) : *(level)
+with {
+    input = hslider("[0]Input [unit:dB]", -12, -40, 12, 0.1) : ba.db2linear : si.smoo;
+    pedal = 0.5 + si.smoo(hslider("[1]Pedal", 0.5, 0, 1, 0.01) - 0.5);
+    level = hslider("[2]Level [unit:dB]", -12, -40, 12, 0.1) : ba.db2linear : si.smoo;
 };

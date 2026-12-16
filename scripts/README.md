@@ -1024,18 +1024,19 @@ package: `julia -e 'using Pkg; Pkg.add("ACME")'`). The cases are
 `dk.diodeClipper`, `dk.diodeClipperSingle`, `dk.diodeClipper2`, the RC clipper
 with `dk.diodeAntiparallel(Is, Vt, 2, 1)` through `dk.modelv`, the RC clipper
 written with `dk.model`, the current form of the state equation, and
-`dk.tubeScreamerClip`, `dk.triodeStage` and `dk.fuzzFace` with the values of
-their `_ui` variants. Each one is rendered by faustprobe in `-double` and
+`dk.tubeScreamerClip`, `dk.triodeStage`, `dk.fuzzFace` and `dk.wahPedal` with
+the values of their `_ui` variants. Each one is rendered by faustprobe in `-double` and
 `-single` at the six rates of `check-precision`, on sines of 0.2 to 50 V, a
 square and a noise of 10 V (0.1 s each, rounded to single precision so that
 both builds and the reference see the same input), scaled by 0.1 for the Tube
-Screamer and the triode, and by 0.01 for the Fuzz Face, which saturates from
+Screamer and the triode, by 0.01 for the Fuzz Face, which saturates from
 0.01 V (a noise of 1 V at 192 kHz would drive about an ampere through its input
-capacitor, where ACME's absolute tolerance is out of reach). Keys:
+capacitor, where ACME's absolute tolerance is out of reach), and by 0.02 for the
+wah pedal (up to 1 V, a guitar's levels). Keys:
 
 - `double`: an error above 1e-12 V in `-double`; for the ACME cases, above
-  their tolerance in `TOLS` (5e-11 V, 2e-10 V, and 2e-9 V for the Fuzz Face,
-  whose transistors ACME solves to 1e-14 A only);
+  their tolerance in `TOLS` (5e-11 V, 2e-10 V, 2e-9 V for the Fuzz Face,
+  whose transistors ACME solves to 1e-14 A only, and 1e-10 V for the wah);
 - `single`: an error above 4e-6 in `-single`, in volts for an output below
   1 V and relative to the peak above (the single diode reaches 43 V, where
   floats are 3.8e-6 V apart). Not checked for `dk.model`: the run prints how
@@ -1045,7 +1046,8 @@ capacitor, where ACME's absolute tolerance is out of reach). Keys:
   the Tube Screamer (gain 118), 1e-4 for the triode stage (a plate near
   150 V, floats 1.5e-5 V apart), 5e-4 for the Fuzz Face (a perturbation of
   its states the size of a float rounding moves its output by 2e-4 V, in
-  double precision too);
+  double precision too), 2e-5 for the wah pedal (a resonance of 21 dB,
+  9.3e-6 V measured on 1.25 V);
 - `wdf`: the `wdmodels.lib` tree of the same circuit, rendered in `-double`,
   differs from the DK output by more than 1e-7 V, sample for sample (since
   `wdmodels.lib` 2.0.4, a source in a leaf acts on the current sample). The

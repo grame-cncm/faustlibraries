@@ -12,6 +12,7 @@
 #   ts      rf cf r4 c4 Is Vt                 tubeScreamerClip
 #   triode  vb ra rk ck                       triodeStage with triode12AX7
 #   fuzz    fuzz Is1 Vt1 Bf1 Br1 Is2 Vt2 Bf2 Br2  fuzzFace with pnp(Is, Vt, Bf, Br)
+#   wah     alpha Is Vt Bf Br                 crybaby with npn(Is, Vt, Bf, Br) for both transistors
 using ACME
 
 const VT = 25e-3     # ACME's thermal voltage: an emission coefficient eta gives eta * 25 mV
@@ -85,6 +86,32 @@ function make(name, prm)
             r_k[2] ⟷ r_s[1] ⟷ c_3[1]
             r_s[2] ⟷ r_c1[2] ⟷ v_s[+]; v_s[-] ⟷ gnd
             c_3[2] ⟷ r_v[1] ⟷ j_out[+]; r_v[2] ⟷ gnd; j_out[-] ⟷ gnd
+        end
+    elseif name == "wah"
+        # Holters and Zölzer, DAFx 2011, Figure 1 and Table 1; the nodes of the paper in comments
+        a = prm[1]
+        return @circuit begin
+            j_in = voltagesource(); j_out = voltageprobe(); v_cc = voltagesource(8.15)
+            r_1 = resistor(68e3); r_2 = resistor(22e3); r_3 = resistor(390.0); r_4 = resistor(470e3)
+            r_5 = resistor(470e3); r_6 = resistor(1.5e3); r_7 = resistor(33e3); r_8 = resistor(82e3)
+            r_9 = resistor(10e3); r_10 = resistor(1e3)
+            r_a = resistor(1.0 + a*100e3); r_b = resistor(1.0 + (1.0 - a)*100e3)
+            c_1 = capacitor(10e-9); c_2 = capacitor(4.7e-6); c_3 = capacitor(10e-9)
+            c_4 = capacitor(220e-9); c_5 = capacitor(220e-9); l_1 = inductor(0.5)
+            q_1 = bjt_dk(:npn, prm[2:5]...); q_2 = bjt_dk(:npn, prm[2:5]...)
+            j_in[+] ⟷ r_1[1]; j_in[-] ⟷ gnd                                    # 1
+            r_1[2] ⟷ c_1[1]                                                     # 2
+            c_1[2] ⟷ q_1["base"] ⟷ r_6[1]                                       # 3
+            q_1["collector"] ⟷ r_2[1] ⟷ r_4[1] ⟷ r_5[1] ⟷ c_4[1]                # 4
+            q_1["emitter"] ⟷ r_3[1]; r_3[2] ⟷ gnd                               # 5
+            r_4[2] ⟷ r_7[1] ⟷ r_8[1] ⟷ c_2[1] ⟷ l_1[1]; r_8[2] ⟷ gnd; c_2[2] ⟷ gnd  # 6
+            r_6[2] ⟷ r_7[2] ⟷ l_1[2] ⟷ c_3[1]                                   # 7
+            c_4[2] ⟷ r_a[1] ⟷ j_out[+]; j_out[-] ⟷ gnd                          # 8
+            r_a[2] ⟷ r_b[1] ⟷ c_5[1]; r_b[2] ⟷ gnd                              # 9
+            c_5[2] ⟷ r_5[2] ⟷ q_2["base"]                                       # 10
+            q_2["collector"] ⟷ r_10[1]                                          # 11
+            q_2["emitter"] ⟷ r_9[1] ⟷ c_3[2]; r_9[2] ⟷ gnd                      # 12
+            r_2[2] ⟷ r_10[2] ⟷ v_cc[+]; v_cc[-] ⟷ gnd                           # 13
         end
     end
     error("unknown circuit $name")

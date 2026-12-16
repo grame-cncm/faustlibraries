@@ -368,8 +368,10 @@
 [(dk.)triode12AX7](dkmodels.md#dktriode12ax7)
 [(dk.)triodeStage](dkmodels.md#dktriodestage)
 [(dk.)fuzzFace](dkmodels.md#dkfuzzface)
+[(dk.)wahPedal](dkmodels.md#dkwahpedal)
 [(dk.)triodeStage_ui](dkmodels.md#dktriodestage_ui)
 [(dk.)fuzzFace_ui](dkmodels.md#dkfuzzface_ui)
+[(dk.)wahPedal_ui](dkmodels.md#dkwahpedal_ui)
 
 ## dx7/dx7
 

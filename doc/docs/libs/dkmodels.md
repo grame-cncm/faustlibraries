@@ -69,12 +69,12 @@ and the same Shockley laws, give the same output to 1.4e-8 V, sample for sample.
 
 The circuits with an amplifier, transistors or a triode were measured against
 `ACME.jl`, which builds the same schematic from its components and discretizes it by
-the same method: below 1e-10 V in double precision for `tubeScreamerClip` and
-`triodeStage`, 1e-9 V for `fuzzFace`, at the tolerance of ACME's solver. In single
-precision, the error is the rounding of the circuit's voltages amplified by its gain:
-9e-6 of the peak for `tubeScreamerClip`, 6e-5 V to 2.5e-6 of the peak for
-`triodeStage`, whose plate sits near 150 V, and up to 2.5e-4 V on 0.4 V for
-`fuzzFace`, which saturates from 0.01 V.
+the same method: below 1e-10 V in double precision for `tubeScreamerClip`,
+`triodeStage` and `wahPedal`, 1e-9 V for `fuzzFace`, at the tolerance of ACME's solver.
+In single precision, the error is the rounding of the circuit's voltages amplified by
+its gain: 9e-6 of the peak for `tubeScreamerClip`, 6e-5 V to 2.5e-6 of the peak for
+`triodeStage`, whose plate sits near 150 V, up to 2.5e-4 V on 0.4 V for `fuzzFace`,
+which saturates from 0.01 V, and 9.3e-6 V on 1.25 V for `wahPedal`.
 
 In single precision, with `-O3` with and without `-ffast-math`, on an Apple M5
 (`scripts/check_cpu.py`), the circuits cost 55 to 95 ns per sample, 0.3 to 0.45% of a
@@ -85,8 +85,14 @@ nonlinear ports: two and three coupled pairs cost 120 and 140 to 175 ns per samp
 linear part costs little: the second state of `diodeClipper2` adds 2 to 4 ns per
 sample. A coefficient that depends on a slider is computed once per block, so a
 potentiometer costs nothing per sample; a smoothed or modulated one is computed at
-every sample, which adds up to a quarter to the cost of `diodeClipper`. Neither method
-treats aliasing.
+every sample, which adds up to 30% to the cost of the diode circuits. In a circuit
+with a supply, a parameter that moves the operating point also recomputes it, a Newton
+solution of the circuit at rest: smoothed, the fuzz of `fuzzFace` triples its cost, the
+cathode resistor of `triodeStage` multiplies it by 7 to 8. Their `_ui` variants keep
+these parameters at block rate. The pedal of `wahPedal` does not move its operating
+point: smoothed or modulated, it adds a sixth to the cost of the wah, which, with four
+ports and 24 iterations, is 1.0 to 1.4 us per sample at block rate, 5 to 6.5% of a core.
+Neither method treats aliasing.
 
 #### References
 
@@ -122,7 +128,11 @@ environment that describes `n` ports, the voltages `v` across them and the curre
   equation, the diagonal entry of `K`;
 * `limit`: a block from `(v, w)`, an iterate and the next one that Newton's step
   proposes, to the next iterate: `w` itself, or a smaller step where an exponential
-  would overflow.
+  would overflow;
+* `dev` (`npn` and `pnp` only): from `(v0, d)`, `n` voltages and `n` deviations, to
+  `i(v0 + d) - i(v0)`, computed without the rounding of `v0 + d`. A circuit of this
+  library whose ports sit at large voltages around its operating point (`wahPedal`)
+  solves for the deviations with it.
 
 The laws of one port (`diode`, `diodePair`, `diodeAntiparallel`) also give `f(v)`, the
 current, `df(v)`, the conductance, and `init(k, p)`, a start that makes Newton
@@ -664,12 +674,13 @@ Circuits ready to use. The input is a voltage source, in V, and the output a vol
 in V: scale the audio signal to the level the circuit expects (a few volts make the
 diodes conduct, a hundredth of a volt saturates the Fuzz Face). Each circuit has a
 `_ui` variant with its controls. The diode circuits are written with `modelv` and six
-Newton iterations. The circuits with a supply (`triodeStage`, `fuzzFace`) start at
-their operating point, computed at init with the capacitors open, and their state is
-kept as a deviation from it, so that single precision keeps the digits of the signal
-rather than those of the bias. Their parameters set the operating point: one that
-changes moves it at once, without the transient of the capacitors, and one that is
-modulated recomputes it at every sample.
+Newton iterations. The circuits with a supply (`triodeStage`, `fuzzFace`, `wahPedal`)
+start at their operating point, computed at init with the capacitors open, and their
+state is kept as a deviation from it, so that single precision keeps the digits of the
+signal rather than those of the bias. Their parameters set the operating point: one
+that changes moves it at once, without the transient of the capacitors, and one that is
+modulated recomputes it at every sample. The operating point of `wahPedal` does not
+depend on its pedal, which only moves its resonance.
 
 ----
 
@@ -718,8 +729,9 @@ diodeClipper_jump_test = 10*os.tosc(110) : dk.diodeClipper(1000*pow(100, sq), 10
 
 `diodeClipper` with its controls: the drive before the circuit, the cutoff, which sets
 `r` for `c = 10 nF`, and the level after it. Silicon diodes, `Is = 1e-12` A and
-`Vt = 0.026` V. The drive and the level are smoothed; the cutoff is not, so that the
-coefficients of the circuit are computed once per block rather than at every sample.
+`Vt = 0.026` V. The drive, the cutoff and the level are smoothed, the cutoff smoothed around its default value, so that a cutoff that does not move gives the
+coefficients of that value from the first sample; they are then recomputed at every
+sample, which costs up to 30% more than at block rate.
 
 #### Usage
 
@@ -783,8 +795,10 @@ diodeClipperSingle_jump_test = 10*os.tosc(110) : dk.diodeClipperSingle(1000*pow(
 sets `r` for `c = 10 nF`, and the level after it. A silicon diode, `Is = 1e-12` A and
 `Vt = 0.026` V. The negative half-waves are not clipped: at the default drive of 20 dB,
 they reach the input level times 10, hence the level of -60 to -8 dB, -20 dB by default.
-The output is not centered. The drive and the level are smoothed; the cutoff is not, so that the
-coefficients of the circuit are computed once per block rather than at every sample.
+The output is not centered. The drive, the cutoff and the level are smoothed, the cutoff
+smoothed around its default value, so that a cutoff that does not move gives the
+coefficients of that value from the first sample; they are then recomputed at every
+sample, which costs up to 30% more than at block rate.
 
 #### Usage
 
@@ -852,9 +866,10 @@ diodeClipper2_jump_test = 10*os.tosc(110) : dk.diodeClipper2(470*pow(100, sq), 1
 `diodeClipper2` with its controls: the drive before the circuit, the cutoff, and the
 level after it. The cutoff sets `r2 = 1/(2*pi*fc*c2)` and `r1 = 0.47*r2`, with
 `c1 = 22 nF` and `c2 = 10 nF`: the two corners of the lowpass move together. Silicon
-diodes, `Is = 1e-12` A and `Vt = 0.026` V. The drive and the level are smoothed; the
-cutoff is not, so that the coefficients of the circuit are computed once per block
-rather than at every sample.
+diodes, `Is = 1e-12` A and `Vt = 0.026` V. The drive, the cutoff and the level are
+smoothed, the cutoff smoothed around its default value, so that a cutoff that does not move gives the
+coefficients of that value from the first sample; they are then recomputed at every
+sample, which costs up to 30% more than at block rate.
 
 #### Usage
 
@@ -923,8 +938,10 @@ tubeScreamerClip_jump_test = os.tosc(110) : dk.tubeScreamerClip(51e3 + 500e3*sq,
 
 `tubeScreamerClip` with its controls and the values of the pedal: the input level, the
 drive, which sets `rf` from 51 to 551 kOhm with an audio taper approximated by the
-square of the knob, and the level after the stage. The input level and the level are
-smoothed; the drive is not, so that the coefficients are computed once per block.
+square of the knob, and the level after the stage. All three are smoothed, the drive
+around its default value, so that a drive that does not move gives the coefficients of
+that value from the first sample; they are then recomputed at every sample, which costs
+up to 20% more than at block rate.
 
 #### Usage
 
@@ -1076,6 +1093,66 @@ fuzzFace_jump_test = 0.1*os.tosc(110) : dk.fuzzFace(dk.pnp(2e-7, 0.026, 70, 2), 
 
 ----
 
+### `(dk.)wahPedal`
+
+The wah-wah pedal of Holters and Zölzer (DAFx 2011), a Dunlop Crybaby without its input
+buffer and its supply filter, with the values of their Table 1 and a supply of 8.15 V:
+from the input `u`, 68 kOhm and 10 nF to the base of Q1, whose emitter has 390 Ohm to the
+ground and whose collector has 22 kOhm to the supply; from the collector of Q1, 470 kOhm
+to a node with 82 kOhm and 4.7 uF to the ground, then the inductor of 500 mH in parallel
+with 33 kOhm to a node with 1.5 kOhm back to the base of Q1; 220 nF from the collector of
+Q1 to the top of the 100 kOhm pedal potentiometer, whose wiper drives, through 220 nF,
+the base of Q2, biased by 470 kOhm from the collector of Q1; Q2 has 1 kOhm to the supply
+on its collector and 10 kOhm to the ground on its emitter, which closes the loop through
+10 nF to the inductor. The output is the voltage at the top of the potentiometer.
+
+`alpha` is the share of the potentiometer above its wiper (1 Ohm is added at each end):
+at 0 the wiper is at the top and the peak is low, at 1 it is at the ground and the peak
+is high. With the transistors of `wahPedal_ui`, the small-signal response peaks at
+414 Hz and 24 dB (Q of 22) for `alpha = 0.008`, 591 Hz and 21 dB for 0.57, 2.2 kHz and
+19 dB (Q of 3) for 0.999, the end positions the pedal reaches in the article. The
+operating point does not depend on `alpha`: the potentiometer may move every sample.
+
+The model is in current form, with four ports, the junctions of the two transistors
+(`laws((q1, q2))`), and the histories of the five capacitors and the inductor as states;
+it starts at its operating point. The coefficients are rational functions of `alpha`
+and of the sampling rate, written in scaled variables so that no term leaves the range
+of a float. The model makes 24 iterations. A transistor that leaves saturation needs
+more of them as the input grows: 6 up to 0.5 V, up to 12 at 1 V, up to 20 from 1.5 to
+5 V (measured from 44.1 to 192 kHz, with sines, squares and noises, `alpha` from 0.01
+to 0.99). Newton works on the deviations from the operating point, where the voltages
+of the circuit, tens of volts, would round the junctions' in single precision. Measured
+against `ACME.jl` from 44.1 to 192 kHz with `alpha = 0.5`, on sines, a square and a
+noise of up to 1 V: 4.5e-11 V in double precision, 9.3e-6 V in single precision on an
+output of 1.25 V (`make check-dk-claims`).
+
+#### Usage
+
+```
+_ : wahPedal(q1, q2, alpha) : _
+```
+
+Where:
+
+* `q1`, `q2`: the laws of Q1 and Q2, such as `npn(20.3e-15, 0.026, 1430, 4)` (the values
+  of the article)
+* `alpha`: the position of the pedal, from 0 (heel, low peak) to 1 (toe, high peak)
+
+#### Test
+```
+dk = library("dkmodels.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+wahPedal_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), 0.5);
+wahPedal_slider_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), hslider("wahPedal:alpha", 0.7, 0, 1, 0.01));
+wahPedal_modulated_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), tri) with { P = int(ma.SR/4); tri = 1 - abs(2*ba.period(P)/P - 1); };
+wahPedal_jump_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), sq) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+wahPedal_audio_modulated_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), tri) with { P = int(ma.SR/500); tri = 1 - abs(2*ba.period(P)/P - 1); };
+```
+
+----
+
 ### `(dk.)triodeStage_ui`
 
 `triodeStage` with a 12AX7, a supply of 250 V, 100 kOhm on the plate and 1.5 kOhm with
@@ -1105,7 +1182,8 @@ triodeStage_ui_test = os.tosc(110) : dk.triodeStage_ui;
 collector of Q2 at -4.45 V) and its controls: the input level, the fuzz and the volume,
 the position of the wiper of the volume potentiometer with an audio taper. The input
 level and the volume are smoothed; the fuzz is not, so that the coefficients and the
-operating point are computed once per block.
+operating point are computed once per block: recomputed at every sample, the operating
+point, a Newton solution of the circuit at rest, triples the cost.
 
 #### Usage
 
@@ -1118,4 +1196,28 @@ _ : fuzzFace_ui : _
 dk = library("dkmodels.lib");
 os = library("oscillators.lib");
 fuzzFace_ui_test = os.tosc(110) : dk.fuzzFace_ui;
+```
+
+----
+
+### `(dk.)wahPedal_ui`
+
+`wahPedal` with the transistors of the article (`Is = 20.3e-15` A, `Bf = 1430`,
+`Br = 4`) and its controls: the input level, the pedal and the output level, all
+smoothed. The pedal is smoothed around its default value, so that a pedal that does
+not move gives the coefficients of that value from the first sample; the coefficients
+are then recomputed every sample. Up to 12 dB of input on a signal of 1 V, the input of
+the circuit stays within the 5 V where its iterations were measured.
+
+#### Usage
+
+```
+_ : wahPedal_ui : _
+```
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+wahPedal_ui_test = os.tosc(110) : dk.wahPedal_ui;
 ```
