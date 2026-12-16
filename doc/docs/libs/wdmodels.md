@@ -66,7 +66,11 @@ Second, the declared components and interconnection/structural adaptors (i.e. se
 into the connection tree which is produced from performing WD analysis on the modeled circuit. 
 For example, to produce our first order RC lowpass circuit model, the following tree is declared: 
 
-`tree_lowpass = vs1 : wd.series : (r1, c1);`
+`tree_lowpass = vs1 : wd.series2Port : wd.series : (r1, c1);`
+
+The voltages of the three ports of `wd.series` add up to zero, so that without `wd.series2Port`, which inverts
+the polarity, the capacitor would carry the opposite of the lowpassed input: -1 V for a constant input of 1 V.
+See [Port Orientation](#port-orientation).
 
 For more information on how to represent trees in Faust, see [Trees in Faust](#trees-in-faust). 
 
@@ -98,6 +102,12 @@ The model's feed-forward terms are generated using `builddown` and the model's f
 using `buildup`. Thus, the most common model implementation (the method used by `buildtree`) is:
 
 `builddown(connection_tree)~buildup(connection_tree) : buildout(connection_tree)`
+
+The one-sample delay of `~` applies to what `buildup` receives: the outputs of `builddown` at the previous sample,
+among them the states of the reactive elements. `buildup` itself computes the upward waves at the current sample.
+A source in a leaf (`resVoltage`, `resVoltage_Vout`, `resCurrent`) acts on the same sample as a source at the root
+because its upward case returns its current wave (see [Second case](#second-case)). Up to version 2.0.3
+of this library, it returned what its first case output at the previous sample, and these sources acted one sample late.
 
 Since the `~` operator in Faust will leave feedback terms hanging as outputs, `buildout` is a function provided for convenience. 
 It automatically truncates the hanging outputs by identifying leaf components which have an intended output 
@@ -217,6 +227,9 @@ These values/waves are used to calculate the downward going waves coming from th
 outputs : `(b0)`
 this function takes any number of port resistances and any number of upward going waves as inputs.
 These values/waves are used to calculate the upward going wave coming from this adaptor.
+A leaf instead takes what its first case output at the previous sample. A reactive element returns
+this input, its state (`capacitor`: `_`); an element whose reflected wave does not depend on the past
+ignores it and returns the wave of the current sample (`resVoltage`: `!, ein`).
 
 ##### Third case  
 
@@ -232,6 +245,19 @@ An unadapted adaptor MUST be used as the root of the WD connection tree.
 Unadapted adaptors can ONLY be used as a root of the WD connection tree. 
 While unadapted adaptors contain all three cases, the second and third are purely structural. 
 Only the first case should contain computational information. 
+
+### Port Orientation
+
+Every port has a voltage `v = (a + b)/2` and a current `i = (a - b)/(2*R)`, oriented in the same way for every adaptor.
+A parallel adaptor (`parallel`, `parallel2Port`, `u_parallel2Port`) gives all its ports the same voltage,
+and their currents add up to zero. A series adaptor (`series`, `series2Port`, `u_series2Port`) gives them the same current,
+and their voltages add up to zero: `v0 + v1 + v2 = 0` for `series`. `parallelCurrent` and `seriesVoltage` add their
+source to these sums.
+
+Seen from its parent, a series adaptor therefore inverts the polarity: in `vs : series : (r, c)`, the voltages
+of `r` and `c` add up to the opposite of the voltage of `vs`. This is the convention of K. Werner's thesis and of
+chowdsp_wdf. `series2Port` (`v1 = -v0`, `i1 = i0`) is the polarity inverter: in `vs : series2Port : series : (r, c)`,
+the voltages of `r` and `c` add up to the voltage of `vs`. Negating the source, `u_voltage(i, 0 - x)`, does the same.
 
 ### How the Build Functions Work
 
@@ -1444,6 +1470,7 @@ Unadapted 2-port series connection.
 
 An unadapted adaptor implementing a 2-port series connection between adaptors for Wave Digital Filter connection trees.
 Elements connected to this adaptor will behave as if connected in series in circuit.
+Its two ports carry the same current and opposite voltages (`v0 + v1 = 0`): see [Port Orientation](#port-orientation).
 
 #### Usage
 
@@ -1485,6 +1512,9 @@ Adapted 2-port series connection.
 
 An adaptor implementing a 2-port series connection between adaptors for Wave Digital Filter connection trees.
 Elements connected to this adaptor will behave as if connected in series in circuit.
+Its two ports carry the same current and opposite voltages (`v1 = -v0`, `i1 = i0`): it is the polarity inverter,
+the `PolarityInverter` of chowdsp_wdf. Placed between a parent and a series adaptor, it gives the children of the series
+adaptor voltages that add up to the voltage of the parent, instead of its opposite: see [Port Orientation](#port-orientation).
 
 #### Usage
 
@@ -1512,6 +1542,15 @@ with {
   connector(i) = wd.series2Port(i);
   load(i) = wd.resistor_Vout(i, 2200);
 };
+
+series2Port_inverter_test = wd.buildtree(vsrc : (inverter : (junction : (res, cap))))
+with {
+  vsrc(i) = wd.u_voltage(i, os.tosc(110));
+  inverter(i) = wd.series2Port(i);
+  junction(i) = wd.series(i);
+  res(i) = wd.resistor(i, 4700);
+  cap(i) = wd.capacitor_Vout(i, 47e-9);
+};
 ```
 
 #### References
@@ -1526,6 +1565,8 @@ Adapted 2-port parallel connection + ideal current source.
 
 An adaptor implementing a 2-port parallel connection and internal idealized current source between adaptors for Wave Digital Filter connection trees.
 This adaptor connects the two connected elements and an additional ideal current source in parallel.
+Its two ports have the same voltage, and their currents add up with `jin` to zero (`i0 + i1 + jin = 0`):
+see [Port Orientation](#port-orientation).
 
 #### Usage
 
@@ -1568,6 +1609,8 @@ Adapted 2-port series connection + ideal voltage source.
 
 An adaptor implementing a 2-port series connection and internal ideal voltage source between adaptors for Wave Digital Filter connection trees.
 This adaptor connects the two connected adaptors and an additional ideal voltage source in series.
+Its two ports carry the same current, and their voltages add up with `vin` to zero (`v0 + v1 + vin = 0`):
+see [Port Orientation](#port-orientation).
 
 #### Usage
 
@@ -1819,6 +1862,9 @@ Adapted 3-port series connection.
 
 An adaptor implementing a 3-port series connection between adaptors for Wave Digital Filter connection trees.
 This adaptor is used to connect adaptors simulating components connected in series in the circuit.
+Its three ports carry the same current, and their voltages add up to zero (`v0 + v1 + v2 = 0`): the voltages
+of the two children add up to the opposite of the voltage of the parent port. `series2Port` placed above it
+restores the sign: see [Port Orientation](#port-orientation).
 
 #### Usage
 
@@ -2273,6 +2319,9 @@ Where:
 
 The outputs are those of the output adaptors of the tree (`_Vout`, `_Iout`), one each.
 
+Sources in leaves (`resVoltage`, `resVoltage_Vout`, `resCurrent`) act on the current sample, as a source at the root does;
+up to version 2.0.3 of this library they acted one sample late. See [Manual model building](#manual-model-building).
+
 #### Test
 ```
 wd = library("wdmodels.lib");
@@ -2285,5 +2334,12 @@ with {
   res_leaf(i) = wd.resistor(i, 1200);
   probe(i) = wd.resistor_Vout(i, 1800);
   tree = vsrc : (branch : (res_leaf, probe));
+};
+
+buildtree_leafSource_test = wd.buildtree(root : (source, load)), 0.3 * os.tosc(190)
+with {
+  root(i) = wd.u_parallel2Port(i);
+  source(i) = wd.resVoltage(i, 1200, 0.5 * os.tosc(190));
+  load(i) = wd.resistor_Vout(i, 1800);
 };
 ```

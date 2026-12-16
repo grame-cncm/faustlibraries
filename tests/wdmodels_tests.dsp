@@ -215,6 +215,15 @@ with {
   load(i) = wd.resistor_Vout(i, 2200);
 };
 
+series2Port_inverter_test = wd.buildtree(vsrc : (inverter : (junction : (res, cap))))
+with {
+  vsrc(i) = wd.u_voltage(i, os.tosc(110));
+  inverter(i) = wd.series2Port(i);
+  junction(i) = wd.series(i);
+  res(i) = wd.resistor(i, 4700);
+  cap(i) = wd.capacitor_Vout(i, 47e-9);
+};
+
 parallelCurrent_test = wd.buildtree(vsrc : (connector : load))
 with {
   vsrc(i) = wd.u_voltage(i, os.tosc(240));
@@ -356,4 +365,11 @@ with {
   res_leaf(i) = wd.resistor(i, 1200);
   probe(i) = wd.resistor_Vout(i, 1800);
   tree = vsrc : (branch : (res_leaf, probe));
+};
+
+buildtree_leafSource_test = wd.buildtree(root : (source, load)), 0.3 * os.tosc(190)
+with {
+  root(i) = wd.u_parallel2Port(i);
+  source(i) = wd.resVoltage(i, 1200, 0.5 * os.tosc(190));
+  load(i) = wd.resistor_Vout(i, 1800);
 };
