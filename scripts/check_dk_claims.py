@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Measure the circuits of dkmodels.lib against independent references.
 
-The doc blocks of dkmodels.lib state how accurate its circuits are: with six
-Newton iterations, the error stays below 1e-12 V in double precision and at
-the level of the rounding of the voltages of the circuit in single
-precision, from 44.1 to 192 kHz, and the same circuits built with
-wdmodels.lib give the same output.
+The doc blocks of dkmodels.lib state how accurate its circuits are, from 44.1
+to 192 kHz: in double precision, below 1e-12 V for the diode clippers and at
+the tolerance of the reference for the others; in single precision, at the
+level of the rounding of the voltages of the circuit, amplified by its gain;
+and the diode clippers built with wdmodels.lib give the same output.
 `make check` cannot see it: its references are made by the code they test.
-Here the references are computed in Python, in double precision, by methods
-that share nothing with the library's solver:
+Here the references are computed in double precision by programs that share
+nothing with the library's solver:
 
 - the RC clippers (`dk.diodeClipper`, `dk.diodeClipperSingle`, and the RC
   clipper with `dk.diodeAntiparallel(Is, Vt, 2, 1)` through `dk.modelv`, and
@@ -16,16 +16,29 @@ that share nothing with the library's solver:
   `g v + f(v) = gr u + h` at each sample, the history current of the
   capacitor `h` updated by the trapezoidal rule, `h' = 2 gc v - h`;
 - `dk.diodeClipper2`: the voltage of the first node eliminated, Brent's
-  method on the scalar equation of the second one (scipy.optimize.brentq).
+  method on the scalar equation of the second one (scipy.optimize.brentq);
+- `dk.tubeScreamerClip`, `dk.triodeStage` and `dk.fuzzFace`, with the
+  parameters of their `_ui` variants: ACME.jl, which builds the same schematic
+  from its components and discretizes it by the same method
+  (scripts/dk_acme_reference.jl), its solver's residual below 1e-16 A (1e-14 A
+  for the Fuzz Face: ACME warns that it does not reach 1e-16 on the
+  transistors). Skipped, and said so, when julia or its ACME package is
+  missing.
 
 Each circuit is rendered by faustprobe in double and in single precision at
 the six rates of `make check-precision`, with six inputs of 0.1 s: sines of
 0.2, 2, 10 and 50 V at 1 kHz, a square of 10 V at 1 kHz and a uniform noise of
-10 V. The inputs are rounded to single precision first, so that both builds
+10 V, times 0.1 for the Tube Screamer and the triode and 0.01 for the Fuzz
+Face (it saturates from 0.01 V, and a noise of 1 V at 192 kHz drives about an
+ampere through its input capacitor, where ACME's absolute tolerance is out of
+reach). The inputs are rounded to single precision first, so that both builds
 and the reference see the same input. The error of a render is the largest
 difference with the reference. Keys:
 
-- `double`: an error above DOUBLE_TOL (1e-12 V) in double precision;
+- `double`: an error above DOUBLE_TOL (1e-12 V) in double precision, or
+  above the tolerance of the case in TOLS for the circuits measured against
+  ACME, whose own error is of the order of 1e-11 V (1e-9 V for the Fuzz Face,
+  at 1e-14 A);
 - `single`: an error above SINGLE_TOL (4e-6) in single precision, divided by
   the larger of 1 V and the peak of the reference: in volts for an output
   below 1 V, relative above (the output of the single diode reaches 43 V,
@@ -34,7 +47,15 @@ difference with the reference. Keys:
   reaches 31 V under the 50 V sine (floats 1.9e-6 V apart), and 2.0e-6 of
   the peak for `dk.diodeClipperSingle`; the other circuits stay below 9e-7.
   Not checked for `dk.model`, whose form of the state equation loses digits
-  in single precision: the doc of `dk.modelv` gives the ratio, printed here;
+  in single precision: the doc of `dk.modelv` gives the ratio, printed here.
+  The circuits measured against ACME have their own tolerance (TOLS): 2e-5
+  for the Tube Screamer, whose gain of 118 amplifies the rounding of its
+  input (8.7e-6 measured); 1e-4 for the triode stage, whose plate sits near
+  150 V, where floats are 1.5e-5 V apart (5.8e-5 V measured on its smallest
+  output, 2.5e-6 of the peak at 135 V); 5e-4 for the Fuzz Face, whose gain
+  makes it sensitive to the rounding of its states (2.5e-4 V measured on an
+  output of 0.4 V; in double precision, a perturbation of the states of the
+  size of a float rounding moves its output by as much);
 - `wdf`: the same circuit built with wdmodels.lib, rendered in double
   precision, differs from the DK output by more than WDF_TOL (1e-7, relative
   above 1 V, as above), sample for sample: since wdmodels.lib 2.0.4, a
@@ -56,8 +77,8 @@ Usage:
 
 It needs numpy, scipy and faustprobe, the offline probe of faust-rs
 (crates/cranelift-ffi): --faustprobe, $FAUSTPROBE, or `faustprobe` in PATH.
-About a minute on ten cores, mostly the Python references. The script only
-measures: it never edits a library.
+About 25 s on ten cores, mostly the Python references and ACME. The script
+only measures: it never edits a library.
 """
 
 from __future__ import annotations
@@ -115,6 +136,16 @@ CLIPPER_V = ("dk.modelv(1, 1, 1, 1, -1, 0, 2*gc, 0, 0, 1, 1/g, gr/g, 0 - 1/g, {l
 CLIPPER_I = ("dk.model(1, 1, 1, 1, 2*gc/g - 1, 2*gc*gr/g, 0 - 2*gc/g, 1/g, gr/g, 0 - 1/g, 1/g, gr/g, 0 - 1/g, {law}, 6)"
              " with {{ gr = 1/10000; gc = 2*10e-9*ma.SR; g = gr + gc; }}")
 
+# The circuits with an amplifier, transistors or a triode: ACME.jl simulates the same schematic
+# (scripts/dk_acme_reference.jl). circuit, its parameters, the tolerance of ACME's solver.
+PNP = "dk.pnp({}, 0.026, {}, 2)"
+ACME = {
+    "dk.tubeScreamerClip": ("ts", (551e3, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453), 1e-16),
+    "dk.triodeStage": ("triode", (250, 100e3, 1.5e3, 22e-6), 1e-16),
+    # 1e-16 A is below what ACME reaches on the transistors' currents: it warns that it does
+    # not converge
+    "dk.fuzzFace": ("fuzz", (1.0, 2e-7, 0.026, 70, 2, 2e-7, 0.026, 120, 2), 1e-14),
+}
 # case -> the DK expression, the WDF program (None: no WDF counterpart), the reference
 CASES = {
     "dk.diodeClipper": ("dk.diodeClipper(10000, 10e-9, 1e-12, 0.026)",
@@ -126,8 +157,22 @@ CASES = {
                              CLIPPER_WD.format(law="wd.u_diodeAntiparallel(i, 1e-12, 0.026, 2, 1)"),
                              ("clipper", "anti21")),
     "dk.model": (CLIPPER_I.format(law="dk.diodePair(1e-12, 0.026)"), None, ("clipper", "pair")),
+    "dk.tubeScreamerClip": ("dk.tubeScreamerClip(551e3, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453)", None, ("acme", None)),
+    "dk.triodeStage": ("dk.triodeStage(dk.triode12AX7, 250, 100e3, 1.5e3, 22e-6)", None, ("acme", None)),
+    "dk.fuzzFace": (f"dk.fuzzFace({PNP.format('2e-7', 70)}, {PNP.format('2e-7', 120)}, 1)", None, ("acme", None)),
 }
 NO_SINGLE = {"dk.model"}
+# The amplitude of the signals for a case (the diode clippers take SIGNALS as they are).
+SCALE = {c: 0.1 for c in ACME}
+# The Fuzz Face saturates from 0.01 V; a noise of 1 V at 192 kHz drives about an ampere through
+# its input capacitor, where ACME's absolute tolerance is out of reach
+SCALE["dk.fuzzFace"] = 0.01
+# Tolerances other than DOUBLE_TOL and SINGLE_TOL, with their reason in the docstring.
+TOLS = {
+    "dk.tubeScreamerClip": {"double": 5e-11, "single": 2e-5},
+    "dk.triodeStage": {"double": 2e-10, "single": 1e-4},
+    "dk.fuzzFace": {"double": 2e-9, "single": 5e-4},
+}
 
 
 def law(name: str):
@@ -142,19 +187,19 @@ def law(name: str):
     raise ValueError(name)
 
 
-def signals(sr: int) -> np.ndarray:
-    """The inputs, frames x signals, rounded to single precision."""
+def signals(sr: int, scale: float = 1.0) -> np.ndarray:
+    """The inputs, frames x signals, times scale, rounded to single precision."""
     n = int(round(SECONDS * sr))
     t = np.arange(n) / sr
     rng = np.random.default_rng(1)
     cols = []
     for _, kind, amp in SIGNALS:
         if kind == "sine":
-            cols.append(amp * np.sin(2 * np.pi * 1000 * t))
+            cols.append(scale * amp * np.sin(2 * np.pi * 1000 * t))
         elif kind == "square":
-            cols.append(amp * np.sign(np.sin(2 * np.pi * 1000 * t + 1e-9)))
+            cols.append(scale * amp * np.sign(np.sin(2 * np.pi * 1000 * t + 1e-9)))
         else:
-            cols.append(amp * rng.uniform(-1, 1, n))
+            cols.append(scale * amp * rng.uniform(-1, 1, n))
     return np.stack(cols, axis=1).astype(np.float32).astype(np.float64)
 
 
@@ -207,6 +252,30 @@ def reference(job):
     return job, (ref_clipper if kind == "clipper" else ref_clipper2)(u, sr, lawname)
 
 
+def acme_available() -> str | None:
+    """Why ACME.jl cannot run, or None."""
+    if not shutil.which("julia"):
+        return "julia not found"
+    r = subprocess.run(["julia", "--startup-file=no", "-e", "using ACME"], capture_output=True, text=True)
+    return None if r.returncode == 0 else "the Julia package ACME is not installed (julia -e 'using Pkg; Pkg.add(\"ACME\")')"
+
+
+def ref_acme(case: str, sr: int, tmp: Path) -> dict:
+    """All the signals of a case at a rate, simulated by ACME.jl."""
+    circuit, params, tol = ACME[case]
+    u = signals(sr, SCALE[case])
+    tag = f"{case.replace('.', '_')}-{sr}"
+    inp, out = tmp / f"{tag}-acme-in.f64", tmp / f"{tag}-acme-out.f64"
+    u.astype("<f8").tofile(inp)
+    r = subprocess.run(["julia", "--startup-file=no", str(REPO / "scripts" / "dk_acme_reference.jl"), circuit, str(sr),
+                        str(u.shape[1]), repr(tol), str(inp), str(out)] + [repr(float(x)) for x in params],
+                       capture_output=True, text=True, timeout=1800)
+    if r.returncode or "Failed to converge" in r.stderr:
+        raise RuntimeError(f"ACME failed on {tag}:\n{r.stderr[-2000:]}")
+    y = np.fromfile(out).reshape(-1, u.shape[1])
+    return {(case, sr, k): y[:, k] for k in range(u.shape[1])}
+
+
 def write_wav(path: Path, data: np.ndarray, sr: int) -> None:
     """A WAV file of 64-bit floats, one channel per signal (faustprobe's `--in file:`)."""
     data = np.ascontiguousarray(data, dtype="<f8")
@@ -217,8 +286,12 @@ def write_wav(path: Path, data: np.ndarray, sr: int) -> None:
                      + b"data" + struct.pack("<I", size) + data.tobytes())
 
 
-def render(faustprobe: str, program: str, sr: int, precision: str, tmp: Path, tag: str) -> np.ndarray:
-    dsp, out, wav = tmp / f"{tag}.dsp", tmp / f"{tag}.npy", tmp / f"in-{sr}.wav"
+def wav_name(sr: int, scale: float = 1.0) -> str:
+    return f"in-{sr}.wav" if scale == 1.0 else f"in-{sr}-{scale:g}.wav"
+
+
+def render(faustprobe: str, program: str, sr: int, precision: str, tmp: Path, tag: str, scale: float = 1.0) -> np.ndarray:
+    dsp, out, wav = tmp / f"{tag}.dsp", tmp / f"{tag}.npy", tmp / wav_name(sr, scale)
     dsp.write_text(program)
     r = subprocess.run([faustprobe, f"--{precision}", "-I", str(REPO), "--sr", str(sr),
                         "-n", str(int(round(SECONDS * sr))), "--in", f"file:{wav}", "--quiet",
@@ -234,7 +307,7 @@ def measure(case: str, sr: int, refs: dict, faustprobe: str, tmp: Path) -> dict:
     tag = f"{case.replace('.', '_')}-{sr}"
     res = {"case": case, "sr": sr, "peak": [], "double": [], "single": [], "wdf": [], "nonfinite": []}
     prog = IMPORTS + f"process = par(k, {n}, {dk});\n"
-    out = {p: render(faustprobe, prog, sr, p, tmp, f"{tag}-{p}") for p in ("double", "single")}
+    out = {p: render(faustprobe, prog, sr, p, tmp, f"{tag}-{p}", SCALE.get(case, 1.0)) for p in ("double", "single")}
     for k in range(n):
         yr = refs[(case, sr, k)]
         scale = max(1.0, float(np.abs(yr).max()))
@@ -259,7 +332,8 @@ def deviations(r: dict) -> list[tuple[str, str]]:
     worst = lambda key: max(range(len(SIGNALS)), key=lambda k: r[key][k])
     if r["nonfinite"]:
         out.append(("nonfinite", f"{r['sr']} Hz: " + ", ".join(r["nonfinite"])))
-    for key, tol in (("double", DOUBLE_TOL), ("single", SINGLE_TOL), ("wdf", WDF_TOL)):
+    tols = {"double": DOUBLE_TOL, "single": SINGLE_TOL, "wdf": WDF_TOL} | TOLS.get(r["case"], {})
+    for key, tol in tols.items():
         if not r[key] or (key == "single" and r["case"] in NO_SINGLE):
             continue
         k = worst(key)
@@ -300,13 +374,26 @@ def main() -> int:
             ap.error(f"unknown case(s): {' '.join(sorted(unknown))}; known: {' '.join(cases)}")
         cases = [c for c in cases if c in args.only]
 
-    jobs = [(c, sr, k) for c in cases for sr in SRS for k in range(len(SIGNALS))]
+    skipped = []
+    if any(c in ACME for c in cases):
+        why = acme_available()
+        if why:
+            skipped = [c for c in cases if c in ACME]
+            cases = [c for c in cases if c not in ACME]
+            print(f"[skipped] {' '.join(skipped)}: {why}")
+            if args.write_baseline:
+                print("check_dk_claims: --write-baseline needs ACME.jl for every case", file=sys.stderr)
+                return 2
+    jobs = [(c, sr, k) for c in cases if c not in ACME for sr in SRS for k in range(len(SIGNALS))]
     with ProcessPoolExecutor(args.jobs) as pool:
         refs = dict(pool.map(reference, jobs, chunksize=1))
     with tempfile.TemporaryDirectory(prefix="dk-claims-") as tmpdir, ThreadPoolExecutor(args.jobs) as pool:
         tmp = Path(tmpdir)
         for sr in SRS:
-            write_wav(tmp / f"in-{sr}.wav", signals(sr), sr)
+            for scale in {1.0} | {SCALE[c] for c in cases if c in SCALE}:
+                write_wav(tmp / wav_name(sr, scale), signals(sr, scale), sr)
+        for part in pool.map(lambda cs: ref_acme(cs[0], cs[1], tmp), [(c, sr) for c in cases if c in ACME for sr in SRS]):
+            refs.update(part)
         results = list(pool.map(lambda cs: measure(cs[0], cs[1], refs, args.faustprobe, tmp),
                                 [(c, sr) for c in cases for sr in SRS]))
 
@@ -332,8 +419,8 @@ def main() -> int:
                 failures += 1
                 print(f"[fail] {r['case']} {key}: {msg}")
     stale = [f"{c}: {k}" for c, keys in accepted.items() for k in keys if k not in found.get(c, {})]
-    if args.only:  # a partial run cannot tell what is stale
-        stale = [line for line in stale if line.split(":")[0] in args.only]
+    if args.only or skipped:  # a partial run cannot tell what is stale
+        stale = [line for line in stale if line.split(":")[0] in cases]
     if args.json:
         args.json.write_text(json.dumps({"signals": [s[0] for s in SIGNALS], "results": results}, indent=1))
     if args.write_baseline:

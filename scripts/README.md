@@ -29,7 +29,8 @@ or later.
 | [`check_backends.py`](#check_backendspy) | compiles every test for WebAssembly, Cmajor, Julia, Codebox, C#, Java; with `--compare`, compares their outputs with the C++ build | `make check-backends`, `make check-backend-outputs` (`--compare`), `check_doc.py` (`--changed --lang wasm`) |
 | [`check_tuning.py`](#check_tuningpy) | measures the pitch of the `physmodels.lib` models and MIDI instruments with faustprobe at 44.1 to 192 kHz, against a baseline | `make check-tuning` |
 | [`check_osc_claims.py`](#check_osc_claimspy) | measures the oscillators of `oscillators.lib` and the antialiased functions of `aanl.lib` with faustprobe: pitch and waveform at 44.1 to 192 kHz, aliasing, float noise, against a baseline | `make check-osc-claims` |
-| [`check_dk_claims.py`](#check_dk_claimspy) | measures the circuits of `dkmodels.lib` with faustprobe against independent references and `wdmodels.lib`, in float and double at 44.1 to 192 kHz, against a baseline | `make check-dk-claims` |
+| [`check_dk_claims.py`](#check_dk_claimspy) | measures the circuits of `dkmodels.lib` with faustprobe against independent references (Python, ACME.jl) and `wdmodels.lib`, in float and double at 44.1 to 192 kHz, against a baseline | `make check-dk-claims` |
+| [`dk_acme_reference.jl`](#check_dk_claimspy) | simulates the circuits of `dkmodels.lib` with amplifier, transistors or triode in ACME.jl, the references of `check_dk_claims.py` | |
 | [`check_cpu.py`](#check_cpupy) | CPU cost of the tests, new / base ratio between two versions | `make check-cpu` |
 | [`lib_tests.py`](#lib_testspy) | inventory of a library's tests; adds tests to its doc blocks and to `tests/*.dsp` | — |
 | [`verify_matched2.py`](#verify_matched2py) | proves the rewrites of Vicanek's matched filters and checks their coefficients at 60 digits | `make verify-matched` |
@@ -1007,28 +1008,44 @@ scripts/check_dk_claims.py [--faustprobe PATH] [--jobs N] [--only dk.xx ...]
 make check-dk-claims [DK_CLAIMS_ARGS="--only dk.diodeClipper2"]
 ```
 
-Measures what the circuits of `dkmodels.lib` promise: with six Newton
-iterations, their error stays below 1e-12 V in double precision and at the
-level of the rounding of their voltages in single precision, from 44.1 to
-192 kHz, and the same circuits built with `wdmodels.lib` give the same output.
-The references are computed in Python, in double precision, by methods that
-share nothing with the library's solver: a bisection of the nodal equation of
-the RC clippers at each sample, and for `dk.diodeClipper2` Brent's method on
-the equation of its second node once the first one is eliminated. The cases
-are `dk.diodeClipper`, `dk.diodeClipperSingle`, `dk.diodeClipper2`, the RC
-clipper with `dk.diodeAntiparallel(Is, Vt, 2, 1)` through `dk.modelv`, and the
-RC clipper written with `dk.model`, the current form of the state equation.
-Each one is rendered by faustprobe in `-double` and `-single` at the six rates
-of `check-precision`, on sines of 0.2 to 50 V, a square and a noise of 10 V
-(0.1 s each, rounded to single precision so that both builds and the
-reference see the same input). Keys:
+Measures what the circuits of `dkmodels.lib` promise, from 44.1 to 192 kHz:
+in double precision, an error below 1e-12 V for the diode clippers and at the
+tolerance of the reference for the others; in single precision, the rounding
+of the voltages of the circuit, amplified by its gain; and the diode clippers
+built with `wdmodels.lib` give the same output. The references are computed in
+double precision by programs that share nothing with the library's solver: in
+Python, a bisection of the nodal equation of the RC clippers at each sample,
+and for `dk.diodeClipper2` Brent's method on the equation of its second node
+once the first one is eliminated; for the circuits with an amplifier,
+transistors or a triode, ACME.jl, which builds the same schematic from its
+components and discretizes it by the same method (`dk_acme_reference.jl`, run
+by `julia`; the cases are skipped, and said so, without julia or its ACME
+package: `julia -e 'using Pkg; Pkg.add("ACME")'`). The cases are
+`dk.diodeClipper`, `dk.diodeClipperSingle`, `dk.diodeClipper2`, the RC clipper
+with `dk.diodeAntiparallel(Is, Vt, 2, 1)` through `dk.modelv`, the RC clipper
+written with `dk.model`, the current form of the state equation, and
+`dk.tubeScreamerClip`, `dk.triodeStage` and `dk.fuzzFace` with the values of
+their `_ui` variants. Each one is rendered by faustprobe in `-double` and
+`-single` at the six rates of `check-precision`, on sines of 0.2 to 50 V, a
+square and a noise of 10 V (0.1 s each, rounded to single precision so that
+both builds and the reference see the same input), scaled by 0.1 for the Tube
+Screamer and the triode, and by 0.01 for the Fuzz Face, which saturates from
+0.01 V (a noise of 1 V at 192 kHz would drive about an ampere through its input
+capacitor, where ACME's absolute tolerance is out of reach). Keys:
 
-- `double`: an error above 1e-12 V in `-double`;
+- `double`: an error above 1e-12 V in `-double`; for the ACME cases, above
+  their tolerance in `TOLS` (5e-11 V, 2e-10 V, and 2e-9 V for the Fuzz Face,
+  whose transistors ACME solves to 1e-14 A only);
 - `single`: an error above 4e-6 in `-single`, in volts for an output below
   1 V and relative to the peak above (the single diode reaches 43 V, where
   floats are 3.8e-6 V apart). Not checked for `dk.model`: the run prints how
   many times its error exceeds that of `dk.diodeClipper` (12 to 116 in
-  December 2026), the figure the doc of `dk.modelv` gives;
+  December 2026), the figure the doc of `dk.modelv` gives. The ACME cases
+  have their own tolerance, the rounding amplified by the circuit: 2e-5 for
+  the Tube Screamer (gain 118), 1e-4 for the triode stage (a plate near
+  150 V, floats 1.5e-5 V apart), 5e-4 for the Fuzz Face (a perturbation of
+  its states the size of a float rounding moves its output by 2e-4 V, in
+  double precision too);
 - `wdf`: the `wdmodels.lib` tree of the same circuit, rendered in `-double`,
   differs from the DK output by more than 1e-7 V, sample for sample (since
   `wdmodels.lib` 2.0.4, a source in a leaf acts on the current sample). The
@@ -1039,8 +1056,8 @@ reference see the same input). Keys:
 `tests/dk-claims-baseline.json` accepts deviations by case and key, each with
 its reason; an entry no longer needed is reported. A new circuit of
 `dkmodels.lib` is added to `CASES`, with its reference. Exit status 0, 1 on a
-deviation the baseline does not accept, 2 without faustprobe. About 30 s on
-ten cores, mostly the Python references.
+deviation the baseline does not accept, 2 without faustprobe. About 25 s on
+ten cores, mostly the Python references and ACME.
 
 ### `check_filter_claims.py`
 

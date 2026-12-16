@@ -348,6 +348,11 @@
 [(dk.)diode](dkmodels.md#dkdiode)
 [(dk.)diodePair](dkmodels.md#dkdiodepair)
 [(dk.)diodeAntiparallel](dkmodels.md#dkdiodeantiparallel)
+[(dk.)npn](dkmodels.md#dknpn)
+[(dk.)pnp](dkmodels.md#dkpnp)
+[(dk.)triode](dkmodels.md#dktriode)
+[(dk.)pnjlim](dkmodels.md#dkpnjlim)
+[(dk.)laws](dkmodels.md#dklaws)
 [(dk.)newton](dkmodels.md#dknewton)
 [(dk.)fromList](dkmodels.md#dkfromlist)
 [(dk.)model](dkmodels.md#dkmodel)
@@ -358,6 +363,13 @@
 [(dk.)diodeClipperSingle_ui](dkmodels.md#dkdiodeclippersingle_ui)
 [(dk.)diodeClipper2](dkmodels.md#dkdiodeclipper2)
 [(dk.)diodeClipper2_ui](dkmodels.md#dkdiodeclipper2_ui)
+[(dk.)tubeScreamerClip](dkmodels.md#dktubescreamerclip)
+[(dk.)tubeScreamerClip_ui](dkmodels.md#dktubescreamerclip_ui)
+[(dk.)triode12AX7](dkmodels.md#dktriode12ax7)
+[(dk.)triodeStage](dkmodels.md#dktriodestage)
+[(dk.)fuzzFace](dkmodels.md#dkfuzzface)
+[(dk.)triodeStage_ui](dkmodels.md#dktriodestage_ui)
+[(dk.)fuzzFace_ui](dkmodels.md#dkfuzzface_ui)
 
 ## dx7/dx7
 

@@ -48,7 +48,7 @@
 #                     waveform at 44.1 to 192 kHz, aliasing against the naive waveform
 #                     and between orders, float noise, against tests/osc-claims-baseline.json.
 # `make check-dk-claims` - measure the circuits of dkmodels.lib with faustprobe against
-#                     independent references (bisection, Brent) and wdmodels.lib, in
+#                     independent references (bisection, Brent, ACME.jl) and wdmodels.lib, in
 #                     float and double at 44.1 to 192 kHz, against tests/dk-claims-baseline.json.
 # `make clean`      - remove build artefacts and generated outputs (references are kept).
 # `make distclean`  - additionally remove the stored reference outputs.
@@ -361,7 +361,7 @@ check-tuning: ## Measure the pitch of the physmodels.lib models and MIDI instrum
 check-osc-claims: doc-index-split ## Measure the oscillators of oscillators.lib and the antialiased functions of aanl.lib with faustprobe: pitch, SR independence, aliasing, float noise (baseline: tests/osc-claims-baseline.json); OSC_CLAIMS_ARGS="--only os.sawN"
 	@$(PYTHON) scripts/check_osc_claims.py --export $(DOC_INDEX_SPLIT_DIR) $(OSC_CLAIMS_ARGS)
 
-check-dk-claims: ## Measure the circuits of dkmodels.lib against independent references and wdmodels.lib with faustprobe, float and double at 44.1-192 kHz (baseline: tests/dk-claims-baseline.json); DK_CLAIMS_ARGS="--only dk.diodeClipper"
+check-dk-claims: ## Measure the circuits of dkmodels.lib against independent references (Python, ACME.jl) and wdmodels.lib with faustprobe, float and double at 44.1-192 kHz (baseline: tests/dk-claims-baseline.json); DK_CLAIMS_ARGS="--only dk.diodeClipper"
 	@$(PYTHON) scripts/check_dk_claims.py $(DK_CLAIMS_ARGS)
 
 check-plots: ## Regenerate every figure aside and fail on a stale one or a failed assertion (make plots refreshes them)

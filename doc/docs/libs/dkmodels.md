@@ -33,10 +33,12 @@ The DK Models library is organized into 4 sections:
 entries in row-major order (the order of `linearalgebra.lib`): the 2x2 matrix with
 rows `(a, b)` and `(c, d)` is `(a, b, c, d)`, and a 1x1 matrix is its entry. An entry
 may be a constant, a control or a signal: Faust computes it once at init, once per
-block or at every sample (see *Accuracy and cost* below). A law is an environment that gives the
-current of a port, its derivative and the starting point of Newton's method
-(`diode`, `diodePair`, `diodeAntiparallel`). The number of Newton iterations is fixed
-at compile time: the cost of a sample is that of the worst case, without a branch.
+block or at every sample (see *Accuracy and cost* below). A law is an environment that
+gives the currents of its ports, their Jacobian, where Newton's method starts and how
+it limits its steps: diodes (`diode`, `diodePair`, `diodeAntiparallel`), bipolar
+transistors (`npn`, `pnp`) and triodes (`triode`); `laws` puts several side by side.
+The number of Newton iterations is fixed at compile time: the cost of a sample is that
+of the worst case, without a branch.
 
 The state equation has two forms. `model` writes it from the currents `i`, as above.
 When `K` is invertible, `i = K^-1 (v - p)`, and `modelv` writes it from the voltages:
@@ -65,6 +67,15 @@ whose first node reaches 31 V, 2e-6 of the peak for `diodeClipperSingle`, whose 
 reaches 43 V. The same circuits built with `wdmodels.lib`, from the same discretization
 and the same Shockley laws, give the same output to 1.4e-8 V, sample for sample.
 
+The circuits with an amplifier, transistors or a triode were measured against
+`ACME.jl`, which builds the same schematic from its components and discretizes it by
+the same method: below 1e-10 V in double precision for `tubeScreamerClip` and
+`triodeStage`, 1e-9 V for `fuzzFace`, at the tolerance of ACME's solver. In single
+precision, the error is the rounding of the circuit's voltages amplified by its gain:
+9e-6 of the peak for `tubeScreamerClip`, 6e-5 V to 2.5e-6 of the peak for
+`triodeStage`, whose plate sits near 150 V, and up to 2.5e-4 V on 0.4 V for
+`fuzzFace`, which saturates from 0.01 V.
+
 In single precision, with `-O3` with and without `-ffast-math`, on an Apple M5
 (`scripts/check_cpu.py`), the circuits cost 55 to 95 ns per sample, 0.3 to 0.45% of a
 core at 48 kHz. That is 1.3 to 1.4 times their `wdmodels.lib` counterparts with a diode
@@ -87,21 +98,37 @@ treats aliasing.
 * M. Holters and U. Zölzer, "Physical Modelling of a Wah-wah Effect Pedal as a Case
   Study for Application of the Nodal DK Method to Circuits with Variable Parts",
   DAFx 2011
+* K. Dempwolf, M. Holters and U. Zölzer, "A Triode Model for Guitar Amplifier
+  Simulation with Individual Parameter Fitting", AES Convention 131, paper 8507, 2011
+* J. J. Ebers and J. L. Moll, "Large-Signal Behavior of Junction Transistors",
+  Proc. IRE 42(12), 1954
+* L. W. Nagel, "SPICE2: A Computer Program to Simulate Semiconductor Circuits",
+  University of California, Berkeley, 1975 (the limit `pnjlim`)
 * [https://github.com/HSU-ANT/ACME.jl](https://github.com/HSU-ANT/ACME.jl)
 * [https://github.com/grame-cncm/faustlibraries/blob/master/dkmodels.lib](https://github.com/grame-cncm/faustlibraries/blob/master/dkmodels.lib)
 
 ## Component Laws
 
 The laws of the nonlinear components, for `newton`, `model` and `modelv`. A law is an
-environment of three functions of a port:
+environment that describes `n` ports, the voltages `v` across them and the currents
+`i` through them:
 
-* `f(v)`: the current through the port for the voltage `v` across it, in A;
-* `df(v)`: its derivative, the small-signal conductance, in S;
-* `init(k, p)`: where Newton's method starts for an isolated port, whose equation is
-  `v = p + k*f(v)` with `k < 0`.
+* `ports`: the number of ports `n`;
+* `i`: the currents for the voltages, a block of `n` inputs and `n` outputs, in A;
+* `jac`: its Jacobian, `n x n` outputs in row-major order, `d i(r) / d v(c)`, in S;
+* `start(kd)`: where Newton's method starts, a block from `(p, v)`, the `n` voltages of
+  the ports without their currents and the solution of the previous sample, to `n`
+  voltages; `kd(j)` is the coefficient of the current of the port `j` in its own
+  equation, the diagonal entry of `K`;
+* `limit`: a block from `(v, w)`, an iterate and the next one that Newton's step
+  proposes, to the next iterate: `w` itself, or a smaller step where an exponential
+  would overflow.
 
-For a port coupled to others, the solver starts each port at the `init` of its own
-equation, with `k` the diagonal entry of `K`.
+The laws of one port (`diode`, `diodePair`, `diodeAntiparallel`) also give `f(v)`, the
+current, `df(v)`, the conductance, and `init(k, p)`, a start that makes Newton
+monotonic for an isolated port whose equation is `v = p + k*f(v)` with `k < 0`. A law of
+one port given to a model of `nv` ports is repeated on each of them; `laws` puts the
+laws of different components side by side.
 
 ----
 
@@ -217,6 +244,198 @@ os = library("oscillators.lib");
 diodeAntiparallel_test = dk.diodeAntiparallel(1e-12, 0.026, 2, 1).f(v), dk.diodeAntiparallel(1e-12, 0.026, 2, 1).df(v), dk.diodeAntiparallel(1e-12, 0.026, 2, 1).init(k, p) with { v = 1.05*os.tosc(110) + 0.35; k = -1000; p = 10*os.tosc(110); }; // v from -0.7 V (one diode) to 1.4 V (two diodes)
 ```
 
+----
+
+### `(dk.)npn`
+
+An NPN bipolar transistor by the Ebers-Moll model, as a law of two ports for `newton`,
+`model` and `modelv`: the ports are the base-emitter and the base-collector junctions,
+with the voltages `vbe` and `vbc` and the currents `ib` from base to emitter and `ic`
+from base to collector, inside the transistor:
+
+```
+ib = Is*((1 + 1/Bf)*(exp(vbe/Vt) - 1) - (exp(vbc/Vt) - 1))
+ic = Is*((1 + 1/Br)*(exp(vbc/Vt) - 1) - (exp(vbe/Vt) - 1))
+```
+
+The emitter current is `ib`, the collector current `-ic` and the base current
+`ib + ic`. This is the Ebers-Moll form of `ACME.jl`'s `bjt(:npn)` with
+`ise = Is*(1 + 1/Bf)` and `isc = Is*(1 + 1/Br)`: `Bf` and `Br` are the forward and
+reverse current gains. Newton starts each junction at the solution of the previous
+sample, at most `vcrit = Vt*log(Vt/(sqrt(2)*Is))`, and `pnjlim` limits its steps above
+`vcrit`, as in SPICE: the exponentials cannot overflow.
+
+#### Usage
+
+```
+vbe, vbc : npn(Is, Vt, Bf, Br).i : _, _
+vbe, vbc : npn(Is, Vt, Bf, Br).jac : si.bus(4)
+```
+
+Where:
+
+* `Is`: the saturation current, in A (about 1e-14 to 1e-12 for silicon, 1e-7 to 1e-5
+  for germanium)
+* `Vt`: the thermal voltage times the emission coefficient, in V (about 0.026)
+* `Bf`: the forward current gain (hFE, about 50 to 500)
+* `Br`: the reverse current gain (about 1 to 10)
+* `vbe`: the base-emitter voltage, in V
+* `vbc`: the base-collector voltage, in V
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+npn_test = vbe, vbc <: (dk.npn(1e-12, 0.026, 100, 2).i, dk.npn(1e-12, 0.026, 100, 2).jac) with { vbe = 0.3*os.tosc(110) + 0.4; vbc = 0.6*os.tosc(70) - 0.2; };
+```
+
+----
+
+### `(dk.)pnp`
+
+A PNP bipolar transistor by the Ebers-Moll model, as a law of two ports for `newton`,
+`model` and `modelv`: `npn` with the voltages and the currents negated. The ports are
+the base-emitter and the base-collector junctions, with the voltages `vbe` and `vbc`,
+negative when they conduct, and the currents from base to emitter and from base to
+collector, inside the transistor. This is `ACME.jl`'s `bjt(:pnp)` with
+`ise = Is*(1 + 1/Bf)` and `isc = Is*(1 + 1/Br)`.
+
+#### Usage
+
+```
+vbe, vbc : pnp(Is, Vt, Bf, Br).i : _, _
+vbe, vbc : pnp(Is, Vt, Bf, Br).jac : si.bus(4)
+```
+
+Where:
+
+* `Is`: the saturation current, in A (about 1e-14 to 1e-12 for silicon, 1e-7 to 1e-5
+  for germanium)
+* `Vt`: the thermal voltage times the emission coefficient, in V (about 0.026)
+* `Bf`: the forward current gain (hFE, about 50 to 500)
+* `Br`: the reverse current gain (about 1 to 10)
+* `vbe`: the base-emitter voltage, in V
+* `vbc`: the base-collector voltage, in V
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+pnp_test = vbe, vbc <: (dk.pnp(2e-7, 0.026, 70, 2).i, dk.pnp(2e-7, 0.026, 70, 2).jac) with { vbe = 0.15*os.tosc(110) - 0.2; vbc = 0.6*os.tosc(70) + 0.2; };
+```
+
+----
+
+### `(dk.)triode`
+
+A triode by the model of Dempwolf, Holters and Zölzer, as a law of two ports for
+`newton`, `model` and `modelv`: the ports are grid-cathode and plate-cathode, with the
+voltages `vgk` and `vpk`, the grid current `ig` and the plate current `ip`:
+
+```
+ik = G*(log(1 + exp(C*(vpk/mu + vgk)))/C)^gamma
+ig = Gg*(log(1 + exp(Cg*vgk))/Cg)^xi + Ig0
+ip = ik - ig
+```
+
+`ik` is the cathode current. Unlike Koren's model, it is smooth and has a grid current,
+which biases a stage driven into the grid. The softplus `log(1 + exp(a))` is computed
+without overflow, so that Newton needs no limit: it starts at the solution of the
+previous sample. `triode12AX7` gives the parameters of a 12AX7.
+
+The model was fitted on a plate above the cathode. Below it, a real tube carries no
+plate current, but `ik` depends on `vpk/mu + vgk` only: with a grid several volts above
+the cathode, `ip` stays positive when `vpk` is negative, and a stage keeps pulling its
+plate down. A circuit that drives the grid that far is outside the model (see
+`triodeStage`).
+
+#### Usage
+
+```
+vgk, vpk : triode(G, mu, gamma, C, Gg, xi, Cg, Ig0).i : _, _
+vgk, vpk : triode(G, mu, gamma, C, Gg, xi, Cg, Ig0).jac : si.bus(4)
+```
+
+Where:
+
+* `G`: the perveance, in A/V^gamma
+* `mu`: the amplification factor
+* `gamma`: the exponent of the plate current
+* `C`: the smoothing of the plate current, in 1/V
+* `Gg`: the grid perveance, in A/V^xi
+* `xi`: the exponent of the grid current
+* `Cg`: the smoothing of the grid current, in 1/V
+* `Ig0`: the grid current at rest, in A
+* `vgk`: the grid-cathode voltage, in V
+* `vpk`: the plate-cathode voltage, in V
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+triode_test = vgk, vpk <: (dk.triode(2.242e-3, 103.2, 1.26, 3.40, 6.177e-4, 1.314, 9.901, 8.025e-8).i, dk.triode(2.242e-3, 103.2, 1.26, 3.40, 6.177e-4, 1.314, 9.901, 8.025e-8).jac) with { vgk = 2*os.tosc(110) - 1.5; vpk = 100*os.tosc(70) + 150; };
+```
+
+----
+
+### `(dk.)pnjlim`
+
+The limit of SPICE on a Newton step across a pn junction: from the iterate `vold`, the
+step to `vnew` is kept below `vcrit` or when it is small (at most `2*Vt`); above, it is
+compressed to `vold + Vt*log(1 + (vnew - vold)/Vt)`, the voltage where the exponential
+reaches what its tangent at `vold` predicted. `vcrit = Vt*log(Vt/(sqrt(2)*Is))` is the
+usual choice. `npn` and `pnp` limit their junctions with it.
+
+#### Usage
+
+```
+pnjlim(Vt, vcrit, vold, vnew) : _
+```
+
+Where:
+
+* `Vt`: the thermal voltage times the emission coefficient, in V
+* `vcrit`: the voltage above which the steps are limited, in V
+* `vold`: the current iterate, in V
+* `vnew`: the next iterate proposed by Newton's step, in V
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+pnjlim_test = dk.pnjlim(0.026, 0.6, vold, vnew) with { vold = 0.8*os.tosc(110) - 0.2; vnew = 5*os.tosc(70); };
+```
+
+----
+
+### `(dk.)laws`
+
+The laws of several components side by side, as one law for `newton`, `model` and
+`modelv`: the ports of the first law come first, then those of the second, and so on.
+The components are not coupled through the law, only through the circuit (`K`): the
+Jacobian is block-diagonal, and each law starts and limits its own ports.
+
+#### Usage
+
+```
+si.bus(n) : laws(ls).i : si.bus(n)
+si.bus(n) : laws(ls).jac : si.bus(n*n)
+```
+
+Where:
+
+* `ls`: the laws, in parentheses and in the order of the ports, such as
+  `(diodePair(Is, Vt), npn(Is, Vt, Bf, Br))`
+* `n`: the sum of their numbers of ports
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+si = library("signals.lib");
+laws_test = (0.7*os.tosc(110) <: _, _, *(0.6)) : si.bus(n) <: (dk.laws(ls).i, dk.laws(ls).jac) with { ls = (dk.diodePair(1e-12, 0.026), dk.npn(1e-12, 0.026, 100, 2)); n = 3; };
+```
+
 ## Solver
 
 
@@ -224,17 +443,23 @@ diodeAntiparallel_test = dk.diodeAntiparallel(1e-12, 0.026, 2, 1).f(v), dk.diode
 
 ### `(dk.)newton`
 
-Solves `v = p + K f(v)` for the `nv` nonlinear voltages `v`, by `niter` iterations of
+Solves `v = p + K i(v)` for the `nv` nonlinear voltages `v`, by `niter` iterations of
 Newton's method unrolled with `seq`: each iteration solves
-`(I - K diag(f'(v))) dv = v - p - K f(v)` by Cramer's rule and subtracts `dv` from `v`.
-Each port starts at the `init` of the law for its own equation, `v = p + K(i,i) f(v)`.
-For an isolated port of the laws of this library, this start makes the iterates
-monotonic, with no overflow whatever the drive; for coupled ports, it is only a
-heuristic.
+`(I - K J(v)) dv = v - p - K i(v)`, `J` being the Jacobian of the law, by Cramer's rule
+up to three ports and by Gaussian elimination with partial pivoting above, then lets
+the law limit the step from `v` to `v - dv`. The law chooses where Newton starts:
+the laws of one port start at their `init` for the port's own equation,
+`v = p + K(j,j) f(v)`, which makes the iterates monotonic for an isolated port, with no
+overflow whatever the drive; for coupled ports, it is only a heuristic. The
+transistors and the triode start at the solution of the previous sample, which
+`newton` alone does not have: it gives them `p`; `model` and `modelv` give them their
+solution.
 
 The count is fixed at compile time, and nothing detects a lack of convergence: on the
-circuits of this library, six iterations reach the rounding of double precision and
-five that of single precision. All the ports follow the same law.
+diode circuits of this library, six iterations reach the rounding of double precision
+and five that of single precision; a transistor that leaves saturation needs more (see
+`fuzzFace`). A law of one port is repeated on each of the `nv` ports; `laws` puts
+different laws side by side.
 
 #### Usage
 
@@ -244,9 +469,10 @@ si.bus(nv) : newton(nv, K, law, niter) : si.bus(nv)
 
 Where:
 
-* `nv`: the number of nonlinear ports, 1, 2 or 3 (constant numerical expression)
+* `nv`: the number of nonlinear ports (constant numerical expression)
 * `K`: the `nv x nv` matrix `K`, as the list of its entries in row-major order
-* `law`: the law of the ports, such as `diodePair(Is, Vt)`
+* `law`: the law of the ports, such as `diodePair(Is, Vt)` or
+  `laws((npn(Is, Vt, Bf, Br), diode(Is, Vt)))`
 * `niter`: the number of iterations (constant numerical expression)
 
 #### Test
@@ -258,6 +484,9 @@ newton_2_test = 10*os.tosc(110) <: _, *(0.5) : dk.newton(2, (-1000, -300, -300, 
 newton_3_test = 10*os.tosc(110) <: _, *(0.5), *(-0.3) : dk.newton(3, (-1000, -300, -100, -300, -800, -200, -100, -200, -600), dk.diodePair(1e-12, 0.026), 6);
 newton_2_step_test = 10*os.tosc(110) <: _, *(0.5) : dk.newton(2, (-1000, -300, -300, -800), dk.diodePair(1e-12, 0.026), 1);
 newton_3_step_test = 10*os.tosc(110) <: _, *(0.5), *(-0.3) : dk.newton(3, (-1000, -300, -100, -300, -800, -200, -100, -200, -600), dk.diodePair(1e-12, 0.026), 1);
+newton_4_test = 10*os.tosc(110) <: _, *(0.5), *(-0.3), *(0.8) : dk.newton(4, (-1000, -300, -100, -50, -300, -800, -200, -60, -100, -200, -600, -70, -50, -60, -70, -900), dk.diodePair(1e-12, 0.026), 6);
+newton_4_step_test = 10*os.tosc(110) <: _, *(0.5), *(-0.3), *(0.8) : dk.newton(4, (-1000, -300, -100, -50, -300, -800, -200, -60, -100, -200, -600, -70, -50, -60, -70, -900), dk.diodePair(1e-12, 0.026), 1);
+newton_npn_test = 2*os.tosc(110), 1.5*os.tosc(70) - 1 : dk.newton(2, (-1000, -100, -100, -1000), dk.npn(1e-12, 0.026, 100, 2), 12);
 ```
 
 ## State-Space Models
@@ -308,7 +537,8 @@ x' = A x + B u + C i,  y = D x + E u + F i
 where `x` is the state of the previous sample (zero at the start) and `x'` the new one.
 Prefer `modelv` in single precision (see the description of the library). The matrices
 are lists in row-major order (see `fromList`); their entries may be constants, controls
-or signals.
+or signals. Newton gets the solution of the previous sample, where the laws of
+transistors and triodes start (zero at the start).
 
 #### Usage
 
@@ -320,7 +550,7 @@ Where:
 
 * `nx`: the number of states (constant numerical expression)
 * `nu`: the number of inputs (constant numerical expression)
-* `nv`: the number of nonlinear ports, 1, 2 or 3 (constant numerical expression)
+* `nv`: the number of nonlinear ports (constant numerical expression)
 * `ny`: the number of outputs (constant numerical expression)
 * `A`: the `nx x nx` matrix from the state to the new state
 * `B`: the `nx x nu` matrix from the input to the new state
@@ -331,7 +561,8 @@ Where:
 * `G`: the `nv x nx` matrix from the state to `p`
 * `H`: the `nv x nu` matrix from the input to `p`
 * `K`: the `nv x nv` matrix from the nonlinear currents to the nonlinear voltages
-* `law`: the law of the nonlinear ports, such as `diodePair(Is, Vt)`
+* `law`: the law of the nonlinear ports, such as `diodePair(Is, Vt)` or
+  `laws((npn(Is, Vt, Bf, Br), npn(Is, Vt, Bf, Br)))`
 * `niter`: the number of Newton iterations (constant numerical expression)
 
 #### Example
@@ -379,7 +610,9 @@ capacitor across a nonlinear port, the new history current is `2*gc*v - h`, with
 `A = -1` exactly. This form keeps single precision accurate at high drive, where the
 form of `model` loses 10 to 120 times more (see the description of the library). It
 also saves the last evaluation of the law. The matrices are lists in row-major order
-(see `fromList`); their entries may be constants, controls or signals.
+(see `fromList`); their entries may be constants, controls or signals. Newton gets the
+solution of the previous sample, where the laws of transistors and triodes start (zero
+at the start).
 
 #### Usage
 
@@ -391,7 +624,7 @@ Where:
 
 * `nx`: the number of states (constant numerical expression)
 * `nu`: the number of inputs (constant numerical expression)
-* `nv`: the number of nonlinear ports, 1, 2 or 3 (constant numerical expression)
+* `nv`: the number of nonlinear ports (constant numerical expression)
 * `ny`: the number of outputs (constant numerical expression)
 * `A`: the `nx x nx` matrix from the state to the new state
 * `B`: the `nx x nu` matrix from the input to the new state
@@ -402,7 +635,8 @@ Where:
 * `G`: the `nv x nx` matrix from the state to `p`
 * `H`: the `nv x nu` matrix from the input to `p`
 * `K`: the `nv x nv` matrix from the nonlinear currents to the nonlinear voltages
-* `law`: the law of the nonlinear ports, such as `diodePair(Is, Vt)`
+* `law`: the law of the nonlinear ports, such as `diodePair(Is, Vt)` or
+  `laws((npn(Is, Vt, Bf, Br), npn(Is, Vt, Bf, Br)))`
 * `niter`: the number of Newton iterations (constant numerical expression)
 
 #### Example
@@ -426,10 +660,16 @@ modelv_3_test = 10*os.tosc(110) : dk.modelv(3, 1, 3, 1, (-1, 0, 0, 0, -1, 0, 0, 
 
 ## Circuits
 
-Circuits ready to use, written with `modelv` and six Newton iterations. The input is
-a voltage source, in V, and the output a voltage, in V: scale the audio signal to the
-level the circuit expects (a few volts make the diodes conduct). Each circuit has a
-`_ui` variant with its controls.
+Circuits ready to use. The input is a voltage source, in V, and the output a voltage,
+in V: scale the audio signal to the level the circuit expects (a few volts make the
+diodes conduct, a hundredth of a volt saturates the Fuzz Face). Each circuit has a
+`_ui` variant with its controls. The diode circuits are written with `modelv` and six
+Newton iterations. The circuits with a supply (`triodeStage`, `fuzzFace`) start at
+their operating point, computed at init with the capacitors open, and their state is
+kept as a deviation from it, so that single precision keeps the digits of the signal
+rather than those of the bias. Their parameters set the operating point: one that
+changes moves it at once, without the transient of the capacitors, and one that is
+modulated recomputes it at every sample.
 
 ----
 
@@ -627,4 +867,255 @@ _ : diodeClipper2_ui : _
 dk = library("dkmodels.lib");
 os = library("oscillators.lib");
 diodeClipper2_ui_test = os.tosc(110) : dk.diodeClipper2_ui;
+```
+
+----
+
+### `(dk.)tubeScreamerClip`
+
+The clipping stage of the Tube Screamer: an ideal operational amplifier, the input `u`
+on its noninverting input; from its inverting input, `r4` in series with `c4` to the
+ground, and to its output, `rf` in parallel with `cf` and two diodes in antiparallel.
+Above the corner of `r4` and `c4` (720 Hz with 4.7 kOhm and 47 nF), the stage adds to
+the input its difference amplified by `rf/r4`, which the diodes clip: the output is
+the input plus at most about the voltage of a diode. The amplifier does not clip at
+its supply. The pedal's values are `rf = 51 kOhm` plus the 500 kOhm drive
+potentiometer, `cf = 51 pF`, `r4 = 4.7 kOhm`, `c4 = 47 nF` and 1N914 diodes
+(`Is = 2.52e-9` A, `Vt = 0.0453` V).
+
+The model is in voltage form, the port being the diodes (`y = u + v`), with the
+histories of `c4` and `cf` as states, and six iterations. Measured against `ACME.jl`
+from 44.1 to 192 kHz, at full drive, on sines of 0.02 to 5 V, a square and a noise of
+1 V: below 2e-11 V in double precision; in single precision, 9e-6 of the peak (4.4e-5 V
+for an output of 5.6 V). The rounding of the input, amplified by the gain of the stage
+(118 at full drive), already makes 7e-6 V for an input of 1 V.
+
+#### Usage
+
+```
+_ : tubeScreamerClip(rf, cf, r4, c4, Is, Vt) : _
+```
+
+Where:
+
+* `rf`: the feedback resistance, in ohms (51 kOhm to 551 kOhm in the pedal)
+* `cf`: the feedback capacitance, in F
+* `r4`: the resistance to the ground, in ohms
+* `c4`: the capacitance to the ground, in F
+* `Is`: the saturation current of each diode, in A
+* `Vt`: the thermal voltage times the ideality factor, in V
+
+#### Test
+```
+dk = library("dkmodels.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+tubeScreamerClip_test = os.tosc(110) : dk.tubeScreamerClip(551e3, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453);
+tubeScreamerClip_slider_test = os.tosc(110) : dk.tubeScreamerClip(hslider("tubeScreamerClip:rf", 300e3, 51e3, 551e3, 1), hslider("tubeScreamerClip:cf", 51e-12, 10e-12, 1e-9, 1e-12), hslider("tubeScreamerClip:r4", 4700, 1000, 10000, 1), hslider("tubeScreamerClip:c4", 47e-9, 10e-9, 220e-9, 1e-9), hslider("tubeScreamerClip:Is", 2.52e-9, 1e-12, 1e-8, 1e-12), hslider("tubeScreamerClip:Vt", 0.0453, 0.02, 0.06, 0.0001));
+tubeScreamerClip_modulated_test = os.tosc(110) : dk.tubeScreamerClip(51e3 + 500e3*tri, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+tubeScreamerClip_jump_test = os.tosc(110) : dk.tubeScreamerClip(51e3 + 500e3*sq, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+```
+
+----
+
+### `(dk.)tubeScreamerClip_ui`
+
+`tubeScreamerClip` with its controls and the values of the pedal: the input level, the
+drive, which sets `rf` from 51 to 551 kOhm with an audio taper approximated by the
+square of the knob, and the level after the stage. The input level and the level are
+smoothed; the drive is not, so that the coefficients are computed once per block.
+
+#### Usage
+
+```
+_ : tubeScreamerClip_ui : _
+```
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+tubeScreamerClip_ui_test = os.tosc(110) : dk.tubeScreamerClip_ui;
+```
+
+----
+
+### `(dk.)triode12AX7`
+
+The law `triode` with the parameters of a 12AX7 (ECC83) fitted by Dempwolf, Holters and
+Zölzer: `G = 2.242e-3`, `mu = 103.2`, `gamma = 1.26`, `C = 3.40`, `Gg = 6.177e-4`,
+`xi = 1.314`, `Cg = 9.901`, `Ig0 = 8.025e-8`.
+
+#### Usage
+
+```
+vgk, vpk : triode12AX7.i : _, _
+```
+
+Where:
+
+* `vgk`: the grid-cathode voltage, in V
+* `vpk`: the plate-cathode voltage, in V
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+triode12AX7_test = 2*os.tosc(110) - 1.5, 100*os.tosc(70) + 150 : dk.triode12AX7.i;
+```
+
+----
+
+### `(dk.)triodeStage`
+
+A common-cathode triode stage: the input `u` through 22 nF to the grid, 1 MOhm from the
+grid to the ground; from the cathode, `rk` in parallel with `ck` to the ground; from the
+plate, `ra` to the supply `vb`, and 22 nF to a load of 1 MOhm, whose voltage is the
+output. The stage inverts and amplifies (about 60 times with a 12AX7, 250 V, 100 kOhm,
+1.5 kOhm and 22 uF), clips asymmetrically when the grid conducts or the tube cuts off,
+and shifts its bias when the grid current charges the input capacitor.
+
+The model is in current form, the ports being grid-cathode and plate-cathode, with the
+histories of the three capacitors as states and six iterations; it starts at its
+operating point. The time constants of the capacitors are long against the sampling
+period: their states are updated by increments, `x' = x + (A - I) x + ...`, since a
+coefficient close to 1 rounded in single precision would move the operating point.
+Measured against `ACME.jl` from 44.1 to 192 kHz, on sines of 0.02 to 5 V, a square and
+a noise of 1 V: below 1e-10 V in double precision; in single precision, 6e-5 V for the
+smallest output and 3.4e-4 V for an output of 135 V (2.5e-6 of the peak): the plate
+sits near 150 V, where floats are 1.5e-5 V apart.
+
+With the values above, the plate stays above the cathode for inputs up to about 3 V
+(3.5 V of margin on a square of 3.16 V, 51 V on a sine of 3.16 V at 1 kHz). Beyond, the
+law of `triode` leaves the domain where it was fitted: on a square of 10 V the plate
+falls 220 V below the cathode and the output reaches 390 V, more than the supply, the
+same in `ACME.jl`. The output stays finite (inputs of 100 V, float and double, 44.1 to
+192 kHz), but it is no longer that of a tube.
+
+#### Usage
+
+```
+_ : triodeStage(tube, vb, ra, rk, ck) : _
+```
+
+Where:
+
+* `tube`: the law of the triode, such as `triode12AX7`
+* `vb`: the supply voltage, in V
+* `ra`: the plate resistance, in ohms
+* `rk`: the cathode resistance, in ohms
+* `ck`: the cathode capacitance, in F
+
+#### Test
+```
+dk = library("dkmodels.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+triodeStage_test = os.tosc(110) : dk.triodeStage(dk.triode12AX7, 250, 100e3, 1.5e3, 22e-6);
+triodeStage_slider_test = os.tosc(110) : dk.triodeStage(dk.triode12AX7, hslider("triodeStage:vb", 250, 100, 400, 1), hslider("triodeStage:ra", 100e3, 47e3, 220e3, 1), hslider("triodeStage:rk", 1500, 470, 4700, 1), hslider("triodeStage:ck", 22e-6, 1e-6, 100e-6, 1e-7));
+triodeStage_modulated_test = os.tosc(110) : dk.triodeStage(dk.triode12AX7, 250, 100e3, 820*pow(4, tri), 22e-6) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+triodeStage_jump_test = os.tosc(110) : dk.triodeStage(dk.triode12AX7, 250, 100e3, 820*pow(4, sq), 22e-6) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+```
+
+----
+
+### `(dk.)fuzzFace`
+
+The Fuzz Face, with two PNP transistors and a supply of -9 V (positive ground), after
+the schematic of Fuzz Central (fuzzcentral.ssguitar.com): the input `u` through 2.2 uF
+to the base of Q1, whose emitter is grounded; 33 kOhm from the supply to the collector
+of Q1, which drives the base of Q2; 100 kOhm from the emitter of Q2 back to the base of
+Q1; the 1 kOhm fuzz potentiometer from the emitter of Q2 to the ground, its wiper
+through 20 uF to the ground; 8.2 kOhm from the collector of Q2 and 470 Ohm from the
+supply to a node that drives, through 10 nF, the 500 kOhm volume potentiometer. The
+output is the voltage across the whole volume potentiometer: multiply it by the
+position of the wiper. A hundredth of a volt at the input already saturates the
+transistors at full fuzz.
+
+The model is in current form, with four ports, the junctions of the two transistors
+(`laws((q1, q2))`), and the histories of the three capacitors as states; it starts at
+its operating point. When a transistor leaves saturation, its base-collector junction
+turns off, and a Newton step moves an exponential that turns off by about `Vt` only:
+with the transistors of `fuzzFace_ui`, up to 17 iterations were needed at 44.1 and
+192 kHz, with sines of 0.1 to 10 V, noises of 1 and 100 V and a square of 100 V; the
+model makes 20: about 0.9 µs per sample in single precision (4 % of a core at 48 kHz on
+an Apple M-series core), three times `triodeStage`.
+
+Measured against `ACME.jl` from 44.1 to 192 kHz, with the transistors of `fuzzFace_ui`
+at full fuzz, on sines of 2 mV to 0.5 V, a square and a noise of 0.1 V: below 1e-9 V in
+double precision, the tolerance of ACME's solver on the transistors. In single
+precision, up to 2.5e-4 V for an output of 0.4 V: the gain of the circuit amplifies the
+rounding of its states, and in double precision, perturbing them by a float rounding
+moves the output as much.
+
+#### Usage
+
+```
+_ : fuzzFace(q1, q2, fuzz) : _
+```
+
+Where:
+
+* `q1`: the law of Q1, such as `pnp(2e-7, 0.026, 70, 2)` (germanium)
+* `q2`: the law of Q2, such as `pnp(2e-7, 0.026, 120, 2)`
+* `fuzz`: the fuzz potentiometer, from 0 to 1 (its wiper at the emitter of Q2)
+
+#### Test
+```
+dk = library("dkmodels.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+fuzzFace_test = 0.1*os.tosc(110) : dk.fuzzFace(dk.pnp(2e-7, 0.026, 70, 2), dk.pnp(2e-7, 0.026, 120, 2), 1);
+fuzzFace_slider_test = 0.1*os.tosc(110) : dk.fuzzFace(dk.pnp(2e-7, 0.026, 70, 2), dk.pnp(2e-7, 0.026, 120, 2), hslider("fuzzFace:fuzz", 0.7, 0, 1, 0.01));
+fuzzFace_modulated_test = 0.1*os.tosc(110) : dk.fuzzFace(dk.pnp(2e-7, 0.026, 70, 2), dk.pnp(2e-7, 0.026, 120, 2), tri) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+fuzzFace_jump_test = 0.1*os.tosc(110) : dk.fuzzFace(dk.pnp(2e-7, 0.026, 70, 2), dk.pnp(2e-7, 0.026, 120, 2), sq) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+```
+
+----
+
+### `(dk.)triodeStage_ui`
+
+`triodeStage` with a 12AX7, a supply of 250 V, 100 kOhm on the plate and 1.5 kOhm with
+22 uF on the cathode, and its controls: the drive before the stage and the level after
+it, both smoothed. The level is low by default: the plate swings by tens of volts. The
+drive goes up to 10 dB: on an input of 1 V, the grid stays within the domain of the
+law of the triode (see `triodeStage`).
+
+#### Usage
+
+```
+_ : triodeStage_ui : _
+```
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+triodeStage_ui_test = os.tosc(110) : dk.triodeStage_ui;
+```
+
+----
+
+### `(dk.)fuzzFace_ui`
+
+`fuzzFace` with germanium transistors (`Is = 2e-7` A, gains of 70 and 120, which bias the
+collector of Q2 at -4.45 V) and its controls: the input level, the fuzz and the volume,
+the position of the wiper of the volume potentiometer with an audio taper. The input
+level and the volume are smoothed; the fuzz is not, so that the coefficients and the
+operating point are computed once per block.
+
+#### Usage
+
+```
+_ : fuzzFace_ui : _
+```
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+fuzzFace_ui_test = os.tosc(110) : dk.fuzzFace_ui;
 ```
