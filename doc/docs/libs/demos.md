@@ -6,7 +6,7 @@ This library provides a collection of example DSP algorithms and demonstrations
 used to illustrate Faust features, syntax, and best practices. It includes simple
 oscillators, filters, effects, and synthesis examples useful for learning and testing.
 
-The Demos library is organized into 8 sections:
+The Demos library is organized into 9 sections:
 
 * [Analyzers](#analyzers)
 * [Filters](#filters)
@@ -16,6 +16,7 @@ The Demos library is organized into 8 sections:
 * [Motion](#motion)
 * [Hysteresis](#hysteresis)
 * [Pink Trombone](#pink-trombone)
+* [DK Models](#dk-models)
 
 #### References
 
@@ -1250,4 +1251,30 @@ pink_trombone_demo : _
 ```
 dm = library("demos.lib");
 pink_trombone_demo_test = dm.pink_trombone_demo;
+```
+
+## DK Models
+
+
+----
+
+### `(dm.)diodeClipper_demo`
+
+Diode clipper demo application: the three RC diode clippers of `dkmodels.lib`
+(`dk.diodeClipper`, `dk.diodeClipperSingle` and `dk.diodeClipper2`), simulated by the
+nodal DK method, followed by a DC blocker. The single diode does not clip the negative
+half-waves, which keep the level of the drive: its output is lowered by 20 dB. The three
+circuits run at the same time, and the menu selects one.
+
+#### Usage
+
+```
+_ : diodeClipper_demo : _
+```
+
+#### Test
+```
+dm = library("demos.lib");
+os = library("oscillators.lib");
+diodeClipper_demo_test = os.tosc(110) : dm.diodeClipper_demo;
 ```

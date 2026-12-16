@@ -63,3 +63,4 @@ total_accel_demo_test = dm.total_accel_demo;
 orientation6_demo_test = dm.orientation6_demo;
 motion_wrapper_demo_test = par(i, 18, 0.5*os.tosc(0.5 + 0.5*i)) : dm.motion_wrapper_demo;
 pink_trombone_demo_test = dm.pink_trombone_demo;
+diodeClipper_demo_test = os.tosc(110) : dm.diodeClipper_demo;

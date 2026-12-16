@@ -341,6 +341,23 @@
 [(dm.)motion_wrapper_demo](demos.md#dmmotion_wrapper_demo)
 [(dm.)ja_transformer_demo](demos.md#dmja_transformer_demo)
 [(dm.)pink_trombone_demo](demos.md#dmpink_trombone_demo)
+[(dm.)diodeClipper_demo](demos.md#dmdiodeclipper_demo)
+
+## dkmodels
+
+[(dk.)diode](dkmodels.md#dkdiode)
+[(dk.)diodePair](dkmodels.md#dkdiodepair)
+[(dk.)diodeAntiparallel](dkmodels.md#dkdiodeantiparallel)
+[(dk.)newton](dkmodels.md#dknewton)
+[(dk.)fromList](dkmodels.md#dkfromlist)
+[(dk.)model](dkmodels.md#dkmodel)
+[(dk.)modelv](dkmodels.md#dkmodelv)
+[(dk.)diodeClipper](dkmodels.md#dkdiodeclipper)
+[(dk.)diodeClipper_ui](dkmodels.md#dkdiodeclipper_ui)
+[(dk.)diodeClipperSingle](dkmodels.md#dkdiodeclippersingle)
+[(dk.)diodeClipperSingle_ui](dkmodels.md#dkdiodeclippersingle_ui)
+[(dk.)diodeClipper2](dkmodels.md#dkdiodeclipper2)
+[(dk.)diodeClipper2_ui](dkmodels.md#dkdiodeclipper2_ui)
 
 ## dx7/dx7
 

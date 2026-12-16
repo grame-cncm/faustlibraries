@@ -29,6 +29,7 @@ or later.
 | [`check_backends.py`](#check_backendspy) | compiles every test for WebAssembly, Cmajor, Julia, Codebox, C#, Java; with `--compare`, compares their outputs with the C++ build | `make check-backends`, `make check-backend-outputs` (`--compare`), `check_doc.py` (`--changed --lang wasm`) |
 | [`check_tuning.py`](#check_tuningpy) | measures the pitch of the `physmodels.lib` models and MIDI instruments with faustprobe at 44.1 to 192 kHz, against a baseline | `make check-tuning` |
 | [`check_osc_claims.py`](#check_osc_claimspy) | measures the oscillators of `oscillators.lib` and the antialiased functions of `aanl.lib` with faustprobe: pitch and waveform at 44.1 to 192 kHz, aliasing, float noise, against a baseline | `make check-osc-claims` |
+| [`check_dk_claims.py`](#check_dk_claimspy) | measures the circuits of `dkmodels.lib` with faustprobe against independent references and `wdmodels.lib`, in float and double at 44.1 to 192 kHz, against a baseline | `make check-dk-claims` |
 | [`check_cpu.py`](#check_cpupy) | CPU cost of the tests, new / base ratio between two versions | `make check-cpu` |
 | [`lib_tests.py`](#lib_testspy) | inventory of a library's tests; adds tests to its doc blocks and to `tests/*.dsp` | — |
 | [`verify_matched2.py`](#verify_matched2py) | proves the rewrites of Vicanek's matched filters and checks their coefficients at 60 digits | `make verify-matched` |
@@ -997,6 +998,49 @@ levels; an entry no longer needed is reported. A new oscillator is covered as
 soon as its Usage and Test give a call with `freq`; a new `aanl.lib` function
 is added to `NONLINEAR`. Exit status 0, 1 on a deviation the baseline does
 not accept, 2 without faustprobe or the export. About a minute.
+
+### `check_dk_claims.py`
+
+```
+scripts/check_dk_claims.py [--faustprobe PATH] [--jobs N] [--only dk.xx ...]
+                           [--write-baseline] [--json FILE]
+make check-dk-claims [DK_CLAIMS_ARGS="--only dk.diodeClipper2"]
+```
+
+Measures what the circuits of `dkmodels.lib` promise: with six Newton
+iterations, their error stays below 1e-12 V in double precision and at the
+level of the rounding of their voltages in single precision, from 44.1 to
+192 kHz, and the same circuits built with `wdmodels.lib` give the same output.
+The references are computed in Python, in double precision, by methods that
+share nothing with the library's solver: a bisection of the nodal equation of
+the RC clippers at each sample, and for `dk.diodeClipper2` Brent's method on
+the equation of its second node once the first one is eliminated. The cases
+are `dk.diodeClipper`, `dk.diodeClipperSingle`, `dk.diodeClipper2`, the RC
+clipper with `dk.diodeAntiparallel(Is, Vt, 2, 1)` through `dk.modelv`, and the
+RC clipper written with `dk.model`, the current form of the state equation.
+Each one is rendered by faustprobe in `-double` and `-single` at the six rates
+of `check-precision`, on sines of 0.2 to 50 V, a square and a noise of 10 V
+(0.1 s each, rounded to single precision so that both builds and the
+reference see the same input). Keys:
+
+- `double`: an error above 1e-12 V in `-double`;
+- `single`: an error above 4e-6 in `-single`, in volts for an output below
+  1 V and relative to the peak above (the single diode reaches 43 V, where
+  floats are 3.8e-6 V apart). Not checked for `dk.model`: the run prints how
+  many times its error exceeds that of `dk.diodeClipper` (12 to 116 in
+  December 2026), the figure the doc of `dk.modelv` gives;
+- `wdf`: the `wdmodels.lib` tree of the same circuit, rendered in `-double`,
+  differs from the DK output by more than 1e-7 V, sample for sample (since
+  `wdmodels.lib` 2.0.4, a source in a leaf acts on the current sample). The
+  tree of `dk.diodeClipper2` negates its source: `wd.series` hands its parent
+  the opposite of its children's sum (*Port Orientation*);
+- `nonfinite`: a render is not finite.
+
+`tests/dk-claims-baseline.json` accepts deviations by case and key, each with
+its reason; an entry no longer needed is reported. A new circuit of
+`dkmodels.lib` is added to `CASES`, with its reference. Exit status 0, 1 on a
+deviation the baseline does not accept, 2 without faustprobe. About 30 s on
+ten cores, mostly the Python references.
 
 ### `check_filter_claims.py`
 

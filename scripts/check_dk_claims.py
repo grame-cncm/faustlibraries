@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Measure the circuits of dkmodels.lib against independent references.
+
+The doc blocks of dkmodels.lib state how accurate its circuits are: with six
+Newton iterations, the error stays below 1e-12 V in double precision and at
+the level of the rounding of the voltages of the circuit in single
+precision, from 44.1 to 192 kHz, and the same circuits built with
+wdmodels.lib give the same output.
+`make check` cannot see it: its references are made by the code they test.
+Here the references are computed in Python, in double precision, by methods
+that share nothing with the library's solver:
+
+- the RC clippers (`dk.diodeClipper`, `dk.diodeClipperSingle`, and the RC
+  clipper with `dk.diodeAntiparallel(Is, Vt, 2, 1)` through `dk.modelv`, and
+  through `dk.model` with a diode pair): a bisection of the nodal equation
+  `g v + f(v) = gr u + h` at each sample, the history current of the
+  capacitor `h` updated by the trapezoidal rule, `h' = 2 gc v - h`;
+- `dk.diodeClipper2`: the voltage of the first node eliminated, Brent's
+  method on the scalar equation of the second one (scipy.optimize.brentq).
+
+Each circuit is rendered by faustprobe in double and in single precision at
+the six rates of `make check-precision`, with six inputs of 0.1 s: sines of
+0.2, 2, 10 and 50 V at 1 kHz, a square of 10 V at 1 kHz and a uniform noise of
+10 V. The inputs are rounded to single precision first, so that both builds
+and the reference see the same input. The error of a render is the largest
+difference with the reference. Keys:
+
+- `double`: an error above DOUBLE_TOL (1e-12 V) in double precision;
+- `single`: an error above SINGLE_TOL (4e-6) in single precision, divided by
+  the larger of 1 V and the peak of the reference: in volts for an output
+  below 1 V, relative above (the output of the single diode reaches 43 V,
+  where floats are 3.8e-6 V apart). The largest errors measured in December
+  2026 are 2.7e-6 V for `dk.diodeClipper2` at 176.4 kHz, whose first node
+  reaches 31 V under the 50 V sine (floats 1.9e-6 V apart), and 2.0e-6 of
+  the peak for `dk.diodeClipperSingle`; the other circuits stay below 9e-7.
+  Not checked for `dk.model`, whose form of the state equation loses digits
+  in single precision: the doc of `dk.modelv` gives the ratio, printed here;
+- `wdf`: the same circuit built with wdmodels.lib, rendered in double
+  precision, differs from the DK output by more than WDF_TOL (1e-7, relative
+  above 1 V, as above), sample for sample: since wdmodels.lib 2.0.4, a
+  source in a leaf acts on the current sample. `wd.series` gives its
+  parent the opposite of the sum of its children's voltages (Port
+  Orientation, in wdmodels.lib), so the tree of `dk.diodeClipper2` negates
+  its source;
+- `nonfinite`: a render is not finite.
+
+tests/dk-claims-baseline.json accepts deviations by case and key, each with
+its reason. Exit status: 0, 1 on a deviation the baseline does not accept,
+2 when faustprobe is missing. Entries the run no longer needs are listed for
+removal.
+
+Usage:
+  scripts/check_dk_claims.py [--faustprobe PATH] [--jobs N] [--only dk.diodeClipper ...]
+                             [--json OUT] [--write-baseline]
+  make check-dk-claims [DK_CLAIMS_ARGS="--only dk.diodeClipper2"]
+
+It needs numpy, scipy and faustprobe, the offline probe of faust-rs
+(crates/cranelift-ffi): --faustprobe, $FAUSTPROBE, or `faustprobe` in PATH.
+About a minute on ten cores, mostly the Python references. The script only
+measures: it never edits a library.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+REPO = Path(__file__).resolve().parent.parent
+BASELINE = REPO / "tests" / "dk-claims-baseline.json"
+SRS = (44100, 48000, 88200, 96000, 176400, 192000)
+SECONDS = 0.1
+DOUBLE_TOL = 1e-12
+SINGLE_TOL = 4e-6
+WDF_TOL = 1e-7
+IS, VT = 1e-12, 0.026
+SIGNALS = (("sine 0.2V", "sine", 0.2), ("sine 2V", "sine", 2.0), ("sine 10V", "sine", 10.0),
+           ("sine 50V", "sine", 50.0), ("square 10V", "square", 10.0), ("noise 10V", "noise", 10.0))
+
+IMPORTS = 'dk = library("dkmodels.lib");\nwd = library("wdmodels.lib");\nma = library("maths.lib");\n'
+CLIPPER_WD = """circuit(u) = wd.buildtree(d : p : (cap, vs))
+with {{
+    d(i) = {law};
+    p(i) = wd.parallel(i);
+    cap(i) = wd.capacitor_Vout(i, 10e-9);
+    vs(i) = wd.resVoltage(i, 10000, u);
+}};
+"""
+CLIPPER2_WD = """circuit(u) = wd.buildtree(d : p2 : (cap2, (s : (res2, (p1 : (cap1, vs))))))
+with {
+    d(i) = wd.u_diodePair(i, 1e-12, 0.026);
+    p2(i) = wd.parallel(i);
+    cap2(i) = wd.capacitor_Vout(i, 10e-9);
+    s(i) = wd.series(i);
+    res2(i) = wd.resistor(i, 10000);
+    p1(i) = wd.parallel(i);
+    cap1(i) = wd.capacitor(i, 22e-9);
+    // wd.series inverts the polarity seen from its parent: the source is negated
+    vs(i) = wd.resVoltage(i, 4700, 0 - u);
+};
+"""
+# The RC clipper through dk.modelv or dk.model: u -R- v, C and the law from v to the ground.
+CLIPPER_V = ("dk.modelv(1, 1, 1, 1, -1, 0, 2*gc, 0, 0, 1, 1/g, gr/g, 0 - 1/g, {law}, 6)"
+             " with {{ gr = 1/10000; gc = 2*10e-9*ma.SR; g = gr + gc; }}")
+CLIPPER_I = ("dk.model(1, 1, 1, 1, 2*gc/g - 1, 2*gc*gr/g, 0 - 2*gc/g, 1/g, gr/g, 0 - 1/g, 1/g, gr/g, 0 - 1/g, {law}, 6)"
+             " with {{ gr = 1/10000; gc = 2*10e-9*ma.SR; g = gr + gc; }}")
+
+# case -> the DK expression, the WDF program (None: no WDF counterpart), the reference
+CASES = {
+    "dk.diodeClipper": ("dk.diodeClipper(10000, 10e-9, 1e-12, 0.026)",
+                        CLIPPER_WD.format(law="wd.u_diodePair(i, 1e-12, 0.026)"), ("clipper", "pair")),
+    "dk.diodeClipperSingle": ("dk.diodeClipperSingle(10000, 10e-9, 1e-12, 0.026)",
+                              CLIPPER_WD.format(law="wd.u_diodeSingle(i, 1e-12, 0.026)"), ("clipper", "single")),
+    "dk.diodeClipper2": ("dk.diodeClipper2(4700, 10000, 22e-9, 10e-9, 1e-12, 0.026)", CLIPPER2_WD, ("clipper2", "pair")),
+    "dk.diodeAntiparallel": (CLIPPER_V.format(law="dk.diodeAntiparallel(1e-12, 0.026, 2, 1)"),
+                             CLIPPER_WD.format(law="wd.u_diodeAntiparallel(i, 1e-12, 0.026, 2, 1)"),
+                             ("clipper", "anti21")),
+    "dk.model": (CLIPPER_I.format(law="dk.diodePair(1e-12, 0.026)"), None, ("clipper", "pair")),
+}
+NO_SINGLE = {"dk.model"}
+
+
+def law(name: str):
+    def ex(x):
+        return math.exp(max(-700.0, min(700.0, x)))
+    if name == "pair":
+        return lambda v: IS * (ex(v / VT) - ex(-v / VT))
+    if name == "single":
+        return lambda v: IS * (ex(v / VT) - 1.0)
+    if name == "anti21":
+        return lambda v: IS * (ex(v / (2 * VT)) - ex(-v / VT))
+    raise ValueError(name)
+
+
+def signals(sr: int) -> np.ndarray:
+    """The inputs, frames x signals, rounded to single precision."""
+    n = int(round(SECONDS * sr))
+    t = np.arange(n) / sr
+    rng = np.random.default_rng(1)
+    cols = []
+    for _, kind, amp in SIGNALS:
+        if kind == "sine":
+            cols.append(amp * np.sin(2 * np.pi * 1000 * t))
+        elif kind == "square":
+            cols.append(amp * np.sign(np.sin(2 * np.pi * 1000 * t + 1e-9)))
+        else:
+            cols.append(amp * rng.uniform(-1, 1, n))
+    return np.stack(cols, axis=1).astype(np.float32).astype(np.float64)
+
+
+def ref_clipper(u: np.ndarray, sr: int, lawname: str, r=1e4, c=10e-9) -> np.ndarray:
+    """u -R- v, C and the law from v to the ground: bisection at each sample."""
+    f = law(lawname)
+    gr, gc = 1 / r, 2 * c * sr
+    g = gr + gc
+    h, y = 0.0, np.zeros(len(u))
+    for k, un in enumerate(u.tolist()):
+        p = gr * un + h
+        lo, hi = -60.0, 60.0
+        for _ in range(200):
+            m = 0.5 * (lo + hi)
+            if m == lo or m == hi:
+                break
+            if g * m + f(m) - p > 0:
+                hi = m
+            else:
+                lo = m
+        v = 0.5 * (lo + hi)
+        y[k] = v
+        h = 2 * gc * v - h
+    return y
+
+
+def ref_clipper2(u: np.ndarray, sr: int, lawname: str, r1=4700.0, r2=1e4, c1=22e-9, c2=10e-9) -> np.ndarray:
+    """u -R1- v1 -R2- v2, C1 at v1, C2 and the law at v2: v1 eliminated, Brent on v2."""
+    from scipy.optimize import brentq
+    f = law(lawname)
+    g1, g2, gc1, gc2 = 1 / r1, 1 / r2, 2 * c1 * sr, 2 * c2 * sr
+    y00 = g1 + g2 + gc1
+    a = g2 + gc2 - g2 * g2 / y00
+    h1 = h2 = 0.0
+    y = np.zeros(len(u))
+    for k, un in enumerate(u.tolist()):
+        b = g1 * un + h1
+        rhs = g2 * b / y00 + h2
+        v2 = brentq(lambda v: a * v + f(v) - rhs, -60, 60, xtol=1e-16, rtol=1e-15, maxiter=500)
+        v1 = (b + g2 * v2) / y00
+        y[k] = v2
+        h1, h2 = 2 * gc1 * v1 - h1, 2 * gc2 * v2 - h2
+    return y
+
+
+def reference(job):
+    case, sr, col = job
+    kind, lawname = CASES[case][2]
+    u = signals(sr)[:, col]
+    return job, (ref_clipper if kind == "clipper" else ref_clipper2)(u, sr, lawname)
+
+
+def write_wav(path: Path, data: np.ndarray, sr: int) -> None:
+    """A WAV file of 64-bit floats, one channel per signal (faustprobe's `--in file:`)."""
+    data = np.ascontiguousarray(data, dtype="<f8")
+    n, ch = data.shape
+    size = n * ch * 8
+    path.write_bytes(b"RIFF" + struct.pack("<I", 36 + size) + b"WAVE"
+                     + b"fmt " + struct.pack("<IHHIIHH", 16, 3, ch, sr, sr * ch * 8, ch * 8, 64)
+                     + b"data" + struct.pack("<I", size) + data.tobytes())
+
+
+def render(faustprobe: str, program: str, sr: int, precision: str, tmp: Path, tag: str) -> np.ndarray:
+    dsp, out, wav = tmp / f"{tag}.dsp", tmp / f"{tag}.npy", tmp / f"in-{sr}.wav"
+    dsp.write_text(program)
+    r = subprocess.run([faustprobe, f"--{precision}", "-I", str(REPO), "--sr", str(sr),
+                        "-n", str(int(round(SECONDS * sr))), "--in", f"file:{wav}", "--quiet",
+                        "--out", str(out), str(dsp)], capture_output=True, text=True, timeout=600, cwd=REPO)
+    if r.returncode:
+        raise RuntimeError(f"faustprobe failed on {tag}:\n{r.stderr}")
+    return np.load(out)
+
+
+def measure(case: str, sr: int, refs: dict, faustprobe: str, tmp: Path) -> dict:
+    dk, wdf, _ = CASES[case]
+    n = len(SIGNALS)
+    tag = f"{case.replace('.', '_')}-{sr}"
+    res = {"case": case, "sr": sr, "peak": [], "double": [], "single": [], "wdf": [], "nonfinite": []}
+    prog = IMPORTS + f"process = par(k, {n}, {dk});\n"
+    out = {p: render(faustprobe, prog, sr, p, tmp, f"{tag}-{p}") for p in ("double", "single")}
+    for k in range(n):
+        yr = refs[(case, sr, k)]
+        scale = max(1.0, float(np.abs(yr).max()))
+        res["peak"].append(float(np.abs(yr).max()))
+        for p in ("double", "single"):
+            y = out[p][:, k]
+            if not np.isfinite(y).all():
+                res["nonfinite"].append(f"{p} {SIGNALS[k][0]}")
+                res[p].append(math.inf)
+            else:
+                res[p].append(float(np.abs(y - yr).max()) / (scale if p == "single" else 1.0))
+    if wdf:
+        w = render(faustprobe, IMPORTS + wdf + f"process = par(k, {n}, circuit);\n", sr, "double", tmp, f"{tag}-wdf")
+        for k in range(n):
+            yd = out["double"][:, k]
+            res["wdf"].append(float(np.abs(w[:, k] - yd).max()) / max(1.0, float(np.abs(yd).max())))
+    return res
+
+
+def deviations(r: dict) -> list[tuple[str, str]]:
+    out = []
+    worst = lambda key: max(range(len(SIGNALS)), key=lambda k: r[key][k])
+    if r["nonfinite"]:
+        out.append(("nonfinite", f"{r['sr']} Hz: " + ", ".join(r["nonfinite"])))
+    for key, tol in (("double", DOUBLE_TOL), ("single", SINGLE_TOL), ("wdf", WDF_TOL)):
+        if not r[key] or (key == "single" and r["case"] in NO_SINGLE):
+            continue
+        k = worst(key)
+        if r[key][k] > tol:
+            out.append((key, f"{r['sr']} Hz, {SIGNALS[k][0]}: error {r[key][k]:.2e} > {tol:g}"))
+    return out
+
+
+def find_faustprobe(given: str | None) -> str | None:
+    for cand in (given, os.environ.get("FAUSTPROBE"), shutil.which("faustprobe")):
+        if cand and Path(cand).expanduser().is_file():
+            return str(Path(cand).expanduser())
+    return None
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--faustprobe", help="faustprobe binary (default: $FAUSTPROBE, then PATH)")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count())
+    ap.add_argument("--json", type=Path, help="write every measurement to this file")
+    ap.add_argument("--only", nargs="*", help="measure these cases only (dk.diodeClipper ...)")
+    ap.add_argument("--baseline", type=Path, default=BASELINE)
+    ap.add_argument("--write-baseline", action="store_true",
+                    help="record the current deviations as accepted (all cases, maintainers only)")
+    args = ap.parse_args()
+    if args.write_baseline and args.only:
+        ap.error("--write-baseline needs a run over all cases")
+    args.faustprobe = find_faustprobe(args.faustprobe)
+    if not args.faustprobe:
+        print("check_dk_claims: faustprobe not found (--faustprobe, $FAUSTPROBE or PATH); "
+              "build it in faust-rs: cargo build --release -p cranelift-ffi --bin faustprobe", file=sys.stderr)
+        return 2
+    accepted = json.loads(args.baseline.read_text()).get("accepted", {}) if args.baseline.is_file() else {}
+    cases = list(CASES)
+    if args.only:
+        unknown = set(args.only) - set(cases)
+        if unknown:
+            ap.error(f"unknown case(s): {' '.join(sorted(unknown))}; known: {' '.join(cases)}")
+        cases = [c for c in cases if c in args.only]
+
+    jobs = [(c, sr, k) for c in cases for sr in SRS for k in range(len(SIGNALS))]
+    with ProcessPoolExecutor(args.jobs) as pool:
+        refs = dict(pool.map(reference, jobs, chunksize=1))
+    with tempfile.TemporaryDirectory(prefix="dk-claims-") as tmpdir, ThreadPoolExecutor(args.jobs) as pool:
+        tmp = Path(tmpdir)
+        for sr in SRS:
+            write_wav(tmp / f"in-{sr}.wav", signals(sr), sr)
+        results = list(pool.map(lambda cs: measure(cs[0], cs[1], refs, args.faustprobe, tmp),
+                                [(c, sr) for c in cases for sr in SRS]))
+
+    print("largest error over the signals, in V (single, wdf: relative above 1 V)")
+    print(f"{'case':<22} {'rate':>6} {'peak':>7} {'double':>9} {'single':>9} {'wdf':>9}")
+    for r in results:
+        wdf = f"{max(r['wdf']):9.1e}" if r["wdf"] else ""
+        print(f"{r['case']:<22} {r['sr']:>6} {max(r['peak']):7.2f} {max(r['double']):9.1e} {max(r['single']):9.1e} {wdf}")
+    byrate = {(r["case"], r["sr"]): max(r["single"]) for r in results}
+    for r in results:
+        if r["case"] == "dk.model" and ("dk.diodeClipper", r["sr"]) in byrate:
+            print(f"dk.model / dk.diodeClipper in single precision at {r['sr']} Hz: "
+                  f"{max(r['single']) / byrate[('dk.diodeClipper', r['sr'])]:.0f}x")
+
+    failures, found = 0, {}
+    for r in results:
+        for key, msg in deviations(r):
+            found.setdefault(r["case"], {}).setdefault(key, msg)
+            reason = accepted.get(r["case"], {}).get(key)
+            if reason:
+                print(f"[accepted] {r['case']} {key}: {msg} -- {reason}")
+            else:
+                failures += 1
+                print(f"[fail] {r['case']} {key}: {msg}")
+    stale = [f"{c}: {k}" for c, keys in accepted.items() for k in keys if k not in found.get(c, {})]
+    if args.only:  # a partial run cannot tell what is stale
+        stale = [line for line in stale if line.split(":")[0] in args.only]
+    if args.json:
+        args.json.write_text(json.dumps({"signals": [s[0] for s in SIGNALS], "results": results}, indent=1))
+    if args.write_baseline:
+        new = {c: {k: accepted.get(c, {}).get(k) or f"TODO: why is this accepted? ({msg})"
+                   for k, msg in sorted(keys.items())} for c, keys in sorted(found.items())}
+        args.baseline.write_text(json.dumps(
+            {"comment": "Accepted deviations of the dkmodels.lib circuits from their documentation, see "
+                        "scripts/check_dk_claims.py; each entry gives the reason.",
+             "accepted": new}, indent=1) + "\n")
+        print(f"[baseline] written to {os.path.relpath(args.baseline, REPO)}")
+    elif stale:
+        print(f"\nBaseline entries no longer needed (remove them from {os.path.relpath(args.baseline, REPO)}):")
+        for line in sorted(stale):
+            print("  " + line)
+    print(f"\ncheck_dk_claims: {len(cases)} cases at {len(SRS)} rates, {len(SIGNALS)} signals each; "
+          + ("OK." if not failures or args.write_baseline else f"FAILED ({failures} deviation(s) not in the baseline)."))
+    return 1 if failures and not args.write_baseline else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
