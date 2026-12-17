@@ -20,11 +20,12 @@ voltages across and the currents through the `nv` nonlinear ports, which the law
 of the component relates. Newton's method solves the second line for `v`: it works on
 the `nv` nonlinear voltages only, however many nodes the linear part has.
 
-The DK Models library is organized into 4 sections:
+The DK Models library is organized into 5 sections:
 
 * [Component Laws](#component-laws)
 * [Solver](#solver)
 * [State-Space Models](#state-space-models)
+* [Tabulated Solution](#tabulated-solution)
 * [Circuits](#circuits)
 
 #### Writing a model
@@ -38,7 +39,9 @@ gives the currents of its ports, their Jacobian, where Newton's method starts an
 it limits its steps: diodes (`diode`, `diodePair`, `diodeAntiparallel`), bipolar
 transistors (`npn`, `pnp`) and triodes (`triode`); `laws` puts several side by side.
 The number of Newton iterations is fixed at compile time: the cost of a sample is that
-of the worst case, without a branch.
+of the worst case, without a branch. When the parameters are fixed, the solution may
+instead be read from a table computed at init, for one or two ports (`tab1`, `tab2`),
+and refined by an iteration or two (`refine`): `modelvt` takes such a solver.
 
 The state equation has two forms. `model` writes it from the currents `i`, as above.
 When `K` is invertible, `i = K^-1 (v - p)`, and `modelv` writes it from the voltages:
@@ -668,6 +671,200 @@ modelv_coupled_test = 10*os.tosc(110) : dk.modelv(2, 1, 2, 2, (-1, 0, 0, -1), (0
 modelv_3_test = 10*os.tosc(110) : dk.modelv(3, 1, 3, 1, (-1, 0, 0, 0, -1, 0, 0, 0, -1), (0, 0, 0), (2*gc1, 0, 0, 0, 2*gc2, 0, 0, 0, 2*gc3), (0, 0, 0), 0, (0, 0, 1), (z00, z01, z02, z01, z11, z12, z02, z12, z22), (z00*g1, z01*g1, z02*g1), (0 - z00, 0 - z01, 0 - z02, 0 - z01, 0 - z11, 0 - z12, 0 - z02, 0 - z12, 0 - z22), dk.diodePair(1e-12, 0.026), 6) with { g1 = 1/4700; g2 = 1/10000; g3 = 1/22000; gc1 = 2*22e-9*ma.SR; gc2 = 2*10e-9*ma.SR; gc3 = 2*4.7e-9*ma.SR; a = g1 + g2 + gc1; b = g2 + g3 + gc2; c = g3 + gc3; det = a*(b*c - g3*g3) - g2*g2*c; z00 = (b*c - g3*g3)/det; z01 = g2*c/det; z02 = g2*g3/det; z11 = a*c/det; z12 = a*g3/det; z22 = (a*b - g2*g2)/det; };
 ```
 
+## Tabulated Solution
+
+When the parameters of a circuit are fixed, the solution `v` of `v = p + K i(v)` is a
+function of `p` alone, which can be computed once, at init, and read from a table at
+every sample instead of Newton's iterations (Yeh, Abel and Smith). `tab1` tabulates it
+for one port, `tab2` for two coupled ports; `refine` adds Newton iterations from the
+table's solution, and `modelvt` is `modelv` with such a solver.
+
+The tables are computed at init, by 12 iterations of Newton's method per point, from
+the solution of the neighboring point computed before it (the first one from the law's
+start). The laws' start, made for a port alone, can fall below the solution of coupled
+ports, where a step overflows the exponential; a neighbor on the grid is within a few
+percent of `p`. The tables are interpolated with Catmull-Rom cubics
+(`it.interpolate_cubic`). They are uniform in `asinh(p/0.2)` and hold `asinh(v/0.2)`:
+fine within a few tenths of a volt, where the junctions bend, logarithmic beyond, where
+a conducting junction is logarithmic and a blocked one linear. A domain of -1000 to
+1000 V costs no more than -10 to 10 V. The grid has a node at `p = 0`, and its index is
+computed from `p` itself, so that a small `p` keeps its digits in single precision.
+Outside the domain, `p` is clamped to it, and the solution is that of its bound.
+
+On the diode clippers of this library (`scripts/check_dk_claims.py`, 44.1 to 192 kHz,
+sines of 0.2 to 50 V, a square and a noise of 10 V; single precision, `-O3`, on an Apple
+M5):
+
+| Solver | Double | Single | ns/sample |
+|---|---|---|---|
+| `newton`, 6 iterations | 1e-13 V | 5e-7 V | 78 to 82 |
+| `tab1`, 4096 points | 6.5e-8 V | 2.8e-6 V, 7.2e-6 of 43 V | 34 |
+| `tab1`, 1024 points, `refine` 1 | 1e-11 V | 2.8e-6 V, 2.5e-6 of 43 V | 45 |
+
+and on two RC clippers in cascade with a diode pair at each node, two coupled ports:
+
+| Solver | Double | Single | ns/sample |
+|---|---|---|---|
+| `newton`, 6 iterations | 3.1e-7 V | 1.1e-6 V | 107 |
+| `tab2`, 256 x 256 points | 4.6e-4 V | 4.6e-4 V | 51 |
+| `tab2`, 256 x 256 points, `refine` 2 | 1.9e-12 V | 1.2e-6 V | 80 to 84 |
+
+The error of a table alone falls as the cube of its step. For two coupled ports, the
+knee of one port moves with the current of the other, across the axes of the grid, and
+a table alone stays coarse; a few Newton iterations from it are more precise than the
+six from the laws' start, which do not converge at 44.1 and 48 kHz under 50 V.
+`K`, the law and the domain are fixed: the tables are computed at init, and a control
+among them is read only there.
+
+----
+
+### `(dk.)tab1`
+
+The solution of the one-port equation `v = p + K i(v)` read from a table of `S` points
+on `[pmin, pmax]`, computed at init, with cubic interpolation (see the section): what
+`newton(1, K, law, niter)` computes, for four table reads, a cubic, an `asinh` and a
+`sinh` instead of `niter` iterations. On the diode clippers of this library, 4096
+points on -1000 to 1000 V stay within 6.5e-8 V of the solution, for 34 ns per sample
+instead of 80; 1024 points and one iteration of `refine`, within 1e-11 V, for 45 ns.
+Outside `[pmin, pmax]`, the solution is that of the nearest bound.
+
+#### Usage
+
+```
+p : tab1(K, law, pmin, pmax, S) : v
+```
+
+Where:
+
+* `p`: the voltage of the port without its current
+* `K`: the coefficient of the current in the port's equation, negative for a passive
+  circuit
+* `law`: the law of the port, such as `diodePair(Is, Vt)`
+* `pmin`, `pmax`: the domain of the table, with `pmin < 0 < pmax`
+* `S`: the number of points of the table, at least 8 (constant numerical expression)
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+tab1_test = 10*os.tosc(110) : dk.tab1(-1000, dk.diodePair(1e-12, 0.026), -16, 16, 1024);
+tab1_single_test = 10*os.tosc(110) : dk.tab1(-1000, dk.diode(1e-12, 0.026), -16, 16, 1024);
+tab1_bound_test = 30*os.tosc(110) : dk.tab1(-1000, dk.diodePair(1e-12, 0.026), -16, 16, 64);
+```
+
+----
+
+### `(dk.)tab2`
+
+The solution of two coupled ports, `v = p + K i(v)` with `v` and `p` of two entries, read
+from two tables of `S x S` points on `[pmin1, pmax1] x [pmin2, pmax2]` with bicubic
+interpolation (see the section): what `newton(2, K, law, niter)` computes, for 32 table
+reads instead of `niter` iterations. The tables hold `2*S*S` numbers, computed at init:
+42 ms for 256 points per side on an Apple M5. Outside the domain, each `p` is clamped
+to it.
+
+The knee of a port moves with the current of the other one, across the axes of the
+grid: on two RC clippers in cascade with a diode pair at each node, 256 points per side
+on -64 to 64 V stay within 4.6e-4 V of the solution, for 51 ns per sample instead of 107
+for six iterations. Two iterations of `refine` after it give 1.9e-12 V, for 80 ns.
+
+#### Usage
+
+```
+p1, p2 : tab2(K, law, pmin1, pmax1, pmin2, pmax2, S) : v1, v2
+```
+
+Where:
+
+* `p1`, `p2`: the voltages of the ports without their currents
+* `K`: the `2 x 2` matrix `K`, as the list of its entries in row-major order
+* `law`: the law of the ports, such as `diodePair(Is, Vt)`, repeated on both, or
+  `laws((l1, l2))`
+* `pmin1`, `pmax1`, `pmin2`, `pmax2`: the domain of `p1` and `p2`, each containing 0
+* `S`: the number of points per side, at least 8 (constant numerical expression)
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+tab2_test = 10*os.tosc(110) <: _, *(0.5) : dk.tab2((-1000, -300, -300, -800), dk.diodePair(1e-12, 0.026), -16, 16, -16, 16, 64);
+```
+
+----
+
+### `(dk.)refine`
+
+`niter` iterations of Newton's method on `v = p + K i(v)` from the solution of another
+solver, such as `tab1` or `tab2`, instead of the law's start: a table close to the
+solution and one iteration give the precision of Newton's method, quadratic
+convergence, for the cost of the table and one iteration. Each step is bounded to
+0.1 V plus a tenth of the voltage, then by the law's `limit`: the laws of one port have
+no limit, their start, which `refine` replaces, is what keeps them from an overflow,
+and a coarse table could start them where a step leaves the range of a float. A table
+within a few `Vt` of the solution, as those of the section are, never meets the bound.
+
+#### Usage
+
+```
+si.bus(nv) : refine(nv, K, law, niter, solve) : si.bus(nv)
+```
+
+Where:
+
+* `nv`: the number of nonlinear ports (constant numerical expression)
+* `K`: the `nv x nv` matrix `K`, as the list of its entries in row-major order
+* `law`: the law of the ports
+* `niter`: the number of iterations (constant numerical expression)
+* `solve`: the solver whose solution Newton's method starts from, from `nv` voltages
+  `p` to `nv` voltages `v`
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+refine_test = 10*os.tosc(110) : dk.refine(1, -1000, dk.diodePair(1e-12, 0.026), 1, dk.tab1(-1000, dk.diodePair(1e-12, 0.026), -16, 16, 64));
+refine_2_test = 10*os.tosc(110) <: _, *(0.5) : dk.refine(2, (-1000, -300, -300, -800), dk.diodePair(1e-12, 0.026), 2, dk.tab2((-1000, -300, -300, -800), dk.diodePair(1e-12, 0.026), -16, 16, -16, 16, 64));
+```
+
+----
+
+### `(dk.)modelvt`
+
+`modelv` with a solver of its own in place of Newton's iterations, such as `tab1` or
+`tab2`: the state-space model in voltage form,
+
+```
+p[n] = G x[n-1] + H u[n],   v[n] = solve(p[n])
+x[n] = Av x[n-1] + Bv u[n] + Cv v[n]
+y[n] = Dv x[n-1] + Ev u[n] + Fv v[n]
+```
+
+with the matrices of `modelv`, and `K` and the law inside the solver. The section gives
+the precision and the cost of the diode clippers of this library rebuilt with it.
+
+#### Usage
+
+```
+si.bus(nu) : modelvt(nx, nu, nv, ny, A, B, C, D, E, F, G, H, solve) : si.bus(ny)
+```
+
+Where:
+
+* `nx`, `nu`, `nv`, `ny`: the numbers of states, inputs, nonlinear ports and outputs
+  (constant numerical expressions)
+* `A`, `B`, `C`, `D`, `E`, `F`, `G`, `H`: the matrices of `modelv`, as lists of their
+  entries in row-major order
+* `solve`: a block from the `nv` voltages `p` to the `nv` voltages `v`, such as
+  `tab1(K, law, pmin, pmax, S)`
+
+#### Test
+```
+dk = library("dkmodels.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+modelvt_test = 10*os.tosc(110) : dk.modelvt(1, 1, 1, 1, -1, 0, 2*gc, 0, 0, 1, 1/g, gr/g, dk.tab1(0 - 1/g, dk.diodePair(1e-12, 0.026), -16, 16, 1024)) with { gr = 1e-4; gc = 2*10e-9*ma.SR; g = gr + gc; };
+```
+
 ## Circuits
 
 Circuits ready to use. The input is a voltage source, in V, and the output a voltage,
@@ -729,9 +926,10 @@ diodeClipper_jump_test = 10*os.tosc(110) : dk.diodeClipper(1000*pow(100, sq), 10
 
 `diodeClipper` with its controls: the drive before the circuit, the cutoff, which sets
 `r` for `c = 10 nF`, and the level after it. Silicon diodes, `Is = 1e-12` A and
-`Vt = 0.026` V. The drive, the cutoff and the level are smoothed, the cutoff smoothed around its default value, so that a cutoff that does not move gives the
-coefficients of that value from the first sample; they are then recomputed at every
-sample, which costs up to 30% more than at block rate.
+`Vt = 0.026` V. The drive, the cutoff and the level are smoothed, the cutoff around its
+default value, so that a cutoff that does not move gives the coefficients of that value
+from the first sample; they are then recomputed at every sample, which costs up to 30%
+more than at block rate.
 
 #### Usage
 
@@ -796,7 +994,7 @@ sets `r` for `c = 10 nF`, and the level after it. A silicon diode, `Is = 1e-12` 
 `Vt = 0.026` V. The negative half-waves are not clipped: at the default drive of 20 dB,
 they reach the input level times 10, hence the level of -60 to -8 dB, -20 dB by default.
 The output is not centered. The drive, the cutoff and the level are smoothed, the cutoff
-smoothed around its default value, so that a cutoff that does not move gives the
+around its default value, so that a cutoff that does not move gives the
 coefficients of that value from the first sample; they are then recomputed at every
 sample, which costs up to 30% more than at block rate.
 
@@ -867,7 +1065,7 @@ diodeClipper2_jump_test = 10*os.tosc(110) : dk.diodeClipper2(470*pow(100, sq), 1
 level after it. The cutoff sets `r2 = 1/(2*pi*fc*c2)` and `r1 = 0.47*r2`, with
 `c1 = 22 nF` and `c2 = 10 nF`: the two corners of the lowpass move together. Silicon
 diodes, `Is = 1e-12` A and `Vt = 0.026` V. The drive, the cutoff and the level are
-smoothed, the cutoff smoothed around its default value, so that a cutoff that does not move gives the
+smoothed, the cutoff around its default value, so that a cutoff that does not move gives the
 coefficients of that value from the first sample; they are then recomputed at every
 sample, which costs up to 30% more than at block rate.
 

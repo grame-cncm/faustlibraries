@@ -17,6 +17,16 @@ nothing with the library's solver:
   capacitor `h` updated by the trapezoidal rule, `h' = 2 gc v - h`;
 - `dk.diodeClipper2`: the voltage of the first node eliminated, Brent's
   method on the scalar equation of the second one (scipy.optimize.brentq);
+- the same clippers solved by a table (`dk.tab1`, `dk.tab1 single`,
+  `dk.tab1 clipper2`: `dk.modelvt` and `dk.tab1` on -1000 to 1000 V with 4096
+  points) and by a table of 1024 points and one Newton iteration
+  (`dk.refine`), against the same references;
+- two RC clippers in cascade with a diode pair at each node, two coupled
+  ports, by six Newton iterations (`dk.modelv coupled`), by `dk.tab2` on -64
+  to 64 V with 256 points per side (`dk.tab2`), and by that table and two
+  Newton iterations (`dk.refine tab2`): the two nodal equations solved by
+  MINPACK's hybrid method (scipy.optimize.root), bisections when its residual
+  is not at the rounding;
 - `dk.tubeScreamerClip`, `dk.triodeStage`, `dk.fuzzFace` and `dk.wahPedal`,
   with the parameters of their `_ui` variants: ACME.jl, which builds the same schematic
   from its components and discretizes it by the same method
@@ -32,8 +42,8 @@ the six rates of `make check-precision`, with six inputs of 0.1 s: sines of
 Face (it saturates from 0.01 V, and a noise of 1 V at 192 kHz drives about an
 ampere through its input capacitor, where ACME's absolute tolerance is out of
 reach) and 0.02 for the wah pedal (up to 1 V, the levels of a guitar, where
-its count of iterations was measured). The inputs are rounded to single precision first, so that both builds
-and the reference see the same input. The error of a render is the largest
+its count of iterations was measured). The inputs are rounded to single
+precision first, so that both builds and the reference see the same input. The error of a render is the largest
 difference with the reference. Keys:
 
 - `double`: an error above DOUBLE_TOL (1e-12 V) in double precision, or
@@ -58,7 +68,15 @@ difference with the reference. Keys:
   output of 0.4 V; in double precision, a perturbation of the states of the
   size of a float rounding moves its output by as much); 2e-5 for the wah
   pedal, whose resonance has a gain of 21 dB (9.3e-6 V measured on an output of
-  1.25 V);
+  1.25 V). The tables have the tolerance of their interpolation: 1e-7 V in
+  double precision for `dk.tab1` (6.5e-8 V measured), 1e-5 in single precision
+  for its single diode (7.2e-6 of the peak, the rounding of asinh(v/0.2) at
+  43 V); 1e-3 V for `dk.tab2` (4.6e-4 V measured: the knee of a port moves
+  with the current of the other one, across the axes of the grid). One Newton
+  iteration after `dk.tab1` gives 2e-11 V (9.9e-12 measured), two after
+  `dk.tab2` 5e-12 V (1.9e-12). Six iterations from the laws' start are not
+  enough for the coupled ports at 44.1 and 48 kHz under 50 V: 5e-7 V
+  (3.1e-7 measured);
 - `wdf`: the same circuit built with wdmodels.lib, rendered in double
   precision, differs from the DK output by more than WDF_TOL (1e-7, relative
   above 1 V, as above), sample for sample: since wdmodels.lib 2.0.4, a
@@ -80,7 +98,8 @@ Usage:
 
 It needs numpy, scipy and faustprobe, the offline probe of faust-rs
 (crates/cranelift-ffi): --faustprobe, $FAUSTPROBE, or `faustprobe` in PATH.
-About 25 s on ten cores, mostly the Python references and ACME. The script
+About 1 min 30 s on ten cores, mostly the Python references (the coupled
+clippers) and ACME. The script
 only measures: it never edits a library.
 """
 
@@ -139,6 +158,23 @@ CLIPPER_V = ("dk.modelv(1, 1, 1, 1, -1, 0, 2*gc, 0, 0, 1, 1/g, gr/g, 0 - 1/g, {l
 CLIPPER_I = ("dk.model(1, 1, 1, 1, 2*gc/g - 1, 2*gc*gr/g, 0 - 2*gc/g, 1/g, gr/g, 0 - 1/g, 1/g, gr/g, 0 - 1/g, {law}, 6)"
              " with {{ gr = 1/10000; gc = 2*10e-9*ma.SR; g = gr + gc; }}")
 
+# The diode clippers through dk.modelvt and dk.tab1: the solution read from a table.
+TAB1 = "dk.tab1({k}, {law}, -1000, 1000, 4096)"
+CLIPPER_T = ("dk.modelvt(1, 1, 1, 1, -1, 0, 2*gc, 0, 0, 1, 1/g, gr/g, " + TAB1.format(k="0 - 1/g", law="{law}") + ")"
+             " with {{ gr = 1/10000; gc = 2*10e-9*ma.SR; g = gr + gc; }}")
+CLIPPER2_T = ("dk.modelvt(2, 1, 1, 1, (2*gc1/y00 - 1, 0, 0, -1), (2*gc1*g1/y00, 0), (2*gc1*g2/y00, 2*gc2), (0, 0), 0, 1,"
+              " (z01, z11), z01*g1, " + TAB1.format(k="0 - z11", law="dk.diodePair(1e-12, 0.026)") + ")"
+              " with { g1 = 1/4700; g2 = 1/10000; gc1 = 2*22e-9*ma.SR; gc2 = 2*10e-9*ma.SR; y00 = g1 + g2 + gc1;"
+              " y11 = g2 + gc2; det = y00*y11 - g2*g2; z01 = g2/det; z11 = y00/det; }")
+
+# Two RC clippers in cascade, a diode pair at each node: two coupled ports, the output v2.
+KC = "(0 - z00, 0 - z01, 0 - z01, 0 - z11)"
+TAB2 = "dk.tab2(" + KC + ", dk.diodePair(1e-12, 0.026), -64, 64, -64, 64, 256)"
+COUPLED = ("(dk.{f}(2, 1, 2, 2, (-1, 0, 0, -1), (0, 0), (2*gc1, 0, 0, 2*gc2), (0, 0, 0, 0), (0, 0), (1, 0, 0, 1),"
+           " (z00, z01, z01, z11), (z00*g1, z01*g1), {solve}) : !, _)"
+           " with {{ g1 = 1/4700; g2 = 1/10000; gc1 = 2*22e-9*ma.SR; gc2 = 2*10e-9*ma.SR; y00 = g1 + g2 + gc1;"
+           " y11 = g2 + gc2; det = y00*y11 - g2*g2; z00 = y11/det; z01 = g2/det; z11 = y00/det; }}")
+
 # The circuits with an amplifier, transistors or a triode: ACME.jl simulates the same schematic
 # (scripts/dk_acme_reference.jl). circuit, its parameters, the tolerance of ACME's solver.
 PNP = "dk.pnp({}, 0.026, {}, 2)"
@@ -162,6 +198,17 @@ CASES = {
                              CLIPPER_WD.format(law="wd.u_diodeAntiparallel(i, 1e-12, 0.026, 2, 1)"),
                              ("clipper", "anti21")),
     "dk.model": (CLIPPER_I.format(law="dk.diodePair(1e-12, 0.026)"), None, ("clipper", "pair")),
+    "dk.tab1": (CLIPPER_T.format(law="dk.diodePair(1e-12, 0.026)"), None, ("clipper", "pair")),
+    "dk.tab1 single": (CLIPPER_T.format(law="dk.diode(1e-12, 0.026)"), None, ("clipper", "single")),
+    "dk.tab1 clipper2": (CLIPPER2_T, None, ("clipper2", "pair")),
+    "dk.refine": (CLIPPER_T.format(law="dk.diodePair(1e-12, 0.026)").replace(
+        TAB1.format(k="0 - 1/g", law="dk.diodePair(1e-12, 0.026)"),
+        "dk.refine(1, 0 - 1/g, dk.diodePair(1e-12, 0.026), 1, dk.tab1(0 - 1/g, dk.diodePair(1e-12, 0.026), -1000, 1000, 1024))"),
+        None, ("clipper", "pair")),
+    "dk.modelv coupled": (COUPLED.format(solve=f"{KC}, dk.diodePair(1e-12, 0.026), 6", f="modelv"), None, ("coupled", "pair")),
+    "dk.tab2": (COUPLED.format(solve=TAB2, f="modelvt"), None, ("coupled", "pair")),
+    "dk.refine tab2": (COUPLED.format(solve=f"dk.refine(2, {KC}, dk.diodePair(1e-12, 0.026), 2, {TAB2})", f="modelvt"),
+                       None, ("coupled", "pair")),
     "dk.tubeScreamerClip": ("dk.tubeScreamerClip(551e3, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453)", None, ("acme", None)),
     "dk.triodeStage": ("dk.triodeStage(dk.triode12AX7, 250, 100e3, 1.5e3, 22e-6)", None, ("acme", None)),
     "dk.fuzzFace": (f"dk.fuzzFace({PNP.format('2e-7', 70)}, {PNP.format('2e-7', 120)}, 1)", None, ("acme", None)),
@@ -181,6 +228,13 @@ TOLS = {
     "dk.triodeStage": {"double": 2e-10, "single": 1e-4},
     "dk.fuzzFace": {"double": 2e-9, "single": 5e-4},
     "dk.wahPedal": {"double": 1e-10, "single": 2e-5},
+    "dk.tab1": {"double": 1e-7},
+    "dk.tab1 single": {"double": 1e-7, "single": 1e-5},
+    "dk.tab1 clipper2": {"double": 1e-7},
+    "dk.refine": {"double": 2e-11},
+    "dk.modelv coupled": {"double": 5e-7},
+    "dk.tab2": {"double": 1e-3, "single": 1e-3},
+    "dk.refine tab2": {"double": 5e-12},
 }
 
 
@@ -193,6 +247,14 @@ def law(name: str):
         return lambda v: IS * (ex(v / VT) - 1.0)
     if name == "anti21":
         return lambda v: IS * (ex(v / (2 * VT)) - ex(-v / VT))
+    raise ValueError(name)
+
+
+def law_slope(name: str):
+    def ex(x):
+        return math.exp(max(-700.0, min(700.0, x)))
+    if name == "pair":
+        return lambda v: IS / VT * (ex(v / VT) + ex(-v / VT))
     raise ValueError(name)
 
 
@@ -254,11 +316,44 @@ def ref_clipper2(u: np.ndarray, sr: int, lawname: str, r1=4700.0, r2=1e4, c1=22e
     return y
 
 
+def ref_coupled(u: np.ndarray, sr: int, lawname: str, r1=4700.0, r2=1e4, c1=22e-9, c2=10e-9) -> np.ndarray:
+    """u -R1- v1 -R2- v2, C1 and the law at v1, C2 and the law at v2: the two nodal equations
+    solved by MINPACK's hybrid method (scipy.optimize.root), from the previous solution, then
+    polished by nested bisections when its residual is not at the rounding; returns v2."""
+    from scipy.optimize import brentq, root
+    f = law(lawname)
+    fp = law_slope(lawname)
+    g1, g2, gc1, gc2 = 1 / r1, 1 / r2, 2 * c1 * sr, 2 * c2 * sr
+    y00, y11 = g1 + g2 + gc1, g2 + gc2
+    h1 = h2 = 0.0
+    v = np.zeros(2)
+    y = np.zeros(len(u))
+    for k, un in enumerate(u.tolist()):
+        b1, b2 = g1 * un + h1, h2
+
+        def fun(x):
+            r = [y00 * x[0] - g2 * x[1] + f(x[0]) - b1, y11 * x[1] - g2 * x[0] + f(x[1]) - b2]
+            return r, [[y00 + fp(x[0]), -g2], [-g2, y11 + fp(x[1])]]
+        s = root(fun, v, jac=True, method="hybr", options={"xtol": 1e-15})
+        res = np.abs(fun(s.x)[0])
+        if not s.success or res.max() > 1e-14 * max(1.0, abs(b1), abs(b2)):
+            # v1 of v2 by bisection, then v2 by bisection on the second equation
+            v1of = lambda x2: brentq(lambda x1: y00 * x1 + f(x1) - b1 - g2 * x2, -1e4, 1e4, xtol=1e-16, rtol=1e-15)
+            x2 = brentq(lambda x2: y11 * x2 + f(x2) - b2 - g2 * v1of(x2), -1e4, 1e4, xtol=1e-16, rtol=1e-15)
+            s.x = np.array([v1of(x2), x2])
+        v = s.x
+        y[k] = v[1]
+        h1, h2 = 2 * gc1 * v[0] - h1, 2 * gc2 * v[1] - h2
+    return y
+
+
+REFS = {"clipper": ref_clipper, "clipper2": ref_clipper2, "coupled": ref_coupled}
+
+
 def reference(job):
-    case, sr, col = job
-    kind, lawname = CASES[case][2]
+    (kind, lawname), sr, col = job
     u = signals(sr)[:, col]
-    return job, (ref_clipper if kind == "clipper" else ref_clipper2)(u, sr, lawname)
+    return job, REFS[kind](u, sr, lawname)
 
 
 def acme_available() -> str | None:
@@ -393,9 +488,12 @@ def main() -> int:
             if args.write_baseline:
                 print("check_dk_claims: --write-baseline needs ACME.jl for every case", file=sys.stderr)
                 return 2
-    jobs = [(c, sr, k) for c in cases if c not in ACME for sr in SRS for k in range(len(SIGNALS))]
+    # one reference per circuit, law, rate and signal, shared by the cases that use it
+    jobs = sorted({(CASES[c][2], sr, k) for c in cases if c not in ACME for sr in SRS for k in range(len(SIGNALS))})
     with ProcessPoolExecutor(args.jobs) as pool:
-        refs = dict(pool.map(reference, jobs, chunksize=1))
+        computed = dict(pool.map(reference, jobs, chunksize=1))
+    refs = {(c, sr, k): computed[(CASES[c][2], sr, k)] for c in cases if c not in ACME
+            for sr in SRS for k in range(len(SIGNALS))}
     with tempfile.TemporaryDirectory(prefix="dk-claims-") as tmpdir, ThreadPoolExecutor(args.jobs) as pool:
         tmp = Path(tmpdir)
         for sr in SRS:

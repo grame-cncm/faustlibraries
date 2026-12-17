@@ -1025,7 +1025,12 @@ package: `julia -e 'using Pkg; Pkg.add("ACME")'`). The cases are
 with `dk.diodeAntiparallel(Is, Vt, 2, 1)` through `dk.modelv`, the RC clipper
 written with `dk.model`, the current form of the state equation, and
 `dk.tubeScreamerClip`, `dk.triodeStage`, `dk.fuzzFace` and `dk.wahPedal` with
-the values of their `_ui` variants. Each one is rendered by faustprobe in `-double` and
+the values of their `_ui` variants. The diode clippers are also solved by tables
+(`dk.tab1`, alone and followed by `dk.refine`), and two RC clippers in cascade
+with a diode pair at each node, two coupled ports, by six Newton iterations,
+by `dk.tab2` and by `dk.tab2` with `dk.refine`, against the two nodal equations
+solved by scipy's `root` (MINPACK), bisections when its residual is not at the
+rounding. Each one is rendered by faustprobe in `-double` and
 `-single` at the six rates of `check-precision`, on sines of 0.2 to 50 V, a
 square and a noise of 10 V (0.1 s each, rounded to single precision so that
 both builds and the reference see the same input), scaled by 0.1 for the Tube
@@ -1047,7 +1052,10 @@ wah pedal (up to 1 V, a guitar's levels). Keys:
   150 V, floats 1.5e-5 V apart), 5e-4 for the Fuzz Face (a perturbation of
   its states the size of a float rounding moves its output by 2e-4 V, in
   double precision too), 2e-5 for the wah pedal (a resonance of 21 dB,
-  9.3e-6 V measured on 1.25 V);
+  9.3e-6 V measured on 1.25 V). The tables have the tolerance of their
+  interpolation: 1e-7 V in double for `dk.tab1`, 1e-5 of the peak in single
+  for its single diode, 1e-3 V for `dk.tab2`; with `dk.refine`, 2e-11 and
+  5e-12 V. Six iterations on the coupled ports: 5e-7 V;
 - `wdf`: the `wdmodels.lib` tree of the same circuit, rendered in `-double`,
   differs from the DK output by more than 1e-7 V, sample for sample (since
   `wdmodels.lib` 2.0.4, a source in a leaf acts on the current sample). The

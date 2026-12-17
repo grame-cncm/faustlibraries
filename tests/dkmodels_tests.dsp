@@ -68,3 +68,10 @@ wahPedal_modulated_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026,
 wahPedal_jump_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), sq) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
 wahPedal_audio_modulated_test = 0.1*os.tosc(110) : dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), tri) with { P = int(ma.SR/500); tri = 1 - abs(2*ba.period(P)/P - 1); };
 wahPedal_ui_test = os.tosc(110) : dk.wahPedal_ui;
+tab1_test = 10*os.tosc(110) : dk.tab1(-1000, dk.diodePair(1e-12, 0.026), -16, 16, 1024);
+tab1_single_test = 10*os.tosc(110) : dk.tab1(-1000, dk.diode(1e-12, 0.026), -16, 16, 1024);
+tab1_bound_test = 30*os.tosc(110) : dk.tab1(-1000, dk.diodePair(1e-12, 0.026), -16, 16, 64);
+tab2_test = 10*os.tosc(110) <: _, *(0.5) : dk.tab2((-1000, -300, -300, -800), dk.diodePair(1e-12, 0.026), -16, 16, -16, 16, 64);
+refine_test = 10*os.tosc(110) : dk.refine(1, -1000, dk.diodePair(1e-12, 0.026), 1, dk.tab1(-1000, dk.diodePair(1e-12, 0.026), -16, 16, 64));
+refine_2_test = 10*os.tosc(110) <: _, *(0.5) : dk.refine(2, (-1000, -300, -300, -800), dk.diodePair(1e-12, 0.026), 2, dk.tab2((-1000, -300, -300, -800), dk.diodePair(1e-12, 0.026), -16, 16, -16, 16, 64));
+modelvt_test = 10*os.tosc(110) : dk.modelvt(1, 1, 1, 1, -1, 0, 2*gc, 0, 0, 1, 1/g, gr/g, dk.tab1(0 - 1/g, dk.diodePair(1e-12, 0.026), -16, 16, 1024)) with { gr = 1e-4; gc = 2*10e-9*ma.SR; g = gr + gc; };
