@@ -375,7 +375,29 @@ _dkJoin(a, b) = environment {
     };
     limit = split : a.limit, b.limit;
     dev = split : a.dev, b.dev;
+    coupled = _dkJoin(a.coupled, b.coupled);
 };
+
+// The law of one diode's port, or two diodes head to tail, coupled to other components
+// (its `coupled`, which `laws` takes): its currents, with the start and the limit of the
+// junctions of npn, as SPICE does. The start of the law alone (`init`) takes the voltage
+// of the port without any current of the ports, `p`: right for a port alone, but far from
+// the solution when a transistor coupled to the port moves it by volts, and Newton,
+// which the law alone does not limit, then diverges. Here Newton starts at the solution
+// of the previous sample, between -vcn and vcp, and pnjlim limits each step on the side
+// of the junction it drives: (Vp, vcp) above 0, (Vn, vcn) below.
+_dkSpice(law, Vp, Vn, vcp, vcn) = environment {
+    ports = 1;
+    i = law.i;
+    jac = law.jac;
+    dev = law.dev;
+    start(kd) = !, (min(vcp) : max(0.0 - vcn));
+    limit(vold, vnew) = select2(vnew >= 0.0,
+        0.0 - pnjlim(Vn, vcn, 0.0 - vold, 0.0 - vnew), pnjlim(Vp, vcp, vold, vnew));
+    coupled = _dkSpice(law, Vp, Vn, vcp, vcn);
+};
+// vcrit = Vt*log(Vt/(sqrt(2)*Is)), as for npn
+_dkVcrit(Is, Vt) = Vt * log(Vt / (sqrt(2.0) * Is));
 
 //=============================Component Laws============================================
 // The laws of the nonlinear components, for `newton`, `model` and `modelv`. A law is an
@@ -396,6 +418,9 @@ _dkJoin(a, b) = environment {
 //   computed without the rounding of `v0 + d` (by a difference for `triode`). A circuit
 //   whose ports sit at large voltages around its operating point (`wahPedal`, `modelop`,
 //   `circuit`) solves for the deviations with it.
+// * `coupled`: the law to use when its ports are coupled to other components, the one
+//   that `laws` takes: the law itself (`npn`, `pnp`, `triode`), or the diodes with the
+//   start and the limit of `npn` (see `laws`). A law written for `laws` defines it.
 //
 // The laws of one port (`diode`, `diodePair`, `diodeAntiparallel`) also give `f(v)`, the
 // current, `df(v)`, the conductance, and `init(k, p)`, a start that makes Newton
@@ -454,6 +479,9 @@ diode(Is, Vt) = environment {
     start(kd) = init(kd(0)), !;
     limit = !, _;
     dev(v0, d) = Is * _dkExpDiff(Vt, v0, d);
+    // among other laws in laws: SPICE's start and limit (a diode blocks below 0: its
+    // reverse side is not limited, vcn = 1e30)
+    coupled = _dkSpice(diode(Is, Vt), Vt, Vt, _dkVcrit(Is, Vt), 1e30);
 };
 
 //---------------------------------`(dk.)diodePair`---------------------------------------
@@ -502,6 +530,8 @@ diodePair(Is, Vt) = environment {
     start(kd) = init(kd(0)), !;
     limit = !, _;
     dev(v0, d) = Is * (_dkExpDiff(Vt, v0, d) - _dkExpDiff(Vt, 0.0 - v0, 0.0 - d));
+    // among other laws in laws: SPICE's start and limit, on each side
+    coupled = _dkSpice(diodePair(Is, Vt), Vt, Vt, _dkVcrit(Is, Vt), _dkVcrit(Is, Vt));
 };
 
 //---------------------------------`(dk.)diodeAntiparallel`-------------------------------
@@ -554,6 +584,8 @@ diodeAntiparallel(Is, Vt, M, N) = environment {
     start(kd) = init(kd(0)), !;
     limit = !, _;
     dev(v0, d) = Is * (_dkExpDiff(M * Vt, v0, d) - _dkExpDiff(N * Vt, 0.0 - v0, 0.0 - d));
+    // among other laws in laws: SPICE's start and limit, M*Vt above 0 and N*Vt below
+    coupled = _dkSpice(diodeAntiparallel(Is, Vt, M, N), M * Vt, N * Vt, _dkVcrit(Is, M * Vt), _dkVcrit(Is, N * Vt));
 };
 
 //---------------------------------`(dk.)npn`--------------------------------------------
@@ -625,6 +657,7 @@ npn(Is, Vt, Bf, Br) = environment {
     start(kd) = si.block(2), (min(vcrit), min(vcrit));
     limit = ro.interleave(2, 2) : pnjlim(Vt, vcrit), pnjlim(Vt, vcrit);
     vcrit = Vt * log(Vt / (sqrt(2.0) * Is));
+    coupled = npn(Is, Vt, Bf, Br);
 };
 
 //---------------------------------`(dk.)pnp`--------------------------------------------
@@ -669,6 +702,7 @@ pnp(Is, Vt, Bf, Br) = environment {
     limit = par(j, 4, 0.0 - _) : npn(Is, Vt, Bf, Br).limit : par(j, 2, 0.0 - _);
     dev = par(j, 4, 0.0 - _) : npn(Is, Vt, Bf, Br).dev : par(j, 2, 0.0 - _);
     vcrit = npn(Is, Vt, Bf, Br).vcrit;
+    coupled = pnp(Is, Vt, Bf, Br);
 };
 
 //---------------------------------`(dk.)triode`-----------------------------------------
@@ -740,6 +774,7 @@ triode(G, mu, gamma, C, Gg, xi, Cg, Ig0) = environment {
     limit = si.block(2), si.bus(2);
     // the difference of the currents: their power laws have no rounding to spare
     dev(vg0, vp0, dg, dp) = i(vg0 + dg, vp0 + dp), i(vg0, vp0) : ro.interleave(2, 2) : -, -;
+    coupled = triode(G, mu, gamma, C, Gg, xi, Cg, Ig0);
 };
 
 //---------------------------------`(dk.)pnjlim`-----------------------------------------
@@ -785,6 +820,15 @@ with {
 // The components are not coupled through the law, only through the circuit (`K`): the
 // Jacobian is block-diagonal, and each law starts and limits its own ports.
 //
+// Each law is taken as its `coupled` (see Component Laws): the diodes (`diode`,
+// `diodePair`, `diodeAntiparallel`) start and limit their steps as the junctions of `npn`,
+// as SPICE does, and not by their `init`, which takes the voltage of the port without the
+// currents of the other ports. Coupled to a transistor that moves the port by volts,
+// Newton from `init` diverges: the test `laws_coupled_test`, a silicon common-emitter
+// stage driving a germanium clipper, reaches 8e81 V from its ninth sample with it. A
+// diode alone, or repeated on the ports of a model, keeps `init`, which converges faster
+// under a strong drive.
+//
 // #### Usage
 //
 // ```
@@ -804,12 +848,13 @@ with {
 // os = library("oscillators.lib");
 // si = library("signals.lib");
 // laws_test = (0.7*os.tosc(110) <: _, _, *(0.6)) : si.bus(n) <: (dk.laws(ls).i, dk.laws(ls).jac) with { ls = (dk.diodePair(1e-12, 0.026), dk.npn(1e-12, 0.026, 100, 2)); n = 3; };
+// laws_coupled_test = 0.2*os.tosc(110) : dk.circuit(7, (dk.vin(1, 0, 0), dk.vdc(2, 0, 9), dk.C(1, 3, 1e-6), dk.R(3, 4, 750e3), dk.R(2, 4, 91e3), dk.C(4, 5, 100e-9), dk.R(6, 0, 4.7e3), dk.R(5, 7, 34.8e3), dk.R(7, 0, 15.7e3), dk.port(3, 0, 0), dk.port(3, 4, 1), dk.port(0, 5, 2), dk.port(5, 6, 3), dk.probe(7, 0)), dk.laws((dk.npn(4.5e-15, 0.025865, 200, 3), dk.diode(1.23e-6, 0.0387975), dk.diode(1.23e-6, 0.0387975))), 8);
 // ```
 //----------------------------------------------------------------------------------------
 declare laws author "GRAME";
 declare laws license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
-laws((l, ls)) = _dkJoin(l, laws(ls));
-laws(l) = l;
+laws((l, ls)) = _dkJoin(l.coupled, laws(ls));
+laws(l) = l.coupled;
 
 //=============================Solver=====================================================
 //========================================================================================
@@ -1880,6 +1925,16 @@ probe(a, b) = 7, a, b, 0, 0;
 // with `niter` Newton iterations per sample, from the solution of the previous sample
 // (the model of `modelop`). The values of the components may be constants, controls or
 // signals; a node, a port or an input is a constant number.
+//
+// The operating point is solved with the capacitors open and the inductors shorted: a node
+// whose only path to the ground goes through ports (the emitters of two transistors
+// stacked, with a capacitor to the ground) leaves this linear system singular, and the
+// circuit gives NaN from its first sample. A resistor of 1 TOhm from the node to the
+// ground fixes it, as the conductance `gmin` of SPICE does. A transistor that saturates
+// needs more iterations than one that stays in its active region: the Harmonic
+// Percolator (a germanium PNP and a silicon NPN stacked, then a clipper) follows the
+// nodal DK export of BetterSPICE within 2e-3 of its peak with 20 iterations, in its six
+// variants, and departs from it with 10 when its clipper is silicon or removed.
 //
 // #### Usage
 //

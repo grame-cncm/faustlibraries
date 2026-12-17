@@ -145,6 +145,9 @@ environment that describes `n` ports, the voltages `v` across them and the curre
   computed without the rounding of `v0 + d` (by a difference for `triode`). A circuit
   whose ports sit at large voltages around its operating point (`wahPedal`, `modelop`,
   `circuit`) solves for the deviations with it.
+* `coupled`: the law to use when its ports are coupled to other components, the one
+  that `laws` takes: the law itself (`npn`, `pnp`, `triode`), or the diodes with the
+  start and the limit of `npn` (see `laws`). A law written for `laws` defines it.
 
 The laws of one port (`diode`, `diodePair`, `diodeAntiparallel`) also give `f(v)`, the
 current, `df(v)`, the conductance, and `init(k, p)`, a start that makes Newton
@@ -437,6 +440,15 @@ The laws of several components side by side, as one law for `newton`, `model` an
 The components are not coupled through the law, only through the circuit (`K`): the
 Jacobian is block-diagonal, and each law starts and limits its own ports.
 
+Each law is taken as its `coupled` (see Component Laws): the diodes (`diode`,
+`diodePair`, `diodeAntiparallel`) start and limit their steps as the junctions of `npn`,
+as SPICE does, and not by their `init`, which takes the voltage of the port without the
+currents of the other ports. Coupled to a transistor that moves the port by volts,
+Newton from `init` diverges: the test `laws_coupled_test`, a silicon common-emitter
+stage driving a germanium clipper, reaches 8e81 V from its ninth sample with it. A
+diode alone, or repeated on the ports of a model, keeps `init`, which converges faster
+under a strong drive.
+
 #### Usage
 
 ```
@@ -456,6 +468,7 @@ dk = library("dkmodels.lib");
 os = library("oscillators.lib");
 si = library("signals.lib");
 laws_test = (0.7*os.tosc(110) <: _, _, *(0.6)) : si.bus(n) <: (dk.laws(ls).i, dk.laws(ls).jac) with { ls = (dk.diodePair(1e-12, 0.026), dk.npn(1e-12, 0.026, 100, 2)); n = 3; };
+laws_coupled_test = 0.2*os.tosc(110) : dk.circuit(7, (dk.vin(1, 0, 0), dk.vdc(2, 0, 9), dk.C(1, 3, 1e-6), dk.R(3, 4, 750e3), dk.R(2, 4, 91e3), dk.C(4, 5, 100e-9), dk.R(6, 0, 4.7e3), dk.R(5, 7, 34.8e3), dk.R(7, 0, 15.7e3), dk.port(3, 0, 0), dk.port(3, 4, 1), dk.port(0, 5, 2), dk.port(5, 6, 3), dk.probe(7, 0)), dk.laws((dk.npn(4.5e-15, 0.025865, 200, 3), dk.diode(1.23e-6, 0.0387975), dk.diode(1.23e-6, 0.0387975))), 8);
 ```
 
 ## Solver
@@ -1313,6 +1326,16 @@ numbers; the circuit starts at its operating point and works on the deviations f
 with `niter` Newton iterations per sample, from the solution of the previous sample
 (the model of `modelop`). The values of the components may be constants, controls or
 signals; a node, a port or an input is a constant number.
+
+The operating point is solved with the capacitors open and the inductors shorted: a node
+whose only path to the ground goes through ports (the emitters of two transistors
+stacked, with a capacitor to the ground) leaves this linear system singular, and the
+circuit gives NaN from its first sample. A resistor of 1 TOhm from the node to the
+ground fixes it, as the conductance `gmin` of SPICE does. A transistor that saturates
+needs more iterations than one that stays in its active region: the Harmonic
+Percolator (a germanium PNP and a silicon NPN stacked, then a clipper) follows the
+nodal DK export of BetterSPICE within 2e-3 of its peak with 20 iterations, in its six
+variants, and departs from it with 10 when its clipper is silicon or removed.
 
 #### Usage
 
