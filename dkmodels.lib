@@ -37,7 +37,8 @@
 // block or at every sample (see *Accuracy and cost* below). A law is an environment that
 // gives the currents of its ports, their Jacobian, where Newton's method starts and how
 // it limits its steps: diodes (`diode`, `diodePair`, `diodeAntiparallel`), bipolar
-// transistors (`npn`, `pnp`) and triodes (`triode`); `laws` puts several side by side.
+// transistors (`npn`, `pnp`), JFETs (`njf`, `pjf`), triodes (`triode`) and the rails of
+// an operational amplifier (`rails`); `laws` puts several side by side.
 // The number of Newton iterations is fixed at compile time: the cost of a sample is that
 // of the worst case, without a branch. When the parameters are fixed, the solution may
 // instead be read from a table computed at init, for one or two ports (`tab1`, `tab2`),
@@ -419,8 +420,9 @@ _dkVcrit(Is, Vt) = Vt * log(Vt / (sqrt(2.0) * Is));
 //   whose ports sit at large voltages around its operating point (`wahPedal`, `modelop`,
 //   `circuit`) solves for the deviations with it.
 // * `coupled`: the law to use when its ports are coupled to other components, the one
-//   that `laws` takes: the law itself (`npn`, `pnp`, `triode`), or the diodes with the
-//   start and the limit of `npn` (see `laws`). A law written for `laws` defines it.
+//   that `laws` takes: the law itself (`npn`, `pnp`, `njf`, `pjf`, `triode`, `rails`),
+//   or the diodes with the start and the limit of `npn` (see `laws`). A law written for
+//   `laws` defines it.
 //
 // The laws of one port (`diode`, `diodePair`, `diodeAntiparallel`) also give `f(v)`, the
 // current, `df(v)`, the conductance, and `init(k, p)`, a start that makes Newton
@@ -775,6 +777,186 @@ triode(G, mu, gamma, C, Gg, xi, Cg, Ig0) = environment {
     // the difference of the currents: their power laws have no rounding to spare
     dev(vg0, vp0, dg, dp) = i(vg0 + dg, vp0 + dp), i(vg0, vp0) : ro.interleave(2, 2) : -, -;
     coupled = triode(G, mu, gamma, C, Gg, xi, Cg, Ig0);
+};
+
+//---------------------------------`(dk.)njf`--------------------------------------------
+// An N-channel JFET by the model of SPICE (Shichman and Hodges, `jfetload.c` with `B = 1`),
+// as a law of two ports for `newton`, `model`, `modelv` and `circuit`: the ports are the
+// gate-source and the gate-drain junctions, with the voltages `vgs` and `vgd`, and the
+// currents from the gate to the source and from the gate to the drain, inside the
+// transistor. With `vds = vgs - vgd >= 0` and `vgst = vgs - Vto`, the drain current is
+//
+// ```
+// id = 0                                       vgst <= 0 (cut off)
+// id = beta*(1 + lambda*vds)*vgst^2              0 < vgst <= vds (saturation)
+// id = beta*(1 + lambda*vds)*vds*(2*vgst - vds)  vgst > vds (linear)
+// ```
+//
+// and with `vds < 0` the source and the drain swap. The gate junctions are diodes,
+// `Is*(exp(v/Vt) - 1)`; the ports carry `igs + id` and `igd - id`. Newton starts at the
+// solution of the previous sample, each junction at most at `vcrit`, and `pnjlim` limits
+// the steps of the junctions, as in SPICE.
+//
+// #### Usage
+//
+// ```
+// vgs, vgd : njf(Vto, beta, lambda, Is, Vt).i : _, _
+// vgs, vgd : njf(Vto, beta, lambda, Is, Vt).jac : si.bus(4)
+// ```
+//
+// Where:
+//
+// * `Vto`: the threshold voltage, in V (negative: about -0.5 to -4)
+// * `beta`: the transconductance parameter, in A/V^2 (about 1e-4 to 1e-2)
+// * `lambda`: the channel-length modulation, in 1/V (0 for none)
+// * `Is`: the saturation current of the gate junctions, in A (about 1e-14)
+// * `Vt`: the thermal voltage times the emission coefficient of the gate junctions, in V
+//   (about 0.026)
+// * `vgs`, `vgd`: the gate-source and gate-drain voltages, in V
+//
+// #### Test
+// ```
+// dk = library("dkmodels.lib");
+// os = library("oscillators.lib");
+// njf_test = vgs, vgd <: (dk.njf(-1.0, 1.33e-3, 0.01, 1e-14, 0.026).i, dk.njf(-1.0, 1.33e-3, 0.01, 1e-14, 0.026).jac) with { vgs = 0.8*os.tosc(110) - 0.6; vgd = 0.9*os.tosc(70) - 0.5; };
+// njf_follower_test = 0.5*os.tosc(110) : dk.circuit(4, (dk.vin(1, 0, 0), dk.vdc(2, 0, 9), dk.C(1, 3, 22e-9), dk.R(3, 0, 1e6), dk.R(4, 0, 10e3), dk.C(4, 0, 1e-9), dk.port(3, 4, 0), dk.port(3, 2, 1), dk.probe(4, 0)), dk.njf(-1.5, 1.33e-3, 0, 1e-14, 0.025865), 8);
+// ```
+//----------------------------------------------------------------------------------------
+declare njf author "GRAME";
+declare njf license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+njf(Vto, beta, lambda, Is, Vt) = environment {
+    ports = 2;
+    // the drain current with vds = x - y >= 0 (x the gate-source voltage), and its
+    // derivatives in x and in y
+    idn(x, y) = select2(xt <= 0.0, select2(xt <= ds, beta * bl * ds * (2.0 * xt - ds), beta * bl * xt * xt), 0.0)
+    with {
+        ds = x - y;
+        xt = x - Vto;
+        bl = 1.0 + lambda * ds;
+    };
+    dx(x, y) = select2(xt <= 0.0, select2(xt <= ds, beta * (lambda * f + bl * 2.0 * xt), beta * (lambda * xt * xt + bl * 2.0 * xt)), 0.0)
+    with {
+        ds = x - y;
+        xt = x - Vto;
+        bl = 1.0 + lambda * ds;
+        f = ds * (2.0 * xt - ds);
+    };
+    dy(x, y) = select2(xt <= 0.0, select2(xt <= ds, beta * (0.0 - lambda * f - bl * 2.0 * (y - Vto)), 0.0 - beta * lambda * xt * xt), 0.0)
+    with {
+        ds = x - y;
+        xt = x - Vto;
+        bl = 1.0 + lambda * ds;
+        f = ds * (2.0 * xt - ds);
+    };
+    // the drain current, from the drain to the source, both modes
+    id(vgs, vgd) = select2(vgs >= vgd, 0.0 - idn(vgd, vgs), idn(vgs, vgd));
+    i(vgs, vgd) = Is * (exp(vgs / Vt) - 1.0) + id(vgs, vgd), Is * (exp(vgd / Vt) - 1.0) - id(vgs, vgd);
+    jac(vgs, vgd) = gs + a, b, 0.0 - a, gd - b
+    with {
+        gs = (Is / Vt) * exp(vgs / Vt);
+        gd = (Is / Vt) * exp(vgd / Vt);
+        // d id / d vgs, d id / d vgd
+        a = select2(vgs >= vgd, 0.0 - dy(vgd, vgs), dx(vgs, vgd));
+        b = select2(vgs >= vgd, 0.0 - dx(vgd, vgs), dy(vgs, vgd));
+    };
+    // the junctions without the rounding of the operating point (see _dkExpDiff), the drain
+    // current by a difference: a quadratic has no digits to spare
+    dev(vs0, vd0, ds, dd) = Is * _dkExpDiff(Vt, vs0, ds) + d, Is * _dkExpDiff(Vt, vd0, dd) - d
+    with {
+        d = id(vs0 + ds, vd0 + dd) - id(vs0, vd0);
+    };
+    start(kd) = si.block(2), (min(vcrit), min(vcrit));
+    limit = ro.interleave(2, 2) : pnjlim(Vt, vcrit), pnjlim(Vt, vcrit);
+    vcrit = _dkVcrit(Is, Vt);
+    coupled = njf(Vto, beta, lambda, Is, Vt);
+};
+
+//---------------------------------`(dk.)pjf`--------------------------------------------
+// A P-channel JFET: `njf` with the voltages and the currents negated. The ports are the
+// gate-source and the gate-drain junctions, with the voltages `vgs` and `vgd`, positive
+// when the channel is pinched off, and the currents from the gate to the source and from
+// the gate to the drain, inside the transistor. `Vto` is given as for `njf` (negative), as
+// SPICE does.
+//
+// #### Usage
+//
+// ```
+// vgs, vgd : pjf(Vto, beta, lambda, Is, Vt).i : _, _
+// vgs, vgd : pjf(Vto, beta, lambda, Is, Vt).jac : si.bus(4)
+// ```
+//
+// Where:
+//
+// * `Vto`: the threshold voltage of `njf`, in V (negative)
+// * `beta`: the transconductance parameter, in A/V^2
+// * `lambda`: the channel-length modulation, in 1/V
+// * `Is`: the saturation current of the gate junctions, in A
+// * `Vt`: the thermal voltage times the emission coefficient of the gate junctions, in V
+// * `vgs`, `vgd`: the gate-source and gate-drain voltages, in V
+//
+// #### Test
+// ```
+// dk = library("dkmodels.lib");
+// os = library("oscillators.lib");
+// pjf_test = vgs, vgd <: (dk.pjf(-1.0, 1.33e-3, 0.01, 1e-14, 0.026).i, dk.pjf(-1.0, 1.33e-3, 0.01, 1e-14, 0.026).jac) with { vgs = 0.6 - 0.8*os.tosc(110); vgd = 0.5 - 0.9*os.tosc(70); };
+// ```
+//----------------------------------------------------------------------------------------
+declare pjf author "GRAME";
+declare pjf license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+pjf(Vto, beta, lambda, Is, Vt) = environment {
+    ports = 2;
+    i = par(j, 2, 0.0 - _) : njf(Vto, beta, lambda, Is, Vt).i : par(j, 2, 0.0 - _);
+    jac = par(j, 2, 0.0 - _) : njf(Vto, beta, lambda, Is, Vt).jac;
+    start(kd) = si.block(2), (max(0.0 - vcrit), max(0.0 - vcrit));
+    limit = par(j, 4, 0.0 - _) : njf(Vto, beta, lambda, Is, Vt).limit : par(j, 2, 0.0 - _);
+    dev = par(j, 4, 0.0 - _) : njf(Vto, beta, lambda, Is, Vt).dev : par(j, 2, 0.0 - _);
+    vcrit = _dkVcrit(Is, Vt);
+    coupled = pjf(Vto, beta, lambda, Is, Vt);
+};
+
+//---------------------------------`(dk.)rails`------------------------------------------
+// The limit of the output of an operational amplifier to its rails, as a law of one port
+// for `opampGBW`: the port is the pole node of the amplifier, of 1 ohm, and its current
+// `exp((v - hi)/w) - exp((lo - v)/w)`, in A, holds the voltage `v` of the node between
+// `lo` and `hi`, with a knee of width `w`. Between them the port carries no current.
+// Newton starts at the solution of the previous sample, at most `vcrit` beyond a rail,
+// and `pnjlim` limits the steps beyond the rails.
+//
+// #### Usage
+//
+// ```
+// v : rails(lo, hi, w).i : _
+// v : rails(lo, hi, w).jac : _
+// ```
+//
+// Where:
+//
+// * `lo`, `hi`: the lowest and the highest output voltage, in V
+// * `w`: the width of the knee, in V (about 0.01)
+// * `v`: the voltage of the pole node, in V
+//
+// #### Test
+// ```
+// dk = library("dkmodels.lib");
+// os = library("oscillators.lib");
+// rails_test = (vh <: dk.rails(1.5, 7.5, 0.01).i, dk.rails(1.5, 7.5, 0.01).jac), (vl <: dk.rails(1.5, 7.5, 0.01).i, dk.rails(1.5, 7.5, 0.01).jac) with { vh = 0.4*os.tosc(110) + 7.45; vl = 1.55 - 0.4*os.tosc(70); };
+// ```
+//----------------------------------------------------------------------------------------
+declare rails author "GRAME";
+declare rails license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+rails(lo, hi, w) = environment {
+    ports = 1;
+    i(v) = exp((v - hi) / w) - exp((lo - v) / w);
+    jac(v) = (exp((v - hi) / w) + exp((lo - v) / w)) / w;
+    dev(v0, d) = _dkExpDiff(w, v0 - hi, d) - _dkExpDiff(w, lo - v0, 0.0 - d);
+    // the critical voltage of a junction of Is = 1 A and of Vt = w: negative, the steps
+    // are limited from just inside the rails
+    vcrit = _dkVcrit(1.0, w);
+    mid = 0.5 * (lo + hi);
+    start(kd) = !, (min(hi + vcrit) : max(lo - vcrit));
+    limit(vold, vnew) = select2(vnew >= mid,
+        lo - pnjlim(w, vcrit, lo - vold, lo - vnew), hi + pnjlim(w, vcrit, vold - hi, vnew - hi));
+    coupled = rails(lo, hi, w);
 };
 
 //---------------------------------`(dk.)pnjlim`-----------------------------------------
@@ -1573,8 +1755,10 @@ with {
 //
 // is the diode clipper of `diodeClipper`. `R`, `C` and `L` are resistors, capacitors
 // and inductors; `vin` and `vdc` voltage sources, driven by an input of the circuit or
-// fixed; `opamp` an ideal amplifier; `port` a port of the law, a diode or a junction of a
-// transistor; `probe` an output. A circuit has at least one capacitor or inductor and one
+// fixed; `vccs` a voltage-controlled current source; `opamp` an ideal amplifier, and
+// `opampGBW` one with a finite gain, a gain-bandwidth product and rails; `port` a port of
+// the law, a diode, a junction of a transistor or the rails of `opampGBW`; `probe` an
+// output. A circuit has at least one capacitor or inductor and one
 // port.
 //
 // The capacitors and the inductors are discretized by the trapezoidal rule, their
@@ -1893,6 +2077,87 @@ declare opamp author "GRAME";
 declare opamp license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
 opamp(p, n, o) = 6, p, n, o, 0;
 
+//---------------------------------`(dk.)vccs`--------------------------------------------
+// A voltage-controlled current source, for the netlist of `circuit`: the current `g*v(c)`,
+// `v(c)` the voltage of the node `c`, flows through it from the node `a` to the node `b`
+// (it leaves `a` and enters `b`). Two of them, from `c` and from `d`, give a current
+// `g*(v(c) - v(d))`. `g` may be a constant, a control or a signal.
+//
+// #### Usage
+//
+// ```
+// vccs(a, b, c, g) : si.bus(5)
+// ```
+//
+// Where:
+//
+// * `a`, `b`: the nodes the current leaves and enters (constant numerical expressions)
+// * `c`: the node whose voltage controls it (a constant numerical expression)
+// * `g`: the transconductance, in S
+//
+// #### Test
+// ```
+// dk = library("dkmodels.lib");
+// os = library("oscillators.lib");
+// vccs_test = os.tosc(110) : dk.circuit(2, (dk.vin(1, 0, 0), dk.vccs(0, 2, 1, 1e-3), dk.R(2, 0, 10e3), dk.C(2, 0, 10e-9), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diodePair(1e-12, 0.026), 6);
+// ```
+//----------------------------------------------------------------------------------------
+declare vccs author "GRAME";
+declare vccs license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+vccs(a, b, c, g) = 8, a, b, c, g;
+
+//---------------------------------`(dk.)opampGBW`----------------------------------------
+// An operational amplifier with a finite gain, a gain-bandwidth product and rails, for the
+// netlist of `circuit`: the macro model of BetterSPICE. A current `A*(v(p) - v(n))` drives
+// the pole node `ni`, of 1 ohm to the ground with a capacitor of `A/(2*pi*gbw)` farads, so
+// that its voltage is the open-loop output, of gain `A` up to `gbw/A` Hz; the output `o`
+// is that voltage behind `rout`. The port `k` across the pole node takes the law
+// `rails(lo, hi, w)`, which holds it between the rails (and keeps it from winding up
+// beyond them). It is a list of components: put it in the netlist as one.
+//
+// Against the same macro model in ngspice, an amplifier of gain 101 saturating between
+// 1.5 and 7.5 V follows within 4.2e-3 of its swing at 48 kHz and 4.9e-4 at 192 kHz (the
+// error of the trapezoidal rule at the corners), and within 1.7e-3 and 1e-4 below its
+// rails. In single precision, a node of high resistance at the input of an amplifier that
+// saturates (a bias of 1 Mohm) moves the output by 1e-2 of its level: such a circuit is
+// computed in double precision.
+//
+// The RAT (an LM308, a diode clipper, a tone filter and a JFET buffer: 18 nodes) follows
+// the nodal DK export of BetterSPICE in its six variants of Rodentia within 1.4e-4 of its
+// peak while its amplifier stays below the rails. At the rails, the two models of the
+// output stage differ: BetterSPICE rounds the output itself into the rails over 0.12 V,
+// `rails` holds the pole node, and the outputs differ by 1.6e-2 to 5.8e-2 in RMS with an
+// input of 0.1 V. Cheeky Ape (five amplifiers, a JFET and two transistors), cut into four
+// circuits at the outputs of its amplifiers, follows it within 1.3e-3 of its peak.
+//
+// #### Usage
+//
+// ```
+// opampGBW(p, n, o, ni, k, A, gbw, rout) : si.bus(35)
+// ```
+//
+// Where:
+//
+// * `p`, `n`, `o`: the nodes of the inputs and of the output (constant numerical
+//   expressions)
+// * `ni`: a node of its own for the pole (a constant numerical expression)
+// * `k`: the number of its port, for the law `rails` (a constant numerical expression)
+// * `A`: the open-loop gain (about 1e5)
+// * `gbw`: the gain-bandwidth product, in Hz (about 1e6)
+// * `rout`: the output resistance, in ohms (about 50)
+//
+// #### Test
+// ```
+// dk = library("dkmodels.lib");
+// os = library("oscillators.lib");
+// opampGBW_test = 0.4*os.tosc(1000) : dk.circuit(6, (dk.vin(1, 0, 0), dk.vdc(2, 0, 4.5), dk.R(1, 3, 1e3), dk.R(3, 2, 1e4), dk.opampGBW(3, 4, 5, 6, 0, 3e5, 1e6, 50), dk.R(4, 2, 1e3), dk.R(4, 5, 1e4), dk.C(4, 5, 1e-9), dk.probe(5, 0)), dk.rails(1.5, 7.5, 0.01), 8);
+// ```
+//----------------------------------------------------------------------------------------
+declare opampGBW author "GRAME";
+declare opampGBW license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+opampGBW(p, n, o, ni, k, A, gbw, rout) = vccs(0, ni, p, A), vccs(ni, 0, n, A), R(ni, 0, 1.0),
+    C(ni, 0, A / (2.0 * ma.PI * gbw)), vccs(0, o, ni, 1.0 / rout), R(o, 0, rout), port(ni, 0, k);
+
 //---------------------------------`(dk.)probe`-------------------------------------------
 // An output of `circuit`: the voltage of the node `a` minus that of `b`. The outputs are
 // in the order of the probes in the netlist.
@@ -2003,6 +2268,8 @@ with {
     is2(m) = typ(m) <= 2;
     sumc(f) = par(m, nc, f(m)) :> _;
     mt(i, j, m) = is2(m) * cond(m) * d(m, i) * d(m, j) * (i < N) * (j < N)
+        // a vccs: g v(c) leaves a and enters b
+        + (typ(m) == 8) * val(m) * d(m, i) * (nk(m) == j + 1) * (i < N) * (j < N)
         + hasx(m) * (ext(m) == j) * (i < N) * select2(typ(m) == 6, d(m, i), nk(m) == i + 1)
         + hasx(m) * (ext(m) == i) * (j < N) * d(m, j);
     M(i, j) = par(m, nc, mt(i, j, m)) :> _;
