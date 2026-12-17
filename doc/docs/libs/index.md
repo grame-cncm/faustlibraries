@@ -342,6 +342,10 @@
 [(dm.)ja_transformer_demo](demos.md#dmja_transformer_demo)
 [(dm.)pink_trombone_demo](demos.md#dmpink_trombone_demo)
 [(dm.)diodeClipper_demo](demos.md#dmdiodeclipper_demo)
+[(dm.)tubeScreamer_demo](demos.md#dmtubescreamer_demo)
+[(dm.)triodeStage_demo](demos.md#dmtriodestage_demo)
+[(dm.)fuzzFace_demo](demos.md#dmfuzzface_demo)
+[(dm.)wahPedal_demo](demos.md#dmwahpedal_demo)
 
 ## dkmodels
 

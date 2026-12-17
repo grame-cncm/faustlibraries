@@ -3223,3 +3223,147 @@ with {
                    dk.diodeClipper2(0.47 * r, r, 22e-9, 10e-9, 1e-12, 0.026)
                  : ba.selectn(3, circuit);
 };
+
+//----------------------------`(dm.)tubeScreamer_demo`------------------------------------
+// Tube Screamer demo application: the clipping stage of the Ibanez TS808
+// (`dk.tubeScreamerClip`: a non-inverting op-amp stage with a diode pair across its
+// 51 kohm + 500 kohm drive potentiometer), simulated by the nodal DK method, followed by a
+// one-pole tone filter and a DC blocker. The drive is smoothed around its default value,
+// the circuit's coefficients follow it at every sample.
+//
+// #### Usage
+//
+// ```
+// _ : tubeScreamer_demo : _
+// ```
+//
+// #### Test
+// ```
+// dm = library("demos.lib");
+// os = library("oscillators.lib");
+// tubeScreamer_demo_test = os.tosc(110) : dm.tubeScreamer_demo;
+// ```
+//----------------------------------------------------------------------------------------
+declare tubeScreamer_demo author "GRAME";
+declare tubeScreamer_demo license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+
+tubeScreamer_demo = ba.bypass1(bp, *(input) : clip : fi.lowpass(1, tone) : fi.dcblocker : *(level))
+with {
+    ts_group(x) = vgroup("TUBE SCREAMER [tooltip: The clipping stage of the TS808 simulated by the nodal DK method (dkmodels.lib)]", x);
+    bp = ts_group(checkbox("[0] Bypass [tooltip: When this is checked, the signal passes unchanged]"));
+    input = ts_group(hslider("[1] Input [unit:dB] [tooltip: Gain before the circuit; 1 at the input is 1 V]", 0, -20, 20, 0.1)) : ba.db2linear : si.smoo;
+    drive = 0.5 + si.smoo(ts_group(hslider("[2] Drive [tooltip: Position of the drive potentiometer]", 0.5, 0, 1, 0.01)) - 0.5);
+    tone = ts_group(hslider("[3] Tone [unit:Hz] [scale:log] [tooltip: Cutoff of the tone filter]", 2000, 500, 8000, 1)) : si.smoo;
+    level = ts_group(hslider("[4] Level [unit:dB]", -6, -40, 12, 0.1)) : ba.db2linear : si.smoo;
+    clip = dk.tubeScreamerClip(51e3 + 500e3 * drive * drive, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453);
+};
+
+//----------------------------`(dm.)triodeStage_demo`-------------------------------------
+// Triode stage demo application: a common-cathode 12AX7 stage (`dk.triodeStage` with
+// `dk.triode12AX7`, 100 kohm plate resistor, bypassed cathode resistor of 1.5 kohm),
+// simulated by the nodal DK method. The supply voltage moves the operating point, which
+// is computed once per block: the slider is not smoothed. The plate swings over tens of
+// volts: the output level starts at -40 dB. The law of the triode holds for inputs up to
+// about 3 V, hence a drive limited to 10 dB on a signal of 1 V.
+//
+// #### Usage
+//
+// ```
+// _ : triodeStage_demo : _
+// ```
+//
+// #### Test
+// ```
+// dm = library("demos.lib");
+// os = library("oscillators.lib");
+// triodeStage_demo_test = os.tosc(110) : dm.triodeStage_demo;
+// ```
+//----------------------------------------------------------------------------------------
+declare triodeStage_demo author "GRAME";
+declare triodeStage_demo license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+
+triodeStage_demo = ba.bypass1(bp, *(drive) : stage : fi.dcblocker : *(level))
+with {
+    tr_group(x) = vgroup("TRIODE STAGE [tooltip: A 12AX7 common-cathode stage simulated by the nodal DK method (dkmodels.lib)]", x);
+    bp = tr_group(checkbox("[0] Bypass [tooltip: When this is checked, the signal passes unchanged]"));
+    drive = tr_group(hslider("[1] Drive [unit:dB] [tooltip: Gain before the stage; 1 at the input is 1 V]", 0, -20, 10, 0.1)) : ba.db2linear : si.smoo;
+    vb = tr_group(hslider("[2] Supply [unit:V] [tooltip: Supply voltage of the plate resistor]", 250, 150, 350, 1));
+    level = tr_group(hslider("[3] Level [unit:dB]", -40, -60, -20, 0.1)) : ba.db2linear : si.smoo;
+    stage = dk.triodeStage(dk.triode12AX7, vb, 100e3, 1.5e3, 22e-6);
+};
+
+//------------------------------`(dm.)fuzzFace_demo`--------------------------------------
+// Fuzz Face demo application: the two-transistor fuzz of Arbiter (`dk.fuzzFace` with
+// germanium PNP transistors of gains 70 and 120), simulated by the nodal DK method,
+// followed by a DC blocker. The circuit saturates from about 10 mV at its input: the
+// input level starts at -20 dB. The fuzz potentiometer moves the operating point, which
+// is computed once per block: the slider is not smoothed.
+//
+// #### Usage
+//
+// ```
+// _ : fuzzFace_demo : _
+// ```
+//
+// #### Test
+// ```
+// dm = library("demos.lib");
+// os = library("oscillators.lib");
+// fuzzFace_demo_test = os.tosc(110) : dm.fuzzFace_demo;
+// ```
+//----------------------------------------------------------------------------------------
+declare fuzzFace_demo author "GRAME";
+declare fuzzFace_demo license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+
+fuzzFace_demo = ba.bypass1(bp, *(input) : fuzz : fi.dcblocker : *(volume))
+with {
+    ff_group(x) = vgroup("FUZZ FACE [tooltip: The Fuzz Face with germanium transistors simulated by the nodal DK method (dkmodels.lib)]", x);
+    bp = ff_group(checkbox("[0] Bypass [tooltip: When this is checked, the signal passes unchanged]"));
+    input = ff_group(hslider("[1] Input [unit:dB] [tooltip: Gain before the circuit; 1 at the input is 1 V]", -20, -40, 0, 0.1)) : ba.db2linear : si.smoo;
+    amount = ff_group(hslider("[2] Fuzz [tooltip: Position of the fuzz potentiometer]", 1, 0, 1, 0.01));
+    volume = ff_group(hslider("[3] Volume [unit:dB]", 0, -40, 12, 0.1)) : ba.db2linear : si.smoo;
+    fuzz = dk.fuzzFace(dk.pnp(2e-7, 0.026, 70, 2), dk.pnp(2e-7, 0.026, 120, 2), amount);
+};
+
+//------------------------------`(dm.)wahPedal_demo`--------------------------------------
+// Wah pedal demo application: the Dunlop Cry Baby simulated by the nodal DK method
+// (`dk.wahPedal`: its two transistors, its inductor and its potentiometer), next to the
+// biquad of `ve.crybaby` fitted to the same pedal, for comparison. The pedal is moved by
+// hand, by a sine LFO or by the envelope of the input (auto-wah). The two models run at
+// the same time, and the menu selects one; their levels are within 2.5 dB of each other
+// on a noise of 0.25 V.
+//
+// #### Usage
+//
+// ```
+// _ : wahPedal_demo : _
+// ```
+//
+// #### Test
+// ```
+// dm = library("demos.lib");
+// os = library("oscillators.lib");
+// wahPedal_demo_test = os.tosc(110) : dm.wahPedal_demo;
+// ```
+//----------------------------------------------------------------------------------------
+declare wahPedal_demo author "GRAME";
+declare wahPedal_demo license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+
+wahPedal_demo = ba.bypass1(bp, *(input) : wah : *(level))
+with {
+    wp_group(x) = vgroup("WAH PEDAL [tooltip: The Cry Baby simulated by the nodal DK method (dkmodels.lib), or the biquad of ve.crybaby]", x);
+    bp = wp_group(checkbox("[0] Bypass [tooltip: When this is checked, the wah pedal has no effect]"));
+    model = wp_group(nentry("[1] Model [style:menu{'Circuit (dk.wahPedal)':0;'Biquad (ve.crybaby)':1}]", 0, 0, 1, 1));
+    mode = wp_group(nentry("[2] Pedal by [style:menu{'Hand':0;'LFO':1;'Envelope':2}]", 0, 0, 2, 1));
+    input = wp_group(hslider("[3] Input [unit:dB] [tooltip: Gain before the pedal; 1 at the input is 1 V]", -12, -40, 12, 0.1)) : ba.db2linear : si.smoo;
+    hand = 0.5 + si.smoo(wp_group(hslider("[4] Pedal [tooltip: From 0 (heel, low peak) to 1 (toe, high peak)]", 0.5, 0, 1, 0.01)) - 0.5);
+    rate = wp_group(hslider("[5] LFO Rate [unit:Hz] [scale:log]", 1, 0.1, 10, 0.01)) : si.smoo;
+    sens = wp_group(hslider("[6] Sensitivity [unit:dB] [tooltip: Gain of the envelope that moves the pedal]", 12, 0, 40, 0.1)) : ba.db2linear : si.smoo;
+    level = wp_group(hslider("[7] Level [unit:dB]", 0, -40, 12, 0.1)) : ba.db2linear : si.smoo;
+    lfo = 0.5 + 0.5 * os.osc(rate);
+    env(x) = min(1, sens * (x : an.amp_follower_ar(0.005, 0.1)));
+    pedal(x) = ba.selectn(3, mode, hand, lfo, env(x));
+    wah(x) = x <: dk.wahPedal(dk.npn(20.3e-15, 0.026, 1430, 4), dk.npn(20.3e-15, 0.026, 1430, 4), pedal(x)),
+                  ve.crybaby(pedal(x))
+               : ba.selectn(2, model);
+};

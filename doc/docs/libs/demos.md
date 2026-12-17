@@ -1278,3 +1278,97 @@ dm = library("demos.lib");
 os = library("oscillators.lib");
 diodeClipper_demo_test = os.tosc(110) : dm.diodeClipper_demo;
 ```
+
+----
+
+### `(dm.)tubeScreamer_demo`
+
+Tube Screamer demo application: the clipping stage of the Ibanez TS808
+(`dk.tubeScreamerClip`: a non-inverting op-amp stage with a diode pair across its
+51 kohm + 500 kohm drive potentiometer), simulated by the nodal DK method, followed by a
+one-pole tone filter and a DC blocker. The drive is smoothed around its default value,
+the circuit's coefficients follow it at every sample.
+
+#### Usage
+
+```
+_ : tubeScreamer_demo : _
+```
+
+#### Test
+```
+dm = library("demos.lib");
+os = library("oscillators.lib");
+tubeScreamer_demo_test = os.tosc(110) : dm.tubeScreamer_demo;
+```
+
+----
+
+### `(dm.)triodeStage_demo`
+
+Triode stage demo application: a common-cathode 12AX7 stage (`dk.triodeStage` with
+`dk.triode12AX7`, 100 kohm plate resistor, bypassed cathode resistor of 1.5 kohm),
+simulated by the nodal DK method. The supply voltage moves the operating point, which
+is computed once per block: the slider is not smoothed. The plate swings over tens of
+volts: the output level starts at -40 dB. The law of the triode holds for inputs up to
+about 3 V, hence a drive limited to 10 dB on a signal of 1 V.
+
+#### Usage
+
+```
+_ : triodeStage_demo : _
+```
+
+#### Test
+```
+dm = library("demos.lib");
+os = library("oscillators.lib");
+triodeStage_demo_test = os.tosc(110) : dm.triodeStage_demo;
+```
+
+----
+
+### `(dm.)fuzzFace_demo`
+
+Fuzz Face demo application: the two-transistor fuzz of Arbiter (`dk.fuzzFace` with
+germanium PNP transistors of gains 70 and 120), simulated by the nodal DK method,
+followed by a DC blocker. The circuit saturates from about 10 mV at its input: the
+input level starts at -20 dB. The fuzz potentiometer moves the operating point, which
+is computed once per block: the slider is not smoothed.
+
+#### Usage
+
+```
+_ : fuzzFace_demo : _
+```
+
+#### Test
+```
+dm = library("demos.lib");
+os = library("oscillators.lib");
+fuzzFace_demo_test = os.tosc(110) : dm.fuzzFace_demo;
+```
+
+----
+
+### `(dm.)wahPedal_demo`
+
+Wah pedal demo application: the Dunlop Cry Baby simulated by the nodal DK method
+(`dk.wahPedal`: its two transistors, its inductor and its potentiometer), next to the
+biquad of `ve.crybaby` fitted to the same pedal, for comparison. The pedal is moved by
+hand, by a sine LFO or by the envelope of the input (auto-wah). The two models run at
+the same time, and the menu selects one; their levels are within 2.5 dB of each other
+on a noise of 0.25 V.
+
+#### Usage
+
+```
+_ : wahPedal_demo : _
+```
+
+#### Test
+```
+dm = library("demos.lib");
+os = library("oscillators.lib");
+wahPedal_demo_test = os.tosc(110) : dm.wahPedal_demo;
+```
