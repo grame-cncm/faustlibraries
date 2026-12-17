@@ -1079,11 +1079,16 @@ Mohm grid resistor. A circuit meant for single precision is better written by
 current, which a long time constant would round to nothing, is computed without the
 companion conductance.
 
-The code grows as the cube of the number of nodes and its compilation faster: with
-the C++ compiler of Faust, 0.33 s for `tubeScreamerClip` (4 nodes), 2.5 s for
-`triodeStage` (6 nodes), 11 s for `fuzzFace` (9 nodes), 23 s for `wahPedal` (13
-nodes); an RC ladder of 10 nodes takes 5.6 s, of 20 nodes 52 s, of 30 nodes 12 min.
-Beyond 120 s, `faust -t 0` lifts the limit.
+The code grows as the cube of the number of nodes, and its compilation as fast or
+faster. From Faust to C++ on an Apple M5, with `faust` (2.96) and with `faust-rs`
+(0.9.8): 0.68 and 0.32 s for `tubeScreamerClip` (4 nodes), 2.7 and 0.87 s for
+`triodeStage` (6 nodes), 11 and 2.6 s for `fuzzFace` (9 nodes), 22 and 5.8 s for
+`wahPedal` (13 nodes); an RC ladder of 10 nodes takes 6.1 and 2.9 s, of 20 nodes 56
+and 22 s, of 30 nodes 14 min and 76 s. Beyond 120 s, `faust -t 0` lifts the limit.
+The C++ that `faust-rs` writes for the ladder of 30 nodes shares less of the
+elimination done at init (3.6 MB against 0.24 MB): the C++ compiler then takes 33 s
+instead of 1.1 s, 110 s in all against 14 min. The two compilers give the same
+outputs (3e-13 V at most in double precision on these circuits).
 
 `scripts/dk_netlist.py` writes the model of a SPICE netlist with its matrices in
 closed form instead, solved by `sympy` in exact rationals, the sampling rate and the

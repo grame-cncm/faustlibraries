@@ -1121,21 +1121,22 @@ solves them in exact rationals, the rate and the parameters as symbols: the
 matrices of the model, `A - I` in place of `A`, and those of the operating
 point (inputs at 0, capacitors open, inductors shorted), as rational functions
 of `SR/48000` and of the parameters over their defaults, normalized and their
-common subexpressions shared. The model is `dk.modelop` (the current form)
-or, when every port has a capacitor across it, as in a diode clipper,
+common subexpressions shared. The model is `dk.modelop` (the current form) or,
+when every port has a capacitor across it, as in a diode clipper,
 `dk.modelvop` (the voltage form, which keeps the digits the current form loses
 there in `-single`); `--form` chooses. Unlike `dk.circuit`, the compilation
 does not grow with the number of nodes (the wah: 20 s of sympy, then 2.4 s of
-`faust`, against 23 s of `faust` for `dk.circuit`), and `-single` keeps the
-accuracy of the hand-written circuits, where `dk.circuit`, which solves its
-matrices in floats, keeps an offset (on the wah at 192 kHz, 5.2e-6 of the peak
-against 5.1e-3). `--circuit` writes the `dk.circuit` netlist of the same circuit;
-`--ngspice` runs ngspice on the netlist (transient analysis, inputs read
-from SIGNALS, raw float64 frames x inputs, outputs written at the same times to
-OUT). The netlists of the circuits of `dkmodels.lib` are in
-`scripts/dk_netlists/` (`clipper.cir`, `tubescreamer.cir`, `fuzzface.cir`,
-`crybaby.cir`); `check_dk_claims.py` validates their models against the
-references of the hand-written circuits and against ngspice.
+`faust`, against 22 s of `faust` and 5.8 s of `faust-rs` for `dk.circuit`),
+and `-single` keeps the accuracy of the hand-written circuits, where
+`dk.circuit`, which solves its matrices in floats, keeps an offset (on the wah
+at 192 kHz, 5.2e-6 of the peak against 5.1e-3). `--circuit` writes the
+`dk.circuit` netlist of the same circuit; `--ngspice` runs ngspice on the
+netlist (transient analysis, inputs read from SIGNALS, raw float64 frames x
+inputs, outputs written at the same times to OUT). The netlists of the
+circuits of `dkmodels.lib` are in `scripts/dk_netlists/` (`clipper.cir`,
+`tubescreamer.cir`, `fuzzface.cir`, `crybaby.cir`); `check_dk_claims.py`
+validates their models against the references of the hand-written circuits and
+against ngspice.
 
 ### `check_filter_claims.py`
 
