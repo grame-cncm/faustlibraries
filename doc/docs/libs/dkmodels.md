@@ -820,7 +820,9 @@ x' = x + A x + B u + C i,  y = D x + E u + F i
 `A` are close to 1, and their difference with 1, which makes the state move, would keep
 few digits in single precision. The state starts at `X0` and Newton at `V0`, the
 solution for the inputs `U0`: a circuit with a supply starts at rest, without the
-transient of its charging. A supply is an input of the model, at its value. Newton works
+transient of its charging. A supply is an input of the model, at its value. A parameter
+may move the operating point while the model runs: the state `x` does not jump with
+`X0`, and the circuit goes to its new operating point by its own transient. Newton works
 on the deviations from `V0`, with the law's `dev` (see Component Laws), so that a
 junction keeps its digits when the voltages around it are large. This is the form of
 `circuit`, and of the models that `scripts/dk_netlist.py` writes from a SPICE netlist
@@ -879,7 +881,9 @@ with {
 dk = library("dkmodels.lib");
 ma = library("maths.lib");
 os = library("oscillators.lib");
+ba = library("basics.lib");
 modelop_test = 0.2*os.tosc(110), 1.5 : dk.modelop(1, 2, 1, 1, 2*gc/g - 2, (2*gc*gr/g, 0 - 2*gc*gr/g), 2*gc/g, 0 - 1/g, (gc/g, gr/g), 0 - 1/g, 0 - 1/g, (gc/g, gr/g), 0 - 1/g, dk.diode(1e-12, 0.026), 6, (0, 1.5), X0, V0) with { gr = 1/10e3; gc = 2*100e-9*ma.SR; g = gr + gc; V0 = 1.5 : dk.newton(1, 0 - 1/gr, dk.diode(1e-12, 0.026), 40); X0 = 0 - gc*V0; };
+modelop_jump_test = 0.2*os.tosc(110), 1.5 : dk.modelop(1, 2, 1, 1, 2*gc/g - 2, (2*gc*gr/g, 0 - 2*gc*gr/g), 2*gc/g, 0 - 1/g, (gc/g, gr/g), 0 - 1/g, 0 - 1/g, (gc/g, gr/g), 0 - 1/g, dk.diode(1e-12, 0.026), 6, (0, 1.5), X0, V0) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; gr = 1/(10e3*pow(30, sq)); gc = 2*100e-9*ma.SR; g = gr + gc; V0 = 1.5 : dk.newton(1, 0 - 1/gr, dk.diode(1e-12, 0.026), 40); X0 = 0 - gc*V0; };
 ```
 
 ----
@@ -957,7 +961,9 @@ with {
 dk = library("dkmodels.lib");
 ma = library("maths.lib");
 os = library("oscillators.lib");
+ba = library("basics.lib");
 modelvop_test = 0.2*os.tosc(110), 1.5 : dk.modelvop(1, 2, 1, 1, -2, (2*gc, 0), 0 - 2*gc, 0, (0, 0), 1, 0 - 1/g, (gc/g, gr/g), 0 - 1/g, dk.diode(1e-12, 0.026), 6, (0, 1.5), X0, V0) with { gr = 1/10e3; gc = 2*100e-9*ma.SR; g = gr + gc; V0 = 1.5 : dk.newton(1, 0 - 1/gr, dk.diode(1e-12, 0.026), 40); X0 = 0 - gc*V0; };
+modelvop_jump_test = 0.2*os.tosc(110), 1.5 : dk.modelvop(1, 2, 1, 1, -2, (2*gc, 0), 0 - 2*gc, 0, (0, 0), 1, 0 - 1/g, (gc/g, gr/g), 0 - 1/g, dk.diode(1e-12, 0.026), 6, (0, 1.5), X0, V0) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; gr = 1/(10e3*pow(30, sq)); gc = 2*100e-9*ma.SR; g = gr + gc; V0 = 1.5 : dk.newton(1, 0 - 1/gr, dk.diode(1e-12, 0.026), 40); X0 = 0 - gc*V0; };
 ```
 
 ## Tabulated Solution
@@ -1517,7 +1523,8 @@ one output per `probe`. The law gives the currents of the ports, in the order of
 numbers; the circuit starts at its operating point and works on the deviations from it,
 with `niter` Newton iterations per sample, from the solution of the previous sample
 (the model of `modelop`). The values of the components may be constants, controls or
-signals; a node, a port or an input is a constant number.
+signals: when one moves the operating point, the capacitors keep their charge and the
+inductors their flux. A node, a port or an input is a constant number.
 
 The operating point is solved with the capacitors open and the inductors shorted: a node
 whose only path to the ground goes through ports (the emitters of two transistors
@@ -1555,6 +1562,7 @@ circuit_test = os.tosc(110) : dk.circuit(6, (dk.vin(1, 0, 0), dk.C(1, 2, 22e-9),
 circuit_slider_test = 10*os.tosc(110) : dk.circuit(2, (dk.vin(1, 0, 0), dk.R(1, 2, hslider("circuit:r", 2.2e3, 470, 10e3, 1)), dk.C(2, 0, hslider("circuit:c", 10e-9, 1e-9, 100e-9, 1e-10)), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diodePair(1e-12, 0.026), 6);
 circuit_modulated_test = 10*os.tosc(110) : dk.circuit(2, (dk.vin(1, 0, 0), dk.R(1, 2, 470*pow(20, tri)), dk.C(2, 0, 10e-9), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diodePair(1e-12, 0.026), 6) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 circuit_jump_test = 10*os.tosc(110) : dk.circuit(2, (dk.vin(1, 0, 0), dk.R(1, 2, 470*pow(20, sq)), dk.C(2, 0, 10e-9), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diodePair(1e-12, 0.026), 6) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+circuit_supply_jump_test = 0.2*os.tosc(110) : dk.circuit(3, (dk.vin(1, 0, 0), dk.C(1, 2, 100e-9), dk.R(2, 3, 10e3*pow(30, sq)), dk.vdc(3, 0, 1.5), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diode(1e-12, 0.026), 6) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
 ```
 
 ## Circuits
@@ -1566,10 +1574,19 @@ diodes conduct, a hundredth of a volt saturates the Fuzz Face). Each circuit has
 Newton iterations. The circuits with a supply (`triodeStage`, `fuzzFace`, `wahPedal`)
 start at their operating point, computed at init with the capacitors open, and their
 state is kept as a deviation from it, so that single precision keeps the digits of the
-signal rather than those of the bias. Their parameters set the operating point: one
-that changes moves it at once, without the transient of the capacitors, and one that is
-modulated recomputes it at every sample. The operating point of `wahPedal` does not
-depend on its pedal, which only moves its resonance.
+signal rather than those of the bias.
+
+Their parameters set the operating point. When one of them changes, the capacitors keep
+their charge, as in the circuit, and the output goes to the new operating point by their
+transient: in silence, the fuzz of `fuzzFace` moved from 0.3 to 0.9 gives a thump of
+0.2 V, half its output at full level, and the cathode resistor of `triodeStage` moved
+from 1.5 kOhm to 750 Ohm one of 13 V. Measured through these jumps against a nodal
+simulation written apart (`scripts/check_dk_claims.py`), on sines, a square and a noise,
+from 44.1 to 192 kHz: 1.2e-10 V on the 135 V of `triodeStage` and 8.9e-12 V on
+`fuzzFace` in double precision, and in single precision no more than when nothing moves.
+Changing a capacitance keeps the charge too, and so moves the voltage of the capacitor.
+A parameter that is modulated recomputes the operating point at every sample. That of
+`wahPedal` does not depend on its pedal, which only moves its resonance.
 
 ----
 
@@ -1914,6 +1931,9 @@ Where:
 * `rk`: the cathode resistance, in ohms
 * `ck`: the cathode capacitance, in F
 
+`vb`, `ra` and `rk` move the operating point, which the stage reaches by the transient of
+its capacitors (see Circuits).
+
 #### Test
 ```
 dk = library("dkmodels.lib");
@@ -1967,7 +1987,9 @@ Where:
 
 * `q1`: the law of Q1, such as `pnp(2e-7, 0.026, 70, 2)` (germanium)
 * `q2`: the law of Q2, such as `pnp(2e-7, 0.026, 120, 2)`
-* `fuzz`: the fuzz potentiometer, from 0 to 1 (its wiper at the emitter of Q2)
+* `fuzz`: the fuzz potentiometer, from 0 to 1 (its wiper at the emitter of Q2); it moves
+  the operating point, which the circuit reaches by the transient of its capacitors (see
+  Circuits)
 
 #### Test
 ```

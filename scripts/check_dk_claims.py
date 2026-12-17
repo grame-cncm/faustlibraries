@@ -33,13 +33,23 @@ nothing with the library's solver:
   (scripts/dk_acme_reference.jl), its solver's residual below 1e-16 A (1e-14 A
   for the Fuzz Face: ACME warns that it does not reach 1e-16 on the
   transistors). Skipped, and said so, when julia or its ACME package is
-  missing.
+  missing;
+- the circuits whose operating point moves, a resistor jumping in the middle of
+  the run (`dk.triodeStage moved`, its cathode resistor from 1.5 kOhm to 750
+  Ohm; `dk.fuzzFace moved`, its fuzz from 0.3 to 0.9; `dk.modelop moved`,
+  `dk.modelvop moved` and `dk.circuit moved`, a diode fed through a capacitor
+  and biased at 1.5 V by 10 kOhm, then 300 kOhm): Kirchhoff's current law at
+  every node, written here from the schematic, the trapezoidal rule on the
+  capacitors, whose history goes through the jump, and Newton's method with its
+  steps halved (ref_moved). A state that jumped with the operating point would
+  be 24 V off on the triode stage, 0.46 V on the Fuzz Face and 0.09 V on the
+  diode.
 
 Each circuit is rendered by faustprobe in double and in single precision at
 the six rates of `make check-precision`, with six inputs of 0.1 s: sines of
 0.2, 2, 10 and 50 V at 1 kHz, a square of 10 V at 1 kHz and a uniform noise of
-10 V, times 0.1 for the Tube Screamer and the triode, 0.01 for the Fuzz
-Face (it saturates from 0.01 V, and a noise of 1 V at 192 kHz drives about an
+10 V, times 0.1 for the Tube Screamer, the triode and the biased diode, 0.01
+for the Fuzz Face (it saturates from 0.01 V, and a noise of 1 V at 192 kHz drives about an
 ampere through its input capacitor, where ACME's absolute tolerance is out of
 reach) and 0.02 for the wah pedal (up to 1 V, the levels of a guitar, where
 its count of iterations was measured). The inputs are rounded to single
@@ -76,7 +86,11 @@ difference with the reference. Keys:
   iteration after `dk.tab1` gives 2e-11 V (9.9e-12 measured), two after
   `dk.tab2` 5e-12 V (1.9e-12). Six iterations from the laws' start are not
   enough for the coupled ports at 44.1 and 48 kHz under 50 V: 5e-7 V
-  (3.1e-7 measured).
+  (3.1e-7 measured). The circuits whose operating point moves keep the
+  tolerances of the circuits at rest (1.2e-10 V measured on the triode stage, 8.9e-12 V
+  on the Fuzz Face, 4.0e-13 V on the biased diode in double precision); in
+  single precision, 1.5e-4 of the peak for the biased diode (7.1e-5 measured, the
+  same with its resistor fixed at 300 kOhm, which makes a time constant of 30 ms).
   `dk.circuit`, the same circuits given to the nodal builder by their
   netlists (`dk.circuit` for the RC clipper, `dk.circuit clipper2`, `ts`,
   `triode`, `fuzz`, `wah`), has the tolerances of the hand-written circuits in
@@ -167,7 +181,8 @@ IS, VT = 1e-12, 0.026
 SIGNALS = (("sine 0.2V", "sine", 0.2), ("sine 2V", "sine", 2.0), ("sine 10V", "sine", 10.0),
            ("sine 50V", "sine", 50.0), ("square 10V", "square", 10.0), ("noise 10V", "noise", 10.0))
 
-IMPORTS = 'dk = library("dkmodels.lib");\nwd = library("wdmodels.lib");\nma = library("maths.lib");\n'
+IMPORTS = ('dk = library("dkmodels.lib");\nwd = library("wdmodels.lib");\nma = library("maths.lib");\n'
+           'ba = library("basics.lib");\n')
 # the libraries of the models written by dk_netlist.py, set by main
 GENERATED = ""
 CLIPPER_WD = """circuit(u) = wd.buildtree(d : p : (cap, vs))
@@ -295,6 +310,25 @@ CASES = {
 }
 for _c, (_n, _a, _i, _h) in NETLISTS.items():
     CASES[_c] = (f"{_n}.circuit{_a}", None, CASES[_h][2])
+# The circuits whose operating point a resistor moves in the middle of the run, against ref_moved:
+# the state of the circuit goes through the jump, not its deviation from the operating point.
+STEP = "select2(ba.time >= int({}*ma.SR), {{}}, {{}})".format(SECONDS / 2)
+BIASED = (" with {{ gr = 1/{r}; gc = 2*100e-9*ma.SR; g = gr + gc; law = dk.diode(1e-12, 0.026);"
+          " V0 = 1.5 : dk.newton(1, 0 - 1/gr, law, 40); X0 = 0 - gc*V0; }}").format(r=STEP.format("10e3", "300e3"))
+CASES |= {
+    "dk.triodeStage moved": (f"dk.triodeStage(dk.triode12AX7, 250, 100e3, {STEP.format('1.5e3', '750')}, 22e-6)",
+                             None, ("moved", "triode")),
+    "dk.fuzzFace moved": (f"dk.fuzzFace({PNP.format('2e-7', 70)}, {PNP.format('2e-7', 120)}, {STEP.format('0.3', '0.9')})",
+                          None, ("moved", "fuzz")),
+    "dk.modelop moved": ("(_, 1.5 : dk.modelop(1, 2, 1, 1, 2*gc/g - 2, (2*gc*gr/g, 0 - 2*gc*gr/g), 2*gc/g, 0 - 1/g, (gc/g, gr/g),"
+                         " 0 - 1/g, 0 - 1/g, (gc/g, gr/g), 0 - 1/g, law, 8, (0, 1.5), X0, V0))" + BIASED,
+                         None, ("moved", "biased")),
+    "dk.modelvop moved": ("(_, 1.5 : dk.modelvop(1, 2, 1, 1, -2, (2*gc, 0), 0 - 2*gc, 0, (0, 0), 1, 0 - 1/g, (gc/g, gr/g),"
+                          " 0 - 1/g, law, 8, (0, 1.5), X0, V0))" + BIASED, None, ("moved", "biased")),
+    "dk.circuit moved": (f"dk.circuit(3, (dk.vin(1, 0, 0), dk.C(1, 2, 100e-9), dk.R(2, 3, {STEP.format('10e3', '300e3')}),"
+                         " dk.vdc(3, 0, 1.5), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diode(1e-12, 0.026), 8)",
+                         None, ("moved", "biased")),
+}
 NO_SINGLE = {"dk.model"}
 # The amplitude of the signals for a case (the diode clippers take SIGNALS as they are).
 SCALE = {c: 0.1 for c in ACME}
@@ -303,6 +337,8 @@ SCALE = {c: 0.1 for c in ACME}
 SCALE["dk.fuzzFace"] = 0.01
 # The wah: sines of 4 mV to 1 V, a guitar's levels, within the 5 V where its iterations were measured
 SCALE["dk.wahPedal"] = 0.02
+MOVED_SCALE = {"triode": 0.1, "fuzz": 0.01, "biased": 0.1}
+SCALE |= {c: MOVED_SCALE[ref[1]] for c, (_, _, ref) in CASES.items() if ref[0] == "moved"}
 for _c, _h in (("ts", "dk.tubeScreamerClip"), ("triode", "dk.triodeStage"), ("fuzz", "dk.fuzzFace"), ("wah", "dk.wahPedal")):
     SCALE[f"dk.circuit {_c}"] = SCALE[_h]
 for _c, (_n, _a, _i, _h) in NETLISTS.items():
@@ -331,6 +367,10 @@ for _c, (_n, _a, _i, _h) in NETLISTS.items():
 for _c, _h in (("ts", "dk.tubeScreamerClip"), ("triode", "dk.triodeStage"), ("fuzz", "dk.fuzzFace"), ("wah", "dk.wahPedal")):
     TOLS[f"dk.circuit {_c}"] = dict(TOLS[_h])
 TOLS["dk.circuit triode"]["double"] = 5e-10
+for _c in ("dk.triodeStage", "dk.fuzzFace"):
+    TOLS[f"{_c} moved"] = dict(TOLS[_c])
+for _c in ("dk.modelop", "dk.modelvop", "dk.circuit"):
+    TOLS[f"{_c} moved"] = {"single": 1.5e-4}
 for _c, _t in (("dk.circuit", 1e-4), ("dk.circuit clipper2", 6e-5), ("dk.circuit ts", 3e-4), ("dk.circuit triode", 0.1),
                ("dk.circuit fuzz", 1e-2), ("dk.circuit wah", 1e-2)):
     TOLS.setdefault(_c, {})["single"] = _t
@@ -449,13 +489,124 @@ def ref_coupled(u: np.ndarray, sr: int, lawname: str, r1=4700.0, r2=1e4, c1=22e-
     return y
 
 
-REFS = {"clipper": ref_clipper, "clipper2": ref_clipper2, "coupled": ref_coupled}
+def triode_currents(v):
+    """The 12AX7 of dk.triode12AX7 (Dempwolf, Holters and Zölzer, 2011): grid and plate
+    currents of (vgk, vpk), and their derivatives."""
+    g, mu, gamma, c, gg, xi, cg, ig0 = 2.242e-3, 103.2, 1.26, 3.40, 6.177e-4, 1.314, 9.901, 8.025e-8
+    def power(k, slope, e, x):
+        s = np.logaddexp(0.0, slope * x) / slope
+        return k * s**e, k * e * s**(e - 1) * math.exp(-np.logaddexp(0.0, -slope * x))
+    ik, dk = power(g, c, gamma, v[1] / mu + v[0])
+    ig, dg = power(gg, cg, xi, v[0])
+    return np.array([ig + ig0, ik - ig - ig0]), np.array([[dg, 0.0], [dk - dg, dk / mu]])
+
+
+def diode_currents(v):
+    """The diode of dk.diode(1e-12, 0.026): its current and its derivative."""
+    e = math.exp(min(700.0, v[0] / VT))
+    return np.array([IS * (e - 1.0)]), np.array([[IS / VT * e]])
+
+
+def pnp_currents(beta):
+    """The Ebers-Moll PNP of PNP (2e-7 A, 26 mV, beta, 2): the currents from the base to the
+    emitter and from the base to the collector of (vbe, vbc), and their derivatives."""
+    i0, vt, br = 2e-7, 0.026, 2.0
+    def currents(v):
+        e1, e2 = np.exp(np.clip(-v / vt, -700, 700))
+        a, b = 1 + 1 / beta, 1 + 1 / br
+        i = -i0 * np.array([a * (e1 - 1) - (e2 - 1), b * (e2 - 1) - (e1 - 1)])
+        return i, i0 / vt * np.array([[a * e1, -e2], [-e1, b * e2]])
+    return currents
+
+
+# The circuits whose operating point moves: the unknown nodes 0 .. n - 1, the known ones n (the
+# input), n + 1 (the supply) and n + 2 (the ground); the resistors (a, b, ohms), the ones that
+# move given by a function of the half of the run; the capacitors (a, b, farads); the devices
+# (currents, the pairs of nodes of their ports); the supply and the node of the output.
+MOVED = {
+    # grid, cathode, plate, output
+    "triode": (4, [(0, 6, 1e6), (1, 6, lambda k: (1.5e3, 750.0)[k]), (2, 5, 100e3), (3, 6, 1e6)],
+               [(4, 0, 22e-9), (1, 6, 22e-6), (2, 3, 22e-9)], [(triode_currents, [(0, 1), (2, 1)])], 250.0, 3),
+    # base of Q1, collector of Q1 and base of Q2, emitter of Q2, wiper, collector of Q2, 470 Ohm, output
+    "fuzz": (7, [(1, 8, 33e3), (0, 2, 100e3), (2, 3, lambda k: 1 + 1e3 * (1 - (0.3, 0.9)[k])),
+                 (3, 9, lambda k: 1 + 1e3 * (0.3, 0.9)[k]), (4, 5, 8.2e3), (5, 8, 470.0), (6, 9, 500e3)],
+             [(7, 0, 2.2e-6), (3, 9, 20e-6), (5, 6, 10e-9)],
+             [(pnp_currents(70.0), [(0, 9), (0, 1)]), (pnp_currents(120.0), [(1, 2), (1, 4)])], -9.0, 6),
+    # a node fed through a capacitor, pulled to the supply, a diode to the ground
+    "biased": (1, [(0, 2, lambda k: (10e3, 300e3)[k])], [(1, 0, 100e-9)], [(diode_currents, [(0, 3)])], 1.5, 0),
+}
+
+
+def ref_moved(u: np.ndarray, sr: int, name: str) -> np.ndarray:
+    """A circuit of MOVED: Kirchhoff's current law at every node, the capacitors by the
+    trapezoidal rule, their voltages and their currents carried through the jump of the
+    resistors. It starts at rest, the capacitors open."""
+    n, resistors, caps, devices, supply, out = MOVED[name]
+
+    def row(a, b):
+        e = np.zeros(n + 3)
+        e[a], e[b] = 1.0, -1.0
+        return e
+    crow = np.array([row(a, b) for a, b, _ in caps])
+    drow = [np.array([row(a, b) for a, b in ports]) for _, ports in devices]
+
+    def conductances(half, gc):
+        g = [1 / (r(half) if callable(r) else r) for _, _, r in resistors]
+        m = np.array([row(a, b) for a, b, _ in resistors])
+        return m.T @ np.diag(g) @ m + crow.T @ np.diag(gc) @ crow
+
+    def solve(m, x, h):
+        """The node voltages x, its n first entries sought, for the conductances m and the
+        history currents h of the capacitors: Newton's method, a step halved until the next
+        one, with the same slopes, is shorter (in volts, whatever the conductance of the
+        node). It ends when none is: the voltages are at their rounding, and the step left
+        must be below 0.1 nV."""
+        def residual(x):
+            f, j = m @ x - crow.T @ h, m.copy()
+            for (law, _), d in zip(devices, drow):
+                i, di = law(d @ x)
+                f += d.T @ i
+                j += d.T @ di @ d
+            return f[:n], j[:n, :n]
+        f, j = residual(x)
+        for _ in range(2000):
+            inv = np.linalg.inv(j)
+            step = inv @ f
+            size = np.abs(step).max()
+            for half in range(50):
+                new = x.copy()
+                new[:n] -= step / 2**half
+                fn, jn = residual(new)
+                if np.abs(inv @ fn).max() < size:
+                    break
+                if size < 1e-10:
+                    return x
+            else:
+                break
+            x, f, j = new, fn, jn
+        raise RuntimeError(f"{name} at {sr} Hz: no convergence, a step of {size:g} V left")
+    gc = np.array([2 * c * sr for _, _, c in caps])
+    x = np.zeros(n + 3)
+    x[n + 1] = supply
+    x = solve(conductances(0, 0 * gc), x, 0 * gc)
+    h = gc * (crow @ x)
+    y = np.zeros(len(u))
+    m = [conductances(0, gc), conductances(1, gc)]
+    for k, un in enumerate(u.tolist()):
+        x[n] = un
+        x = solve(m[k >= len(u) // 2], x, h)
+        y[k] = x[out]
+        h = 2 * gc * (crow @ x) - h
+    return y
+
+
+REFS = {"clipper": ref_clipper, "clipper2": ref_clipper2, "coupled": ref_coupled, "moved": ref_moved}
 
 
 def reference(job):
-    (kind, lawname), sr, col = job
-    u = signals(sr)[:, col]
-    return job, REFS[kind](u, sr, lawname)
+    (kind, name), sr, col = job
+    u = signals(sr, MOVED_SCALE.get(name, 1.0))[:, col]
+    return job, REFS[kind](u, sr, name)
 
 
 def acme_available() -> str | None:
