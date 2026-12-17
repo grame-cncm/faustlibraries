@@ -20,12 +20,13 @@ voltages across and the currents through the `nv` nonlinear ports, which the law
 of the component relates. Newton's method solves the second line for `v`: it works on
 the `nv` nonlinear voltages only, however many nodes the linear part has.
 
-The DK Models library is organized into 5 sections:
+The DK Models library is organized into 6 sections:
 
 * [Component Laws](#component-laws)
 * [Solver](#solver)
 * [State-Space Models](#state-space-models)
 * [Tabulated Solution](#tabulated-solution)
+* [Nodal Builder](#nodal-builder)
 * [Circuits](#circuits)
 
 #### Writing a model
@@ -57,6 +58,14 @@ sum loses digits. For a capacitor across a nonlinear port, the voltage form is t
 companion model `h[n] = 2 gC v[n] - h[n-1]`, without cancellation. Prefer `modelv`,
 with the matrices derived by hand rather than computed in Faust: the circuits of this
 library use it.
+
+The matrices need not be derived by hand. `circuit` takes the netlist of the circuit,
+its resistors, capacitors, inductors, sources, amplifiers and ports, and computes them
+in Faust (see Nodal Builder), at the price of a compilation that grows quickly with the
+number of nodes and of digits in single precision. `scripts/dk_netlist.py` reads a SPICE
+netlist and writes them in closed form, rational functions of the sampling rate and of
+the parameters solved by `sympy`, for `modelop` or `modelvop`: `model` or `modelv`
+started at its operating point, with the increments of the state.
 
 #### Accuracy and cost
 
@@ -132,10 +141,10 @@ environment that describes `n` ports, the voltages `v` across them and the curre
 * `limit`: a block from `(v, w)`, an iterate and the next one that Newton's step
   proposes, to the next iterate: `w` itself, or a smaller step where an exponential
   would overflow;
-* `dev` (`npn` and `pnp` only): from `(v0, d)`, `n` voltages and `n` deviations, to
-  `i(v0 + d) - i(v0)`, computed without the rounding of `v0 + d`. A circuit of this
-  library whose ports sit at large voltages around its operating point (`wahPedal`)
-  solves for the deviations with it.
+* `dev`: from `(v0, d)`, `n` voltages and `n` deviations, to `i(v0 + d) - i(v0)`,
+  computed without the rounding of `v0 + d` (by a difference for `triode`). A circuit
+  whose ports sit at large voltages around its operating point (`wahPedal`, `modelop`,
+  `circuit`) solves for the deviations with it.
 
 The laws of one port (`diode`, `diodePair`, `diodeAntiparallel`) also give `f(v)`, the
 current, `df(v)`, the conductance, and `init(k, p)`, a start that makes Newton
@@ -671,6 +680,161 @@ modelv_coupled_test = 10*os.tosc(110) : dk.modelv(2, 1, 2, 2, (-1, 0, 0, -1), (0
 modelv_3_test = 10*os.tosc(110) : dk.modelv(3, 1, 3, 1, (-1, 0, 0, 0, -1, 0, 0, 0, -1), (0, 0, 0), (2*gc1, 0, 0, 0, 2*gc2, 0, 0, 0, 2*gc3), (0, 0, 0), 0, (0, 0, 1), (z00, z01, z02, z01, z11, z12, z02, z12, z22), (z00*g1, z01*g1, z02*g1), (0 - z00, 0 - z01, 0 - z02, 0 - z01, 0 - z11, 0 - z12, 0 - z02, 0 - z12, 0 - z22), dk.diodePair(1e-12, 0.026), 6) with { g1 = 1/4700; g2 = 1/10000; g3 = 1/22000; gc1 = 2*22e-9*ma.SR; gc2 = 2*10e-9*ma.SR; gc3 = 2*4.7e-9*ma.SR; a = g1 + g2 + gc1; b = g2 + g3 + gc2; c = g3 + gc3; det = a*(b*c - g3*g3) - g2*g2*c; z00 = (b*c - g3*g3)/det; z01 = g2*c/det; z02 = g2*g3/det; z11 = a*c/det; z12 = a*g3/det; z22 = (a*b - g2*g2)/det; };
 ```
 
+----
+
+### `(dk.)modelop`
+
+The model of `model` started at an operating point, with the increments of the state:
+
+```
+p = G x + H u,  v = p + K i,  i = f(v)  (solved by newton)
+x' = x + A x + B u + C i,  y = D x + E u + F i
+```
+
+`A` being the matrix `A - I` of `model`: when a time constant is long, the entries of
+`A` are close to 1, and their difference with 1, which makes the state move, would keep
+few digits in single precision. The state starts at `X0` and Newton at `V0`, the
+solution for the inputs `U0`: a circuit with a supply starts at rest, without the
+transient of its charging. A supply is an input of the model, at its value. Newton works
+on the deviations from `V0`, with the law's `dev` (see Component Laws), so that a
+junction keeps its digits when the voltages around it are large. This is the form of
+`circuit`, and of the models that `scripts/dk_netlist.py` writes from a SPICE netlist
+when a port has no capacitor across it (see `modelvop`).
+
+#### Usage
+
+```
+si.bus(nu) : modelop(nx, nu, nv, ny, A, B, C, D, E, F, G, H, K, law, niter, U0, X0, V0) : si.bus(ny)
+```
+
+Where:
+
+* `nx`: the number of states (constant numerical expression)
+* `nu`: the number of inputs (constant numerical expression)
+* `nv`: the number of nonlinear ports (constant numerical expression)
+* `ny`: the number of outputs (constant numerical expression)
+* `A`: the `nx x nx` matrix from the state to its increment, `A - I` for `model`
+* `B`: the `nx x nu` matrix from the input to the increment of the state
+* `C`: the `nx x nv` matrix from the nonlinear currents to the increment of the state
+* `D`: the `ny x nx` matrix from the state to the output
+* `E`: the `ny x nu` matrix from the input to the output
+* `F`: the `ny x nv` matrix from the nonlinear currents to the output
+* `G`: the `nv x nx` matrix from the state to `p`
+* `H`: the `nv x nu` matrix from the input to `p`
+* `K`: the `nv x nv` matrix from the nonlinear currents to the nonlinear voltages
+* `law`: the law of the nonlinear ports, with a `dev` (all the laws of this library)
+* `niter`: the number of Newton iterations (constant numerical expression)
+* `U0`: the `nu` inputs at the operating point, in parentheses
+* `X0`: the `nx` states at the operating point, in parentheses
+* `V0`: the `nv` voltages of the ports at the operating point, the solution of
+  `v = G X0 + H U0 + K i(v)`, in parentheses
+
+#### Example
+
+An input `u` through a capacitor `C` to the node `v`, which a resistor `R` pulls to a
+supply `e`, a diode from `v` to the ground. The state is the history current `h` of the
+capacitor. With `gr = 1/R`, `gc = 2*C*SR` and `g = gr + gc`, the operating point is
+that of `v = e - i(v)/gr`, and `h = gc (u - v) = -gc v` there:
+
+```
+biased(r, c, e) = _, e : modelop(1, 2, 1, 1, 2*gc/g - 2, (2*gc*gr/g, -2*gc*gr/g), 2*gc/g,
+    -1/g, (gc/g, gr/g), -1/g, -1/g, (gc/g, gr/g), -1/g, D, 6, (0, e), X0, V0)
+with {
+    gr = 1/r;
+    gc = 2*c*ma.SR;
+    g = gr + gc;
+    D = diode(1e-12, 0.026);
+    V0 = e : newton(1, -1/gr, D, 40);
+    X0 = -gc*V0;
+};
+```
+
+#### Test
+```
+dk = library("dkmodels.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+modelop_test = 0.2*os.tosc(110), 1.5 : dk.modelop(1, 2, 1, 1, 2*gc/g - 2, (2*gc*gr/g, 0 - 2*gc*gr/g), 2*gc/g, 0 - 1/g, (gc/g, gr/g), 0 - 1/g, 0 - 1/g, (gc/g, gr/g), 0 - 1/g, dk.diode(1e-12, 0.026), 6, (0, 1.5), X0, V0) with { gr = 1/10e3; gc = 2*100e-9*ma.SR; g = gr + gc; V0 = 1.5 : dk.newton(1, 0 - 1/gr, dk.diode(1e-12, 0.026), 40); X0 = 0 - gc*V0; };
+```
+
+----
+
+### `(dk.)modelvop`
+
+The model of `modelv` started at an operating point, as `modelop` is that of `model`,
+with the increments of the state:
+
+```
+p = G x + H u,  v = p + K i(v)  (solved by newton)
+x' = x + A x + B u + C v,  y = D x + E u + F v
+```
+
+`A` being the matrix `Av - I` of `modelv`: when a time constant is long, the entries of
+`Av` are close to 1, and their difference with 1, which makes the state move, would keep
+few digits in single precision. The rest is as for `modelop`. The voltage form keeps the
+digits of a capacitor across a port, whose companion model is then a state equation
+without cancellation: `scripts/dk_netlist.py` writes it when every port has a capacitor
+across it, as the diode clippers, where the current form of `modelop` loses a factor of
+100 in single precision under 50 V; with transistors, the current form is the more
+accurate.
+
+#### Usage
+
+```
+si.bus(nu) : modelvop(nx, nu, nv, ny, A, B, C, D, E, F, G, H, K, law, niter, U0, X0, V0) : si.bus(ny)
+```
+
+Where:
+
+* `nx`: the number of states (constant numerical expression)
+* `nu`: the number of inputs (constant numerical expression)
+* `nv`: the number of nonlinear ports (constant numerical expression)
+* `ny`: the number of outputs (constant numerical expression)
+* `A`: the `nx x nx` matrix from the state to its increment, `Av - I` for `modelv`
+* `B`: the `nx x nu` matrix from the input to the increment of the state
+* `C`: the `nx x nv` matrix from the nonlinear voltages to the increment of the state
+* `D`: the `ny x nx` matrix from the state to the output
+* `E`: the `ny x nu` matrix from the input to the output
+* `F`: the `ny x nv` matrix from the nonlinear voltages to the output
+* `G`: the `nv x nx` matrix from the state to `p`
+* `H`: the `nv x nu` matrix from the input to `p`
+* `K`: the `nv x nv` matrix from the nonlinear currents to the nonlinear voltages
+* `law`: the law of the nonlinear ports, with a `dev` (all the laws of this library)
+* `niter`: the number of Newton iterations (constant numerical expression)
+* `U0`: the `nu` inputs at the operating point, in parentheses
+* `X0`: the `nx` states at the operating point, in parentheses
+* `V0`: the `nv` voltages of the ports at the operating point, the solution of
+  `v = G X0 + H U0 + K i(v)`, in parentheses
+
+#### Example
+
+An input `u` through a capacitor `C` to the node `v`, which a resistor `R` pulls to a
+supply `e`, a diode from `v` to the ground. The state is the history current `h` of the
+capacitor, `h' = 2 gc (u - v) - h`, and the output `v`. With `gr = 1/R`, `gc = 2*C*SR`
+and `g = gr + gc`, the operating point is that of `v = e - i(v)/gr`, and
+`h = gc (u - v) = -gc v` there:
+
+```
+biased(r, c, e) = _, e : modelvop(1, 2, 1, 1, -2, (2*gc, 0), -2*gc, 0, (0, 0), 1,
+    -1/g, (gc/g, gr/g), -1/g, D, 6, (0, e), X0, V0)
+with {
+    gr = 1/r;
+    gc = 2*c*ma.SR;
+    g = gr + gc;
+    D = diode(1e-12, 0.026);
+    V0 = e : newton(1, -1/gr, D, 40);
+    X0 = -gc*V0;
+};
+```
+
+#### Test
+```
+dk = library("dkmodels.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+modelvop_test = 0.2*os.tosc(110), 1.5 : dk.modelvop(1, 2, 1, 1, -2, (2*gc, 0), 0 - 2*gc, 0, (0, 0), 1, 0 - 1/g, (gc/g, gr/g), 0 - 1/g, dk.diode(1e-12, 0.026), 6, (0, 1.5), X0, V0) with { gr = 1/10e3; gc = 2*100e-9*ma.SR; g = gr + gc; V0 = 1.5 : dk.newton(1, 0 - 1/gr, dk.diode(1e-12, 0.026), 40); X0 = 0 - gc*V0; };
+```
+
 ## Tabulated Solution
 
 When the parameters of a circuit are fixed, the solution `v` of `v = p + K i(v)` is a
@@ -750,6 +914,7 @@ os = library("oscillators.lib");
 tab1_test = 10*os.tosc(110) : dk.tab1(-1000, dk.diodePair(1e-12, 0.026), -16, 16, 1024);
 tab1_single_test = 10*os.tosc(110) : dk.tab1(-1000, dk.diode(1e-12, 0.026), -16, 16, 1024);
 tab1_bound_test = 30*os.tosc(110) : dk.tab1(-1000, dk.diodePair(1e-12, 0.026), -16, 16, 64);
+tab1_coarse_test = 2*os.tosc(110) : dk.tab1(-1000, dk.diodePair(1e-12, 0.026), -4, 4, 16);
 ```
 
 ----
@@ -863,6 +1028,313 @@ dk = library("dkmodels.lib");
 ma = library("maths.lib");
 os = library("oscillators.lib");
 modelvt_test = 10*os.tosc(110) : dk.modelvt(1, 1, 1, 1, -1, 0, 2*gc, 0, 0, 1, 1/g, gr/g, dk.tab1(0 - 1/g, dk.diodePair(1e-12, 0.026), -16, 16, 1024)) with { gr = 1e-4; gc = 2*10e-9*ma.SR; g = gr + gc; };
+```
+
+## Nodal Builder
+
+A circuit given by its netlist instead of its matrices: `circuit(N, netlist, law, niter)`
+assembles the equations of the nodes, as `ACME.jl` does (Holters and Zölzer), and gives
+the model in current form of `model`, around its operating point. The netlist is a
+list of components, each between nodes numbered from 1 to `N`, 0 being the ground:
+
+```
+net = (vin(1, 0, 0), R(1, 2, 2.2e3), C(2, 0, 10e-9), port(2, 0, 0), probe(2, 0));
+process = circuit(2, net, diodePair(1e-12, 0.026), 6);
+```
+
+is the diode clipper of `diodeClipper`. `R`, `C` and `L` are resistors, capacitors
+and inductors; `vin` and `vdc` voltage sources, driven by an input of the circuit or
+fixed; `opamp` an ideal amplifier; `port` a port of the law, a diode or a junction of a
+transistor; `probe` an output. A circuit has at least one capacitor or inductor and one
+port.
+
+The capacitors and the inductors are discretized by the trapezoidal rule, their
+companion conductance and history current making the states. The nodal matrix, of the
+node voltages and of the currents of the sources and amplifiers, is assembled at
+compile time, component by component; it is solved by Gaussian elimination with
+partial pivoting, unrolled, for the states, the inputs and the port currents at once,
+which gives the matrices of the model. The operating point is the solution with the
+inputs at 0 and the capacitors open, found by 40 Newton iterations; the model works on
+the deviations from it, and its state equation by increments (see `model`). These
+computations are done at init when the values of the components are constant, once per
+block when they are controls, and at every sample when they are signals, operating
+point included.
+
+The circuits of this library rebuilt from their netlists give the outputs of their
+matrices written by hand, in double precision: 6.2e-14 V for `diodeClipper` and
+`tubeScreamerClip`, 6.2e-13 V for `fuzzFace`, 2.2e-12 V for `wahPedal` and 5.4e-11 V
+on the 63 V of `triodeStage` at 48 kHz; against the references of
+`scripts/check_dk_claims.py` (a bisection, ACME.jl), from 44.1 to 192 kHz, 2.9e-13 V
+for `diodeClipper` and the error of the reference for the others (2.8e-10 V at most,
+on the triode). In single precision, the elimination, done in floats, loses the
+digits that the formulas written by hand keep: the output keeps a constant offset,
+the rounding amplified by the ratio of the largest to the smallest conductance of the
+circuit, which grows with the sampling rate. Against the same references, from 44.1
+to 192 kHz: 5.9e-5 V for `diodeClipper` (4.4e-7 V written by hand), 1.9e-4 of the
+peak for `tubeScreamerClip` (8.6e-6), 5.9e-3 V for `fuzzFace` (2.5e-4 V), 5.1e-3 of
+the peak for `wahPedal` (9.2e-6), and an offset of 80 mV for `triodeStage` at 176.4
+kHz, where the conductance of its 22 uF cathode capacitor is 1e7 times that of its 1
+Mohm grid resistor. A circuit meant for single precision is better written by
+`scripts/dk_netlist.py`. The difference of a capacitor's history and of its companion
+current, which a long time constant would round to nothing, is computed without the
+companion conductance.
+
+The code grows as the cube of the number of nodes and its compilation faster: with
+the C++ compiler of Faust, 0.33 s for `tubeScreamerClip` (4 nodes), 2.5 s for
+`triodeStage` (6 nodes), 11 s for `fuzzFace` (9 nodes), 23 s for `wahPedal` (13
+nodes); an RC ladder of 10 nodes takes 5.6 s, of 20 nodes 52 s, of 30 nodes 12 min.
+Beyond 120 s, `faust -t 0` lifts the limit.
+
+`scripts/dk_netlist.py` writes the model of a SPICE netlist with its matrices in
+closed form instead, solved by `sympy` in exact rationals, the sampling rate and the
+parameters as symbols, for `modelop` or `modelvop`: its compilation does not grow
+with the number of nodes (`wahPedal`: 20 s of `sympy`, then 2.4 s of Faust) and it
+keeps the accuracy of the circuits written by hand in single precision (5.5e-6 of the
+peak on `wahPedal`).
+
+----
+
+### `(dk.)R`
+
+A resistor of `r` ohms between the nodes `a` and `b`, for the netlist of `circuit`. Its
+value may be a constant, a control or a signal. Like the other components, it is an
+entry of five numbers of the netlist (its kind, its nodes and its value), for `circuit`
+only.
+
+#### Usage
+
+```
+R(a, b, r) : si.bus(5)
+```
+
+Where:
+
+* `a`, `b`: the nodes, from 0 (the ground) to the number of nodes of the circuit
+  (constant numerical expressions)
+* `r`: the resistance, in ohms
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+R_test = 10*os.tosc(110) : dk.circuit(2, (dk.vin(1, 0, 0), dk.R(1, 2, 2.2e3), dk.R(2, 0, 10e3), dk.C(2, 0, 10e-9), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diodePair(1e-12, 0.026), 6);
+```
+
+----
+
+### `(dk.)C`
+
+A capacitor of `c` farads between the nodes `a` and `b`, for the netlist of `circuit`,
+discretized by the trapezoidal rule: a state of the model.
+
+#### Usage
+
+```
+C(a, b, c) : si.bus(5)
+```
+
+Where:
+
+* `a`, `b`: the nodes (constant numerical expressions)
+* `c`: the capacitance, in F
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+C_test = 10*os.tosc(110) : dk.circuit(3, (dk.vin(1, 0, 0), dk.R(1, 2, 1e3), dk.C(2, 0, 22e-9), dk.R(2, 3, 2.2e3), dk.C(3, 0, 10e-9), dk.port(3, 0, 0), dk.probe(3, 0)), dk.diodePair(1e-12, 0.026), 6);
+```
+
+----
+
+### `(dk.)L`
+
+An inductor of `l` henries between the nodes `a` and `b`, for the netlist of `circuit`,
+discretized by the trapezoidal rule: a state of the model.
+
+#### Usage
+
+```
+L(a, b, l) : si.bus(5)
+```
+
+Where:
+
+* `a`, `b`: the nodes (constant numerical expressions)
+* `l`: the inductance, in H
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+L_test = 10*os.tosc(110) : dk.circuit(3, (dk.vin(1, 0, 0), dk.R(1, 2, 1e3), dk.L(2, 3, 0.1), dk.C(3, 0, 100e-9), dk.port(3, 0, 0), dk.probe(3, 0)), dk.diodePair(1e-12, 0.026), 6);
+```
+
+----
+
+### `(dk.)vin`
+
+A voltage source driven by the input `k` of `circuit`, counted from 0: the voltage of
+the node `a` minus that of `b` is the input. The inputs are at 0 at the operating point.
+
+#### Usage
+
+```
+vin(a, b, k) : si.bus(5)
+```
+
+Where:
+
+* `a`, `b`: the nodes (constant numerical expressions)
+* `k`: the input, from 0 (a constant numerical expression)
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+vin_test = 5*os.tosc(110), 5*os.tosc(170) : dk.circuit(3, (dk.vin(1, 0, 0), dk.vin(3, 0, 1), dk.R(1, 2, 2.2e3), dk.R(3, 2, 4.7e3), dk.C(2, 0, 10e-9), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diodePair(1e-12, 0.026), 6);
+```
+
+----
+
+### `(dk.)vdc`
+
+A fixed voltage source of `e` volts, a supply, for the netlist of `circuit`: the voltage
+of the node `a` minus that of `b` is `e`, at the operating point too.
+
+#### Usage
+
+```
+vdc(a, b, e) : si.bus(5)
+```
+
+Where:
+
+* `a`, `b`: the nodes (constant numerical expressions)
+* `e`: the voltage, in V
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+vdc_test = 0.2*os.tosc(110) : dk.circuit(3, (dk.vin(1, 0, 0), dk.C(1, 2, 100e-9), dk.R(2, 3, 10e3), dk.vdc(3, 0, 1.5), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diode(1e-12, 0.026), 6);
+```
+
+----
+
+### `(dk.)port`
+
+The port `k` of the law of `circuit`, counted from 0, between the nodes `a` and `b`: its
+voltage is that of `a` minus that of `b`, and its current flows from `a` to `b` through
+the component. A transistor of `npn` or `pnp` is two ports, base-emitter and
+base-collector (`port(b, e, k), port(b, c, k + 1)`), a triode two, grid-cathode and
+plate-cathode.
+
+#### Usage
+
+```
+port(a, b, k) : si.bus(5)
+```
+
+Where:
+
+* `a`, `b`: the nodes (constant numerical expressions)
+* `k`: the port of the law, from 0 (a constant numerical expression)
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+port_test = 10*os.tosc(110) : dk.circuit(3, (dk.vin(1, 0, 0), dk.R(1, 2, 1e3), dk.C(2, 0, 22e-9), dk.R(2, 3, 2.2e3), dk.C(3, 0, 10e-9), dk.port(2, 0, 0), dk.port(3, 0, 1), dk.probe(3, 0)), dk.diodePair(1e-12, 0.026), 6);
+```
+
+----
+
+### `(dk.)opamp`
+
+An ideal operational amplifier, for the netlist of `circuit`: the node `p` (the
+non-inverting input) and the node `n` (the inverting input) are at the same voltage, and
+the output `o` gives the current that this takes; the inputs take no current.
+
+#### Usage
+
+```
+opamp(p, n, o) : si.bus(5)
+```
+
+Where:
+
+* `p`, `n`, `o`: the nodes of the inputs and of the output (constant numerical
+  expressions)
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+opamp_test = os.tosc(110) : dk.circuit(4, (dk.vin(1, 0, 0), dk.opamp(1, 2, 4), dk.R(2, 3, 4.7e3), dk.C(3, 0, 47e-9), dk.R(2, 4, 301e3), dk.C(2, 4, 51e-12), dk.port(4, 2, 0), dk.probe(4, 0)), dk.diodePair(2.52e-9, 0.0453), 6);
+```
+
+----
+
+### `(dk.)probe`
+
+An output of `circuit`: the voltage of the node `a` minus that of `b`. The outputs are
+in the order of the probes in the netlist.
+
+#### Usage
+
+```
+probe(a, b) : si.bus(5)
+```
+
+Where:
+
+* `a`, `b`: the nodes (constant numerical expressions)
+
+#### Test
+```
+dk = library("dkmodels.lib");
+os = library("oscillators.lib");
+probe_test = 10*os.tosc(110) : dk.circuit(2, (dk.vin(1, 0, 0), dk.R(1, 2, 2.2e3), dk.C(2, 0, 10e-9), dk.port(2, 0, 0), dk.probe(2, 0), dk.probe(1, 2)), dk.diodePair(1e-12, 0.026), 6);
+```
+
+----
+
+### `(dk.)circuit`
+
+The model of a circuit given by its netlist (see the section): one input per `vin`, and
+one output per `probe`. The law gives the currents of the ports, in the order of their
+numbers; the circuit starts at its operating point and works on the deviations from it,
+with `niter` Newton iterations per sample, from the solution of the previous sample
+(the model of `modelop`). The values of the components may be constants, controls or
+signals; a node, a port or an input is a constant number.
+
+#### Usage
+
+```
+_, ... : circuit(N, netlist, law, niter) : _, ...
+```
+
+Where:
+
+* `N`: the number of nodes, the ground excluded (a constant numerical expression)
+* `netlist`: the components, in parentheses, such as
+  `(vin(1, 0, 0), R(1, 2, r), C(2, 0, c), port(2, 0, 0), probe(2, 0))`
+* `law`: the law of the ports, such as `diodePair(Is, Vt)`, `laws((q1, q2))`; a law of
+  one port is repeated for each port
+* `niter`: the number of Newton iterations per sample (a constant numerical
+  expression)
+
+#### Test
+```
+dk = library("dkmodels.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+circuit_test = os.tosc(110) : dk.circuit(6, (dk.vin(1, 0, 0), dk.C(1, 2, 22e-9), dk.R(2, 0, 1e6), dk.port(2, 3, 0), dk.port(4, 3, 1), dk.R(3, 0, 1.5e3), dk.C(3, 0, 22e-6), dk.R(4, 5, 100e3), dk.vdc(5, 0, 250), dk.C(4, 6, 22e-9), dk.R(6, 0, 1e6), dk.probe(6, 0)), dk.triode12AX7, 6);
+circuit_slider_test = 10*os.tosc(110) : dk.circuit(2, (dk.vin(1, 0, 0), dk.R(1, 2, hslider("circuit:r", 2.2e3, 470, 10e3, 1)), dk.C(2, 0, hslider("circuit:c", 10e-9, 1e-9, 100e-9, 1e-10)), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diodePair(1e-12, 0.026), 6);
+circuit_modulated_test = 10*os.tosc(110) : dk.circuit(2, (dk.vin(1, 0, 0), dk.R(1, 2, 470*pow(20, tri)), dk.C(2, 0, 10e-9), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diodePair(1e-12, 0.026), 6) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+circuit_jump_test = 10*os.tosc(110) : dk.circuit(2, (dk.vin(1, 0, 0), dk.R(1, 2, 470*pow(20, sq)), dk.C(2, 0, 10e-9), dk.port(2, 0, 0), dk.probe(2, 0)), dk.diodePair(1e-12, 0.026), 6) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
 ```
 
 ## Circuits

@@ -76,7 +76,27 @@ difference with the reference. Keys:
   iteration after `dk.tab1` gives 2e-11 V (9.9e-12 measured), two after
   `dk.tab2` 5e-12 V (1.9e-12). Six iterations from the laws' start are not
   enough for the coupled ports at 44.1 and 48 kHz under 50 V: 5e-7 V
-  (3.1e-7 measured);
+  (3.1e-7 measured).
+  `dk.circuit`, the same circuits given to the nodal builder by their
+  netlists (`dk.circuit` for the RC clipper, `dk.circuit clipper2`, `ts`,
+  `triode`, `fuzz`, `wah`), has the tolerances of the hand-written circuits in
+  double precision (5e-10 V for the triode, 2.8e-10 measured at 176.4 kHz),
+  and its own in single precision, where it solves its matrices in floats:
+  its output keeps a constant offset, the rounding of the elimination
+  amplified by the ratio of the largest to the smallest conductance of the
+  circuit, which grows with the rate (that of the 22 uF cathode capacitor at
+  176.4 kHz is 1e7 times that of the 1 Mohm grid resistor). Measured in
+  December 2026: 5.9e-5 V for the RC clipper, 3.9e-5 V for the second one,
+  1.9e-4 of the peak for the Tube Screamer, 6.3e-2 of the smallest output of
+  the triode (an offset of 80 mV at 176.4 kHz), 5.9e-3 V for the Fuzz Face
+  and 5.1e-3 of the peak for the wah; tolerances 1e-4, 6e-5, 3e-4, 0.1,
+  1e-2 and 1e-2. The models that scripts/dk_netlist.py generates from
+  scripts/dk_netlists/ (`dk_netlist clipper`, `ts`, `fuzz`, `wah`), their
+  matrices in closed form, keep the tolerances of the hand-written circuits in
+  both precisions: 4.4e-7 V for the clipper, 1.7e-6 of the peak for the Tube
+  Screamer (their ports have a capacitor across them: the voltage form,
+  `dk.modelvop`), 2.7e-4 V for the Fuzz Face and 5.5e-6 of the peak for the
+  wah (the current form, `dk.modelop`);
 - `wdf`: the same circuit built with wdmodels.lib, rendered in double
   precision, differs from the DK output by more than WDF_TOL (1e-7, relative
   above 1 V, as above), sample for sample: since wdmodels.lib 2.0.4, a
@@ -84,6 +104,20 @@ difference with the reference. Keys:
   parent the opposite of the sum of its children's voltages (Port
   Orientation, in wdmodels.lib), so the tree of `dk.diodeClipper2` negates
   its source;
+- `spice`: a generated model differs from ngspice, run on the netlist it
+  was generated from with the first signal, by more than SPICE_TOL (2e-3 of
+  the peak of ngspice's output), or the tolerance of the case. ngspice
+  integrates the circuit in continuous time (its time step at most a
+  sixteenth of the sampling period, relative tolerance 1e-7), so the error is
+  that of the trapezoidal rule at the sampling rate, which decreases with the
+  rate: in December 2026, from 1.4e-3 at 44.1 kHz to 7.4e-5 at 192 kHz for
+  the clipper, from 3.6e-3 to 2.5e-4 for the Fuzz Face and to 1.9e-4 for the
+  wah, from 3.2e-2 to 2.6e-3 for the Tube Screamer, whose gain of 118 drives
+  its diodes hard from the smallest input (tolerances 5e-3, and 5e-2 for the
+  Tube Screamer). The larger signals are not compared: under a diode that
+  conducts hard, the trapezoidal rule is only first-order (4 % at 48 kHz for
+  the clipper under 10 V). Skipped, and said so, when ngspice is missing; the
+  generated cases are skipped without sympy;
 - `nonfinite`: a render is not finite.
 
 tests/dk-claims-baseline.json accepts deviations by case and key, each with
@@ -97,9 +131,10 @@ Usage:
   make check-dk-claims [DK_CLAIMS_ARGS="--only dk.diodeClipper2"]
 
 It needs numpy, scipy and faustprobe, the offline probe of faust-rs
-(crates/cranelift-ffi): --faustprobe, $FAUSTPROBE, or `faustprobe` in PATH.
-About 1 min 30 s on ten cores, mostly the Python references (the coupled
-clippers) and ACME. The script
+(crates/cranelift-ffi): --faustprobe, $FAUSTPROBE, or `faustprobe` in PATH;
+sympy and ngspice for the generated models. About 2 min on ten cores, mostly
+the Python references (the coupled clippers), ACME, the generation of the wah
+(20 s) and ngspice. The script
 only measures: it never edits a library.
 """
 
@@ -121,16 +156,20 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parent.parent
 BASELINE = REPO / "tests" / "dk-claims-baseline.json"
+NETLIST_DIR = REPO / "scripts" / "dk_netlists"
 SRS = (44100, 48000, 88200, 96000, 176400, 192000)
 SECONDS = 0.1
 DOUBLE_TOL = 1e-12
 SINGLE_TOL = 4e-6
 WDF_TOL = 1e-7
+SPICE_TOL = 2e-3
 IS, VT = 1e-12, 0.026
 SIGNALS = (("sine 0.2V", "sine", 0.2), ("sine 2V", "sine", 2.0), ("sine 10V", "sine", 10.0),
            ("sine 50V", "sine", 50.0), ("square 10V", "square", 10.0), ("noise 10V", "noise", 10.0))
 
 IMPORTS = 'dk = library("dkmodels.lib");\nwd = library("wdmodels.lib");\nma = library("maths.lib");\n'
+# the libraries of the models written by dk_netlist.py, set by main
+GENERATED = ""
 CLIPPER_WD = """circuit(u) = wd.buildtree(d : p : (cap, vs))
 with {{
     d(i) = {law};
@@ -187,6 +226,40 @@ ACME = {
     "dk.fuzzFace": ("fuzz", (1.0, 2e-7, 0.026, 70, 2, 2e-7, 0.026, 120, 2), 1e-14),
     "dk.wahPedal": ("wah", (0.5, 20.3e-15, 0.026, 1430, 4), 1e-14),
 }
+# The same circuits given to dk.circuit by their netlists (nodes as in dk_acme_reference.jl)
+NET = {
+    "clipper": "dk.circuit(2, (dk.vin(1, 0, 0), dk.R(1, 2, 10000), dk.C(2, 0, 10e-9), dk.port(2, 0, 0), dk.probe(2, 0)),"
+               " dk.diodePair(1e-12, 0.026), 6)",
+    "clipper2": "dk.circuit(3, (dk.vin(1, 0, 0), dk.R(1, 2, 4700), dk.C(2, 0, 22e-9), dk.R(2, 3, 10000), dk.C(3, 0, 10e-9),"
+                " dk.port(3, 0, 0), dk.probe(3, 0)), dk.diodePair(1e-12, 0.026), 6)",
+    "ts": "dk.circuit(4, (dk.vin(1, 0, 0), dk.opamp(1, 2, 4), dk.R(2, 3, 4.7e3), dk.C(3, 0, 47e-9), dk.R(2, 4, 551e3),"
+          " dk.C(2, 4, 51e-12), dk.port(4, 2, 0), dk.probe(4, 0)), dk.diodePair(2.52e-9, 0.0453), 6)",
+    "triode": "dk.circuit(6, (dk.vin(1, 0, 0), dk.C(1, 2, 22e-9), dk.R(2, 0, 1e6), dk.port(2, 3, 0), dk.port(4, 3, 1),"
+              " dk.R(3, 0, 1.5e3), dk.C(3, 0, 22e-6), dk.R(4, 5, 100e3), dk.vdc(5, 0, 250), dk.C(4, 6, 22e-9),"
+              " dk.R(6, 0, 1e6), dk.probe(6, 0)), dk.triode12AX7, 6)",
+    "fuzz": f"dk.circuit(9, (dk.vin(1, 0, 0), dk.C(1, 2, 2.2e-6), dk.port(2, 0, 0), dk.port(2, 3, 1), dk.R(3, 8, 33e3),"
+            " dk.port(3, 4, 2), dk.port(3, 6, 3), dk.R(2, 4, 100e3), dk.R(4, 5, 1), dk.R(5, 0, 1001), dk.C(5, 0, 20e-6),"
+            " dk.R(6, 7, 8.2e3), dk.R(7, 8, 470), dk.C(7, 9, 10e-9), dk.R(9, 0, 500e3), dk.vdc(8, 0, -9), dk.probe(9, 0)),"
+            f" dk.laws(({PNP.format('2e-7', 70)}, {PNP.format('2e-7', 120)})), 20)",
+    "wah": "dk.circuit(13, (dk.vin(1, 0, 0), dk.R(1, 2, 68e3), dk.C(2, 3, 10e-9), dk.port(3, 5, 0), dk.port(3, 4, 1),"
+           " dk.R(3, 7, 1.5e3), dk.R(4, 13, 22e3), dk.R(4, 6, 470e3), dk.R(4, 10, 470e3), dk.C(4, 8, 220e-9), dk.R(5, 0, 390),"
+           " dk.R(6, 7, 33e3), dk.R(6, 0, 82e3), dk.C(6, 0, 4.7e-6), dk.L(6, 7, 0.5), dk.C(7, 12, 10e-9),"
+           " dk.R(8, 9, 1 + 0.5*1e5), dk.probe(8, 0), dk.R(9, 0, 1 + 0.5*1e5), dk.C(9, 10, 220e-9), dk.port(10, 12, 2),"
+           f" dk.port(10, 11, 3), dk.R(11, 13, 1e3), dk.R(12, 0, 10e3), dk.vdc(13, 0, 8.15)), dk.laws(({NPN}, {NPN})), 24)",
+}
+for _c, _h in (("ts", "dk.tubeScreamerClip"), ("triode", "dk.triodeStage"), ("fuzz", "dk.fuzzFace"), ("wah", "dk.wahPedal")):
+    ACME[f"dk.circuit {_c}"] = ACME[_h]
+# The models that scripts/dk_netlist.py writes from the netlists of scripts/dk_netlists/: case ->
+# the netlist, the arguments of the model, its Newton iterations, the circuit of the same reference.
+NETLISTS = {
+    "dk_netlist clipper": ("clipper", "", 6, "dk.diodeClipper"),
+    "dk_netlist ts": ("tubescreamer", "(1)", 6, "dk.tubeScreamerClip"),
+    "dk_netlist fuzz": ("fuzzface", "(1)", 20, "dk.fuzzFace"),
+    "dk_netlist wah": ("crybaby", "(0.5)", 24, "dk.wahPedal"),
+}
+for _c, (_n, _a, _i, _h) in NETLISTS.items():
+    if _h in ACME:
+        ACME[_c] = ACME[_h]
 # case -> the DK expression, the WDF program (None: no WDF counterpart), the reference
 CASES = {
     "dk.diodeClipper": ("dk.diodeClipper(10000, 10e-9, 1e-12, 0.026)",
@@ -213,7 +286,15 @@ CASES = {
     "dk.triodeStage": ("dk.triodeStage(dk.triode12AX7, 250, 100e3, 1.5e3, 22e-6)", None, ("acme", None)),
     "dk.fuzzFace": (f"dk.fuzzFace({PNP.format('2e-7', 70)}, {PNP.format('2e-7', 120)}, 1)", None, ("acme", None)),
     "dk.wahPedal": (f"dk.wahPedal({NPN}, {NPN}, 0.5)", None, ("acme", None)),
+    "dk.circuit": (NET["clipper"], None, ("clipper", "pair")),
+    "dk.circuit clipper2": (NET["clipper2"], None, ("clipper2", "pair")),
+    "dk.circuit ts": (NET["ts"], None, ("acme", None)),
+    "dk.circuit triode": (NET["triode"], None, ("acme", None)),
+    "dk.circuit fuzz": (NET["fuzz"], None, ("acme", None)),
+    "dk.circuit wah": (NET["wah"], None, ("acme", None)),
 }
+for _c, (_n, _a, _i, _h) in NETLISTS.items():
+    CASES[_c] = (f"{_n}.circuit{_a}", None, CASES[_h][2])
 NO_SINGLE = {"dk.model"}
 # The amplitude of the signals for a case (the diode clippers take SIGNALS as they are).
 SCALE = {c: 0.1 for c in ACME}
@@ -222,6 +303,11 @@ SCALE = {c: 0.1 for c in ACME}
 SCALE["dk.fuzzFace"] = 0.01
 # The wah: sines of 4 mV to 1 V, a guitar's levels, within the 5 V where its iterations were measured
 SCALE["dk.wahPedal"] = 0.02
+for _c, _h in (("ts", "dk.tubeScreamerClip"), ("triode", "dk.triodeStage"), ("fuzz", "dk.fuzzFace"), ("wah", "dk.wahPedal")):
+    SCALE[f"dk.circuit {_c}"] = SCALE[_h]
+for _c, (_n, _a, _i, _h) in NETLISTS.items():
+    if _h in SCALE:
+        SCALE[_c] = SCALE[_h]
 # Tolerances other than DOUBLE_TOL and SINGLE_TOL, with their reason in the docstring.
 TOLS = {
     "dk.tubeScreamerClip": {"double": 5e-11, "single": 2e-5},
@@ -236,6 +322,22 @@ TOLS = {
     "dk.tab2": {"double": 1e-3, "single": 1e-3},
     "dk.refine tab2": {"double": 5e-12},
 }
+# The generated models and the netlists of dk.circuit have the tolerances of their circuit in
+# double precision. In single precision, the generated models keep them; dk.circuit, which solves
+# its matrices in the precision of the program, has its own.
+for _c, (_n, _a, _i, _h) in NETLISTS.items():
+    if _h in TOLS:
+        TOLS[_c] = dict(TOLS[_h])
+for _c, _h in (("ts", "dk.tubeScreamerClip"), ("triode", "dk.triodeStage"), ("fuzz", "dk.fuzzFace"), ("wah", "dk.wahPedal")):
+    TOLS[f"dk.circuit {_c}"] = dict(TOLS[_h])
+TOLS["dk.circuit triode"]["double"] = 5e-10
+for _c, _t in (("dk.circuit", 1e-4), ("dk.circuit clipper2", 6e-5), ("dk.circuit ts", 3e-4), ("dk.circuit triode", 0.1),
+               ("dk.circuit fuzz", 1e-2), ("dk.circuit wah", 1e-2)):
+    TOLS.setdefault(_c, {})["single"] = _t
+# ngspice: the error of the trapezoidal rule at the sampling rate, larger where a junction
+# conducts hard
+for _c, _t in (("dk_netlist ts", 5e-2), ("dk_netlist fuzz", 5e-3), ("dk_netlist wah", 5e-3)):
+    TOLS[_c]["spice"] = _t
 
 
 def law(name: str):
@@ -380,6 +482,30 @@ def ref_acme(case: str, sr: int, tmp: Path) -> dict:
     return {(case, sr, k): y[:, k] for k in range(u.shape[1])}
 
 
+def generate(case: str, tmp: Path) -> str:
+    """The model of a case of NETLISTS, written by dk_netlist.py into tmp: its library line."""
+    name, _, niter, _ = NETLISTS[case]
+    out = tmp / f"{name}.dsp"
+    r = subprocess.run([sys.executable, str(REPO / "scripts" / "dk_netlist.py"), str(NETLIST_DIR / f"{name}.cir"),
+                        "--niter", str(niter), "-o", str(out)], capture_output=True, text=True, timeout=1800)
+    if r.returncode:
+        raise RuntimeError(f"dk_netlist.py failed on {name}:\n{r.stderr}")
+    return f'{name} = library("{out}");\n'
+
+
+def ref_spice(case: str, sr: int, tmp: Path) -> np.ndarray:
+    """The first signal of a case of NETLISTS through its netlist, simulated by ngspice."""
+    name = NETLISTS[case][0]
+    tag = f"{name}-{sr}"
+    inp, out = tmp / f"{tag}-spice-in.f64", tmp / f"{tag}-spice-out.f64"
+    signals(sr, SCALE.get(case, 1.0))[:, 0].astype("<f8").tofile(inp)
+    r = subprocess.run([sys.executable, str(REPO / "scripts" / "dk_netlist.py"), str(NETLIST_DIR / f"{name}.cir"),
+                        "--ngspice", str(sr), str(inp), str(out)], capture_output=True, text=True, timeout=1800)
+    if r.returncode:
+        raise RuntimeError(f"ngspice failed on {tag}:\n{r.stderr[-2000:]}")
+    return np.fromfile(out)
+
+
 def write_wav(path: Path, data: np.ndarray, sr: int) -> None:
     """A WAV file of 64-bit floats, one channel per signal (faustprobe's `--in file:`)."""
     data = np.ascontiguousarray(data, dtype="<f8")
@@ -405,12 +531,12 @@ def render(faustprobe: str, program: str, sr: int, precision: str, tmp: Path, ta
     return np.load(out)
 
 
-def measure(case: str, sr: int, refs: dict, faustprobe: str, tmp: Path) -> dict:
+def measure(case: str, sr: int, refs: dict, spice: dict, faustprobe: str, tmp: Path) -> dict:
     dk, wdf, _ = CASES[case]
     n = len(SIGNALS)
     tag = f"{case.replace('.', '_')}-{sr}"
-    res = {"case": case, "sr": sr, "peak": [], "double": [], "single": [], "wdf": [], "nonfinite": []}
-    prog = IMPORTS + f"process = par(k, {n}, {dk});\n"
+    res = {"case": case, "sr": sr, "peak": [], "double": [], "single": [], "wdf": [], "spice": [], "nonfinite": []}
+    prog = IMPORTS + GENERATED + f"process = par(k, {n}, {dk});\n"
     out = {p: render(faustprobe, prog, sr, p, tmp, f"{tag}-{p}", SCALE.get(case, 1.0)) for p in ("double", "single")}
     for k in range(n):
         yr = refs[(case, sr, k)]
@@ -423,6 +549,9 @@ def measure(case: str, sr: int, refs: dict, faustprobe: str, tmp: Path) -> dict:
                 res[p].append(math.inf)
             else:
                 res[p].append(float(np.abs(y - yr).max()) / (scale if p == "single" else 1.0))
+    if (case, sr) in spice:
+        ys = spice[(case, sr)]
+        res["spice"].append(float(np.abs(out["double"][:, 0] - ys).max()) / float(np.abs(ys).max()))
     if wdf:
         w = render(faustprobe, IMPORTS + wdf + f"process = par(k, {n}, circuit);\n", sr, "double", tmp, f"{tag}-wdf")
         for k in range(n):
@@ -433,10 +562,10 @@ def measure(case: str, sr: int, refs: dict, faustprobe: str, tmp: Path) -> dict:
 
 def deviations(r: dict) -> list[tuple[str, str]]:
     out = []
-    worst = lambda key: max(range(len(SIGNALS)), key=lambda k: r[key][k])
+    worst = lambda key: max(range(len(r[key])), key=lambda k: r[key][k])
     if r["nonfinite"]:
         out.append(("nonfinite", f"{r['sr']} Hz: " + ", ".join(r["nonfinite"])))
-    tols = {"double": DOUBLE_TOL, "single": SINGLE_TOL, "wdf": WDF_TOL} | TOLS.get(r["case"], {})
+    tols = {"double": DOUBLE_TOL, "single": SINGLE_TOL, "wdf": WDF_TOL, "spice": SPICE_TOL} | TOLS.get(r["case"], {})
     for key, tol in tols.items():
         if not r[key] or (key == "single" and r["case"] in NO_SINGLE):
             continue
@@ -479,12 +608,22 @@ def main() -> int:
         cases = [c for c in cases if c in args.only]
 
     skipped = []
+    if any(c in NETLISTS for c in cases):
+        try:
+            import sympy  # noqa: F401
+        except ImportError:
+            skipped += [c for c in cases if c in NETLISTS]
+            cases = [c for c in cases if c not in NETLISTS]
+            print(f"[skipped] {' '.join(c for c in skipped)}: dk_netlist.py needs sympy")
+    no_spice = None if shutil.which("ngspice") else "ngspice not found"
+    if no_spice and any(c in NETLISTS for c in cases):
+        print(f"[skipped] the spice key of {' '.join(c for c in cases if c in NETLISTS)}: {no_spice}")
     if any(c in ACME for c in cases):
         why = acme_available()
         if why:
-            skipped = [c for c in cases if c in ACME]
+            skipped += [c for c in cases if c in ACME]
+            print(f"[skipped] {' '.join(c for c in cases if c in ACME)}: {why}")
             cases = [c for c in cases if c not in ACME]
-            print(f"[skipped] {' '.join(skipped)}: {why}")
             if args.write_baseline:
                 print("check_dk_claims: --write-baseline needs ACME.jl for every case", file=sys.stderr)
                 return 2
@@ -499,16 +638,31 @@ def main() -> int:
         for sr in SRS:
             for scale in {1.0} | {SCALE[c] for c in cases if c in SCALE}:
                 write_wav(tmp / wav_name(sr, scale), signals(sr, scale), sr)
-        for part in pool.map(lambda cs: ref_acme(cs[0], cs[1], tmp), [(c, sr) for c in cases if c in ACME for sr in SRS]):
+        global GENERATED
+        GENERATED = "".join(pool.map(lambda c: generate(c, tmp), [c for c in cases if c in NETLISTS]))
+        # the circuits of the same reference simulated by ACME once
+        acme = {c: ACME[c] for c in cases if c in ACME}
+        runs = {}
+        for c in acme:
+            runs.setdefault((acme[c], SCALE[c]), c)
+        for part in pool.map(lambda cs: ref_acme(cs[0], cs[1], tmp), [(c, sr) for c in runs.values() for sr in SRS]):
             refs.update(part)
-        results = list(pool.map(lambda cs: measure(cs[0], cs[1], refs, args.faustprobe, tmp),
+        for c in acme:
+            first = runs[(acme[c], SCALE[c])]
+            refs.update({(c, sr, k): refs[(first, sr, k)] for sr in SRS for k in range(len(SIGNALS))})
+        spice = {}
+        if not no_spice:
+            jobs = [(c, sr) for c in cases if c in NETLISTS for sr in SRS]
+            spice = dict(zip(jobs, pool.map(lambda cs: ref_spice(cs[0], cs[1], tmp), jobs)))
+        results = list(pool.map(lambda cs: measure(cs[0], cs[1], refs, spice, args.faustprobe, tmp),
                                 [(c, sr) for c in cases for sr in SRS]))
 
     print("largest error over the signals, in V (single, wdf: relative above 1 V)")
-    print(f"{'case':<22} {'rate':>6} {'peak':>7} {'double':>9} {'single':>9} {'wdf':>9}")
+    print(f"{'case':<22} {'rate':>6} {'peak':>7} {'double':>9} {'single':>9} {'wdf':>9} {'spice':>9}")
     for r in results:
-        wdf = f"{max(r['wdf']):9.1e}" if r["wdf"] else ""
-        print(f"{r['case']:<22} {r['sr']:>6} {max(r['peak']):7.2f} {max(r['double']):9.1e} {max(r['single']):9.1e} {wdf}")
+        wdf = f"{max(r['wdf']):9.1e}" if r["wdf"] else " " * 9
+        sp = f"{max(r['spice']):9.1e}" if r["spice"] else ""
+        print(f"{r['case']:<22} {r['sr']:>6} {max(r['peak']):7.2f} {max(r['double']):9.1e} {max(r['single']):9.1e} {wdf} {sp}")
     byrate = {(r["case"], r["sr"]): max(r["single"]) for r in results}
     for r in results:
         if r["case"] == "dk.model" and ("dk.diodeClipper", r["sr"]) in byrate:

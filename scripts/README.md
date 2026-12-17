@@ -31,6 +31,7 @@ or later.
 | [`check_osc_claims.py`](#check_osc_claimspy) | measures the oscillators of `oscillators.lib` and the antialiased functions of `aanl.lib` with faustprobe: pitch and waveform at 44.1 to 192 kHz, aliasing, float noise, against a baseline | `make check-osc-claims` |
 | [`check_dk_claims.py`](#check_dk_claimspy) | measures the circuits of `dkmodels.lib` with faustprobe against independent references (Python, ACME.jl) and `wdmodels.lib`, in float and double at 44.1 to 192 kHz, against a baseline | `make check-dk-claims` |
 | [`dk_acme_reference.jl`](#check_dk_claimspy) | simulates the circuits of `dkmodels.lib` with amplifier, transistors or triode in ACME.jl, the references of `check_dk_claims.py` | |
+| [`dk_netlist.py`](#dk_netlistpy) | writes the Faust model of a SPICE netlist for `dkmodels.lib`, its matrices in closed form (sympy); simulates the netlist with ngspice | `check_dk_claims.py` |
 | [`check_cpu.py`](#check_cpupy) | CPU cost of the tests, new / base ratio between two versions | `make check-cpu` |
 | [`lib_tests.py`](#lib_testspy) | inventory of a library's tests; adds tests to its doc blocks and to `tests/*.dsp` | — |
 | [`verify_matched2.py`](#verify_matched2py) | proves the rewrites of Vicanek's matched filters and checks their coefficients at 60 digits | `make verify-matched` |
@@ -77,6 +78,10 @@ are run by `doc/Makefile`.
   io (`make doc-index-split`, which the make target runs first);
 - `check_sr.py`: `faust`, a C++ compiler, `numpy` and the split export
   (`make doc-index-split`, which the make target runs first);
+- `check_dk_claims.py`: `faustprobe`, `numpy` and `scipy`; its ACME cases
+  need `julia` and its ACME package, its `dk_netlist` cases `sympy`, and
+  their `spice` key `ngspice`: each is skipped, and said so, without them;
+- `dk_netlist.py`: `sympy`; `--ngspice` needs `numpy` and `ngspice`;
 - certification: `faust-rs` and `lean` (4.31); `check_doc.py` skips the check
   of the verdicts without them;
 - everything else: the Python standard library only.
@@ -1025,7 +1030,11 @@ package: `julia -e 'using Pkg; Pkg.add("ACME")'`). The cases are
 with `dk.diodeAntiparallel(Is, Vt, 2, 1)` through `dk.modelv`, the RC clipper
 written with `dk.model`, the current form of the state equation, and
 `dk.tubeScreamerClip`, `dk.triodeStage`, `dk.fuzzFace` and `dk.wahPedal` with
-the values of their `_ui` variants. The diode clippers are also solved by tables
+the values of their `_ui` variants; the same circuits given to `dk.circuit` by
+their netlists (`dk.circuit`, `dk.circuit clipper2`, `ts`, `triode`, `fuzz`,
+`wah`), and the models that `dk_netlist.py` writes from the SPICE netlists of
+`scripts/dk_netlists/` (`dk_netlist clipper`, `ts`, `fuzz`, `wah`), against
+the same references and against ngspice. The diode clippers are also solved by tables
 (`dk.tab1`, alone and followed by `dk.refine`), and two RC clippers in cascade
 with a diode pair at each node, two coupled ports, by six Newton iterations,
 by `dk.tab2` and by `dk.tab2` with `dk.refine`, against the two nodal equations
@@ -1055,7 +1064,24 @@ wah pedal (up to 1 V, a guitar's levels). Keys:
   9.3e-6 V measured on 1.25 V). The tables have the tolerance of their
   interpolation: 1e-7 V in double for `dk.tab1`, 1e-5 of the peak in single
   for its single diode, 1e-3 V for `dk.tab2`; with `dk.refine`, 2e-11 and
-  5e-12 V. Six iterations on the coupled ports: 5e-7 V;
+  5e-12 V. Six iterations on the coupled ports: 5e-7 V. `dk.circuit` solves
+  its matrices in floats: in `-single` its output keeps a constant offset,
+  the rounding amplified by the ratio of the largest to the smallest
+  conductance, which grows with the rate (1e7 for the triode at 176.4 kHz,
+  80 mV of offset), so its tolerances are its own (1e-4 V and 6e-5 V for the
+  RC clippers, 3e-4 for the Tube Screamer, 0.1 for the triode, 1e-2 for the
+  Fuzz Face and the wah); the generated models, their matrices in closed
+  form, keep those of the hand-written circuits;
+- `spice`: a generated model differs from ngspice, run on its netlist with
+  the first signal, by more than 2e-3 of the peak (5e-2 for the Tube
+  Screamer, 5e-3 for the Fuzz Face and the wah): the error of the trapezoidal
+  rule at the sampling rate, which ngspice does not make (time step at most a
+  sixteenth of the period), and which decreases with the rate (1.4e-3 at
+  44.1 kHz and 7.4e-5 at 192 kHz for the clipper; 3.2e-2 and 2.6e-3 for the
+  Tube Screamer, whose gain of 118 drives its diodes hard). The larger
+  signals are not compared: under a diode that conducts hard, the
+  trapezoidal rule is only first-order (4 % at 48 kHz for the clipper under
+  10 V). Skipped without ngspice, the generated cases without sympy;
 - `wdf`: the `wdmodels.lib` tree of the same circuit, rendered in `-double`,
   differs from the DK output by more than 1e-7 V, sample for sample (since
   `wdmodels.lib` 2.0.4, a source in a leaf acts on the current sample). The
@@ -1066,8 +1092,50 @@ wah pedal (up to 1 V, a guitar's levels). Keys:
 `tests/dk-claims-baseline.json` accepts deviations by case and key, each with
 its reason; an entry no longer needed is reported. A new circuit of
 `dkmodels.lib` is added to `CASES`, with its reference. Exit status 0, 1 on a
-deviation the baseline does not accept, 2 without faustprobe. About 25 s on
-ten cores, mostly the Python references and ACME.
+deviation the baseline does not accept, 2 without faustprobe. About 2 min on
+ten cores, mostly the Python references, ACME, the generation of the wah
+(20 s) and ngspice.
+
+### `dk_netlist.py`
+
+```
+scripts/dk_netlist.py NETLIST [--name NAME] [--niter N] [--form auto|current|voltage] [-o FILE]
+scripts/dk_netlist.py NETLIST --circuit [--name NAME] [--niter N] [-o FILE]
+scripts/dk_netlist.py NETLIST --ngspice SR SIGNALS OUT
+```
+
+Writes the Faust model of a SPICE netlist for `dkmodels.lib`, its matrices in
+closed form. The netlist is a subset of SPICE: resistors, capacitors,
+inductors, supplies (`V... DC`), inputs (`V... AC`, `SIN`, `PULSE` or `PWL`, in
+the order of the netlist), diodes (`D`, `.model ... D(IS= N=)`; two diodes of
+the same model head to tail make a `dk.diodePair`), transistors (`Q`,
+`.model ... NPN(IS= BF= BR= NF=)` or `PNP`), ideal amplifiers
+(`X... p n o OPAMP`, the `.subckt` that defines it for ngspice skipped),
+parameters (`.param pot=0.5`, values in braces, `{1 + pot*100k}`) and outputs
+(`.probe V(a)` or `V(a,b)`). The thermal voltage is that of ngspice at 27
+degrees, 25.865 mV, times the emission coefficient; the other parameters of
+the models (RS, VAF, CJO...) are not modeled, and a warning names them.
+
+sympy writes the nodal equations, discretized by the trapezoidal rule, and
+solves them in exact rationals, the rate and the parameters as symbols: the
+matrices of the model, `A - I` in place of `A`, and those of the operating
+point (inputs at 0, capacitors open, inductors shorted), as rational functions
+of `SR/48000` and of the parameters over their defaults, normalized and their
+common subexpressions shared. The model is `dk.modelop` (the current form)
+or, when every port has a capacitor across it, as in a diode clipper,
+`dk.modelvop` (the voltage form, which keeps the digits the current form loses
+there in `-single`); `--form` chooses. Unlike `dk.circuit`, the compilation
+does not grow with the number of nodes (the wah: 20 s of sympy, then 2.4 s of
+`faust`, against 23 s of `faust` for `dk.circuit`), and `-single` keeps the
+accuracy of the hand-written circuits, where `dk.circuit`, which solves its
+matrices in floats, keeps an offset (on the wah at 192 kHz, 5.2e-6 of the peak
+against 5.1e-3). `--circuit` writes the `dk.circuit` netlist of the same circuit;
+`--ngspice` runs ngspice on the netlist (transient analysis, inputs read
+from SIGNALS, raw float64 frames x inputs, outputs written at the same times to
+OUT). The netlists of the circuits of `dkmodels.lib` are in
+`scripts/dk_netlists/` (`clipper.cir`, `tubescreamer.cir`, `fuzzface.cir`,
+`crybaby.cir`); `check_dk_claims.py` validates their models against the
+references of the hand-written circuits and against ngspice.
 
 ### `check_filter_claims.py`
 
