@@ -46,6 +46,7 @@ ba = library("basics.lib");
 co = library("compressors.lib");
 db = library("debug.lib");
 de = library("delays.lib");
+dk = library("dkmodels.lib");
 dm = library("demos.lib");
 dx = library("dx7.lib");
 en = library("envelopes.lib");

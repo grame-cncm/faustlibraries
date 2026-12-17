@@ -1,0 +1,11 @@
+Diode clipper: dk.diodeClipper(10000, 10e-9, 1e-12, 0.026)
+* a diode pair of Is = 1e-12 A, Vt = 26 mV (N = 0.026/Vt, Vt = 25.865 mV at 27 degrees)
+Vin in 0 SIN(0 1 1k)
+R1 in out 10k
+C1 out 0 10n
+D1 out 0 dpair
+D2 0 out dpair
+.model dpair D(IS=1e-12 N=1.005222633917795)
+.probe V(out)
+.tran 10u 10m
+.end

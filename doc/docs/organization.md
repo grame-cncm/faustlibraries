@@ -9,6 +9,7 @@ Only the libraries that are considered to be "standard" are documented:
 * `debug.lib`
 * `delays.lib`
 * `demos.lib`
+* `dkmodels.lib`
 * `dx7.lib`
 * `envelopes.lib`
 * `fastmath.lib`

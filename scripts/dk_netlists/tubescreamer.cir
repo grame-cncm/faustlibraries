@@ -1,0 +1,20 @@
+Tube Screamer clipping stage: dk.tubeScreamerClip(rf, 51e-12, 4.7e3, 47e-9, 2.52e-9, 0.0453)
+* the drive pot in series with 51k: rf = 51k + drive*500k
+.param drive=1
+Vin in 0 SIN(0 0.1 1k)
+X1 in n out opamp
+R4 n c4 4.7k
+C4 c4 0 47n
+Rf n out {51k + drive*500k}
+Cf n out 51p
+D1 out n dts
+D2 n out dts
+.model dts D(IS=2.52n N=1.7514071275567737)
+* an amplifier for ngspice, of a gain of 1e7: 1e9 makes its steps 20 times slower, for an
+* output 1.4e-5 closer to the ideal one
+.subckt opamp p n o
+E1 o 0 p n 1e7
+.ends
+.probe V(out)
+.tran 10u 10m
+.end

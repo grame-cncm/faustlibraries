@@ -1,0 +1,22 @@
+Fuzz Face: dk.fuzzFace(pnp(2e-7, 0.026, 70, 2), pnp(2e-7, 0.026, 120, 2), fuzz)
+* nodes as in scripts/dk_acme_reference.jl; the fuzz pot of 1k with 1 Ohm at each end
+.param fuzz=1
+Vin in 0 SIN(0 0.01 1k)
+C1 in b1 2.2u
+Q1 c1 b1 0 q1
+R1 c1 vs 33k
+Q2 c2 c1 e2 q2
+R2 b1 e2 100k
+Rf1 e2 w {1 + (1 - fuzz)*1k}
+Rf2 w 0 {1 + fuzz*1k}
+C2 w 0 20u
+R3 c2 c3 8.2k
+R4 c3 vs 470
+C3 c3 out 10n
+Rv out 0 500k
+Vs vs 0 -9
+.model q1 PNP(IS=2e-7 BF=70 BR=2 NF=1.005222633917795 NR=1.005222633917795)
+.model q2 PNP(IS=2e-7 BF=120 BR=2 NF=1.005222633917795 NR=1.005222633917795)
+.probe V(out)
+.tran 10u 10m
+.end

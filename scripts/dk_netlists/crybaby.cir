@@ -1,0 +1,30 @@
+Crybaby wah: dk.wahPedal(npn(20.3e-15, 0.026, 1430, 4), npn(20.3e-15, 0.026, 1430, 4), alpha)
+* Holters and Zolzer, DAFx 2011, Figure 1 and Table 1; nodes as in scripts/dk_acme_reference.jl;
+* the pedal pot of 100k with 1 Ohm at each end
+.param alpha=0.5
+Vin in 0 SIN(0 0.02 1k)
+R1 in a 68k
+C1 a b1 10n
+Q1 c1 b1 e1 q
+R2 c1 vcc 22k
+R3 e1 0 390
+R4 c1 f 470k
+R5 c1 b2 470k
+R6 b1 g 1.5k
+R7 f g 33k
+R8 f 0 82k
+C2 f 0 4.7u
+L1 f g 0.5
+C3 g e2 10n
+C4 c1 out 220n
+Rp1 out w {1 + alpha*100k}
+Rp2 w 0 {1 + (1 - alpha)*100k}
+C5 w b2 220n
+Q2 c2 b2 e2 q
+R9 c2 vcc 1k
+R10 e2 0 10k
+Vcc vcc 0 8.15
+.model q NPN(IS=20.3f BF=1430 BR=4 NF=1.005222633917795 NR=1.005222633917795)
+.probe V(out)
+.tran 10u 10m
+.end

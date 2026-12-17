@@ -33,6 +33,7 @@ make check-backend-outputs # WebAssembly and Cmajor outputs compared with the C+
 make check-filter-claims # filters.lib/vaeffects.lib measured against their doc with faustprobe (faust-rs)
 make check-tuning     # physmodels.lib instruments measured with faustprobe: pitch at 44.1-192 kHz (about 1 min)
 make check-osc-claims # oscillators.lib and aanl.lib measured with faustprobe (about 1 min)
+make check-dk-claims  # dkmodels.lib circuits against independent references (Python, ACME.jl) and wdmodels.lib, float and double (25 s)
 make verify-matched   # vaeffects.lib's matched filters: rewrites proved, coefficients at 60 digits
 make check-mutation   # faults injected in a copy of the libraries: what do the tests detect? (about 1 h; MUTATION_ARGS="--lib xx.lib -n 50")
 make check-cpu        # CPU cost of the tests, on an idle machine; CPU_ARGS="--base origin/master" for new/base ratios

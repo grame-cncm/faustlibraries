@@ -297,6 +297,7 @@ ba = library("basics.lib");
 co = library("compressors.lib");
 db = library("debug.lib");
 de = library("delays.lib");
+dk = library("dkmodels.lib");
 dm = library("demos.lib");
 dx = library("dx7.lib");
 en = library("envelopes.lib");
@@ -566,11 +567,12 @@ Report the ratios, the compilations, and the absolute cost (% of a core) in the 
 
 ### Measured claims
 
-The references of `make check` are made by the code they test: they say that an output did not move, not that it is right. Three checks measure what the documentation promises, with `faustprobe` (from `faust-rs`), each against its own baseline:
+The references of `make check` are made by the code they test: they say that an output did not move, not that it is right. Four checks measure what the documentation promises, with `faustprobe` (from `faust-rs`), each against its own baseline:
 
 - `make check-filter-claims`: the filters of `filters.lib` and `vaeffects.lib`, their -3 dB points, peaks and independence from the sample rate (`tests/filter-claims-baseline.json`; `FILTER_CLAIMS_ARGS="--only fi.lowpass"`);
 - `make check-tuning`: the pitch of the `physmodels.lib` models and MIDI instruments from 44.1 to 192 kHz, about a minute (`tests/tuning-baseline.json`; `TUNING_ARGS="--only pm.ks"`);
-- `make check-osc-claims`: the oscillators of `oscillators.lib` and the antialiased functions of `aanl.lib`, their pitch, independence from the sample rate, aliasing and float noise, about a minute (`tests/osc-claims-baseline.json`; `OSC_CLAIMS_ARGS="--only os.sawN"`).
+- `make check-osc-claims`: the oscillators of `oscillators.lib` and the antialiased functions of `aanl.lib`, their pitch, independence from the sample rate, aliasing and float noise, about a minute (`tests/osc-claims-baseline.json`; `OSC_CLAIMS_ARGS="--only os.sawN"`);
+- `make check-dk-claims`: the circuits of `dkmodels.lib` against references independent of the library's solver, computed in Python or by ACME.jl (with `julia`), and against the same circuits built with `wdmodels.lib`, in single and double precision from 44.1 to 192 kHz, about 25 s (`tests/dk-claims-baseline.json`; `DK_CLAIMS_ARGS="--only dk.diodeClipper"`).
 
 Run the one that covers a function you change. `make verify-matched` proves the rewrites of the matched filters of `vaeffects.lib` and checks their coefficients at 60 digits.
 
