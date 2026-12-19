@@ -40,8 +40,14 @@ every precision. It shows that each side compiles its own libraries: run it
 once before trusting a line "identical", on test files that use the sample
 rate or pi.
 
-The time spent compiling is summed over the tests that compile on both sides:
-a change that slows the compilation down shows there.
+The time spent compiling is summed over the tests that compile on both sides,
+and a test whose compilation takes --time-ratio times longer or shorter on the
+new side (1.5 by default), by half a second at least, is listed with its two
+times. The compilations run in parallel, where a time depends on the core
+that got the job: such a test is first compiled again on both sides, alone,
+and listed if the least of its times still differ that much. This is
+information, not a failure: a change that slows the compilation down is a
+cost to state.
 
 Exit status: 0 when every code compared is identical or renumbered, the tests
 expected to differ apart; 1 otherwise, and when no test was compared.
@@ -75,6 +81,9 @@ PRECISIONS = ("double", "single")
 GENERATED = re.compile(r"\b([fil][A-Z][A-Za-z]*)(\d+(?:_\d+)?)\b")
 # A call that builds the interface: their order is the layout.
 INTERFACE = re.compile(r"->(open\w*Box|closeBox|add\w+|declare)\(")
+# A compilation time is listed when the two sides differ by this many seconds
+# at least, whatever their ratio: below, the ratio of two times is noise.
+TIME_FLOOR = 0.5
 # What --selftest alters in a copy of the base: (library, text, replacement).
 SELFTEST_EDITS = (
     ("platform.lib", "SR = min(192000.0,", "SR = min(192001.0,"),
@@ -256,6 +265,49 @@ def run(jobs, workers):
     return done
 
 
+def moved(t_base, t_new, ratio):
+    """True when two compilation times differ by the ratio and by TIME_FLOOR."""
+    lo, hi = sorted((t_base, t_new))
+    return ratio > 0 and hi - lo >= TIME_FLOOR and hi >= ratio * lo
+
+
+def time_line(name, t_base, t_new):
+    """One line for a test whose compilation time moved."""
+    lo, hi = sorted((t_base, t_new))
+    return "compilation time: %s %.2f s base, %.2f s new, %.3g times %s" % (
+        name, t_base, t_new, hi / max(lo, 1e-3), "longer" if t_new > t_base else "shorter")
+
+
+def times_alone(jobs, done, base, new, ratio):
+    """The compilation times that differ between the sides, measured again.
+
+    A test whose two times, taken in the parallel run, differ by the ratio is
+    compiled twice more on each side, one compilation at a time and the sides
+    in turn; each side keeps its least time. Returns {(compiler, precision,
+    test): (base, new)} for the tests whose times still differ.
+    """
+    suspects = []
+    for (compiler, precision, label, name), (code, spent, _) in done.items():
+        other = done[(compiler, precision, new.label, name)]
+        if label == base.label and code is not None and other[0] is not None \
+                and moved(spent, other[1], ratio):
+            suspects.append((compiler, precision, name))
+    if suspects:
+        say("%d compilation times differ between the sides: measured again, one at a time"
+            % len(suspects))
+    confirmed = {}
+    for compiler, precision, name in sorted(suspects):
+        least = {}
+        for order in ((base, new), (new, base)):
+            for side in order:
+                code, spent, _ = compile_test(jobs[(compiler, precision, side.label, name)])
+                if code is not None:
+                    least[side.label] = min(spent, least.get(side.label, spent))
+        if len(least) == 2 and moved(least[base.label], least[new.label], ratio):
+            confirmed[(compiler, precision, name)] = (least[base.label], least[new.label])
+    return confirmed
+
+
 def compare(base, new, args, compilers, expected=(), names=True):
     """Compile the tests of both sides and print one block per compiler and
     precision, with the tests that differ or fail unless `names` is false.
@@ -279,6 +331,7 @@ def compare(base, new, args, compilers, expected=(), names=True):
                         compiler, exe, precision, side, name, where[name], args.timeout)
     say("%d tests on both sides, %d compilations, %d at a time" % (len(both), len(jobs), args.jobs))
     done = run(jobs, args.jobs)
+    alone = times_alone(jobs, done, base, new, args.time_ratio) if names else {}
     bad = compared = 0
     least = None
     for compiler, _ in compilers:
@@ -326,6 +379,9 @@ def compare(base, new, args, compilers, expected=(), names=True):
                 print("      renumbered: " + " ".join(renamed))
             for line in lines if names else ():
                 print("      " + line)
+            timed = [(t[1] - t[0], k[2], t) for k, t in alone.items() if k[:2] == (compiler, precision)]
+            for _, name, (alone_base, alone_new) in sorted(timed, reverse=True):
+                print("      " + time_line(name, alone_base, alone_new))
     return bad, compared, least or 0
 
 
@@ -341,6 +397,9 @@ def main():
                    help="tests whose code is meant to change, comma-separated; may be repeated")
     p.add_argument("--selftest", action="store_true",
                    help="compare the base with an altered copy of itself: the difference must be seen")
+    p.add_argument("--time-ratio", type=float, default=1.5, metavar="R",
+                   help="list a test whose compilation takes R times longer or shorter on the new "
+                        "side, by %g s at least (default: %%(default)s; 0: none)" % TIME_FLOOR)
     p.add_argument("--faust", default=os.environ.get("FAUST", "faust"),
                    help="Faust compiler (default: $FAUST, else faust)")
     p.add_argument("--faust-rs", default=os.environ.get("FAUST_RS", "faust-rs"),

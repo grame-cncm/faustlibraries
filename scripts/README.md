@@ -677,7 +677,7 @@ Exit status 0, or 1 with `--fail-above` when a ratio exceeds it. See
 
 ```
 scripts/check_identical.py --base REV [--new REV] [TEST.dsp ...] [-k REGEX] [--rs]
-                           [--expect-different TESTS] [--selftest] [-j N]
+                           [--expect-different TESTS] [--selftest] [--time-ratio R] [-j N]
 make check-identical IDENTICAL_ARGS="--base REV ..."
 ```
 
@@ -734,7 +734,14 @@ the working tree differ from `HEAD`), the compilers with their paths, the
 machine and the options. Each block then gives, for one compiler and one
 precision, how many codes were compared and the time spent compiling on each
 side, summed over the tests that compile on both: a change that slows the
-compilation down shows there. The whole suite, 2655 tests with both compilers
+compilation down shows there. A test whose compilation takes `--time-ratio`
+times longer or shorter on the new side (1.5 by default, 0 for none), by half
+a second at least, is listed with its two times. The compilations run in
+parallel, where a time depends on the core that got the job and on its
+neighbours, so such a test is first compiled again on both sides, alone, and
+listed if the least of its times still differ that much. This is information
+and does not change the exit status: a slower compilation is a cost to state.
+The whole suite, 2655 tests with both compilers
 (21240 compilations), takes about 3 minutes on an Apple M5, 10 at a time.
 
 Exit status 0 when every code compared is identical or renumbered, the tests
