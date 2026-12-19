@@ -93,6 +93,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_cpu as cc  # noqa: E402
+from code_hash import stripped  # noqa: E402  (shared with make check's code hash)
 
 ROOT = cc.ROOT
 PRECISIONS = ("double", "single")
@@ -201,14 +202,6 @@ def tests_of(side, args):
     if args.filter:
         found = {n: p for n, p in found.items() if re.search(args.filter, n)}
     return found
-
-
-def stripped(code):
-    """The code without what names the compiler, the libraries and their versions."""
-    code = re.sub(r"/\*.*?\*/", "", code, flags=re.S)
-    code = re.sub(r"//[^\n]*", "", code)
-    lines = [line.rstrip() for line in code.split("\n") if "->declare(\"" not in line]
-    return "\n".join(line for line in lines if line)
 
 
 def command(compiler, exe, precision, side, name, src):

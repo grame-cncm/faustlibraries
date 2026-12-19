@@ -3,7 +3,9 @@
 # `make reference`  - compile each *_test entry and store terminal output under tests/reference/.
 # `make check`      - recompile, run each test whose output is stale, and diff against the
 #                     stored reference output. An output is stale when a file the test
-#                     loads, its reference, the harness or the build settings changed.
+#                     loads, its reference, the harness or the build settings changed;
+#                     a test stale only by the files it loads, whose generated code is
+#                     the same, is reported "[same code]" and not run again.
 # `make check-vec`  - run the regression tests with Faust's vectorized code generator.
 # `make check-precision` - render every test in -single and -double at 44.1 to 192 kHz
 #                     and fail on non-finite output or a float/double level gap
@@ -168,6 +170,18 @@ SANITIZE_OUTS := $(addprefix $(SANITIZE_OUTPUT_DIR)/,$(addsuffix .ok,$(TESTS)))
 # this rule, or from an interrupted run) is stale too. The rule of the .d files has
 # no recipe on purpose, and a .d file gives each file an empty rule of its own, so
 # that a library that disappears does not stop make.
+#
+# A file the test loads is still a coarse criterion: a comment, a doc block or a
+# `declare ... license` line of basics.lib makes nearly every output stale. So a
+# second stage looks at the code. Each output keeps, in a .hash file beside it, the
+# hash of the C++ code it was produced from (scripts/code_hash.py: comments and
+# metadata left out, as scripts/check_identical.py compares codes), written once the
+# output passed. A stale output is first compiled by faust alone, which costs little;
+# when its code hashes the same, and nothing but the files the test loads is newer
+# than the output, the output is the one the new code would give: it is touched,
+# reported "[same code]", and neither built, run nor compared again. Its reference,
+# the harness or the build settings newer than the output, an output without a hash
+# or a different hash: the test runs as before, and its hash is written again.
 CHECK_DEPS := $(OUTS:.out=.d)
 SANITIZE_DEPS := $(SANITIZE_OUTS:.ok=.d)
 $(CHECK_DEPS) $(SANITIZE_DEPS):
@@ -190,6 +204,14 @@ if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv $@.tmp $@; fi
 endef
 CHECK_PARAMS := $(OUTPUT_DIR)/.params
 SANITIZE_PARAMS := $(SANITIZE_OUTPUT_DIR)/.params
+
+CODE_HASH ?= $(PYTHON) scripts/code_hash.py
+# $(call same_code,FORCING,HASHFILE): the shell test that lets a stale output stand:
+# it exists, none of the prerequisites FORCING is newer than it (they re-run the test
+# whatever its code), and the hash of its new code, in $$hash, is the one in HASHFILE.
+define same_code
+[ -f $@ ] && [ -z '$(filter $(1),$?)' ] && [ "$$hash" = "$$(cat $(2) 2>/dev/null)" ]
+endef
 
 # An output whose reference is missing can be up to date. It must still fail, with the
 # message of its recipe: `make check` would otherwise pass without comparing anything.
@@ -299,9 +321,19 @@ $(OUTPUT_DIR)/%.out: $$(wildcard $(REFERENCE_DIR)/$$*.ref) $(OUTPUT_DIR)/%.d $(A
 		echo "Missing reference: $(REFERENCE_DIR)/$*.ref"; \
 		exit 1; \
 	fi; \
-	printf '[check] %s from %s\n' '$*' "$$file"; \
-	$(FAUST) $(FAUST_OPT) $(FAUST_INCLUDES) -flist -a $(ARCH) -pn $* $$file -o $(BUILD_DIR)/$*.cpp > $(BUILD_DIR)/$*.flist; \
+	if ! $(FAUST) $(FAUST_OPT) $(FAUST_INCLUDES) -flist -a $(ARCH) -pn $* $$file -o $(BUILD_DIR)/$*.cpp > $(BUILD_DIR)/$*.flist; then \
+		echo "[fail] faust failed for $* from $$file"; \
+		exit 1; \
+	fi; \
 	$(call write_deps,$(BUILD_DIR)/$*.flist,$@,$(OUTPUT_DIR)/$*.d); \
+	hash=$$($(CODE_HASH) $(BUILD_DIR)/$*.cpp); \
+	if $(call same_code,$(REFERENCE_DIR)/$*.ref $(ARCH) $(CHECK_PARAMS) FORCE,$(OUTPUT_DIR)/$*.hash); then \
+		printf '[same code] %s\n' '$*'; \
+		touch $@; \
+		exit 0; \
+	fi; \
+	rm -f $(OUTPUT_DIR)/$*.hash; \
+	printf '[check] %s from %s\n' '$*' "$$file"; \
 	if ! $(CXX) $(CXXFLAGS) $(BUILD_DIR)/$*.cpp -o $(BUILD_DIR)/$*; \
 		then \
 			echo "[fail] build failed for $*"; \
@@ -311,7 +343,8 @@ $(OUTPUT_DIR)/%.out: $$(wildcard $(REFERENCE_DIR)/$$*.ref) $(OUTPUT_DIR)/%.d $(A
 	if ! $(FLOATDIFF) $(REFERENCE_DIR)/$*.ref $@ $(FLOAT_TOL); then \
 		echo "[fail] output for $* differs from reference"; \
 		exit 1; \
-	fi
+	fi; \
+	echo "$$hash" > $(OUTPUT_DIR)/$*.hash
 
 # A test under the sanitizers: an out-of-bounds read of a table or a delay
 # line produces plausible numbers and passes every other check. UBSan's
@@ -330,7 +363,7 @@ $(SANITIZE_OUTPUT_DIR)/%.ok: $(SANITIZE_OUTPUT_DIR)/%.d $(ARCH) $(SANITIZE_PARAM
 	@set -e; \
 	file='$(call file_for,$*)'; \
 	if [ -z "$$file" ]; then echo "No source file found for test '$*'"; exit 1; fi; \
-	printf '[sanitize] %s from %s\n' '$*' "$$file"; \
+	cpps=; \
 	for p in $(SANITIZE_PRECISIONS); do \
 		exe=$(SANITIZE_BUILD_DIR)/$*.$$p; \
 		if ! $(FAUST) -$$p $(SANITIZE_FAUST_OPT) $(FAUST_INCLUDES) -flist -a $(ARCH) -pn $* $$file -o $$exe.cpp > $$exe.flist; then \
@@ -338,6 +371,18 @@ $(SANITIZE_OUTPUT_DIR)/%.ok: $(SANITIZE_OUTPUT_DIR)/%.d $(ARCH) $(SANITIZE_PARAM
 			exit 1; \
 		fi; \
 		$(call write_deps,$$exe.flist,$@,$(SANITIZE_OUTPUT_DIR)/$*.d); \
+		cpps="$$cpps $$exe.cpp"; \
+	done; \
+	hash=$$($(CODE_HASH) $$cpps); \
+	if $(call same_code,$(ARCH) $(SANITIZE_PARAMS),$(SANITIZE_OUTPUT_DIR)/$*.hash); then \
+		printf '[same code] %s\n' '$*'; \
+		touch $@; \
+		exit 0; \
+	fi; \
+	rm -f $(SANITIZE_OUTPUT_DIR)/$*.hash; \
+	printf '[sanitize] %s from %s\n' '$*' "$$file"; \
+	for p in $(SANITIZE_PRECISIONS); do \
+		exe=$(SANITIZE_BUILD_DIR)/$*.$$p; \
 		if ! $(CXX) $(SANITIZE_CXXFLAGS) $$exe.cpp -o $$exe; then \
 			echo "[fail] sanitized build failed for $* (-$$p)"; \
 			exit 1; \
@@ -352,6 +397,7 @@ $(SANITIZE_OUTPUT_DIR)/%.ok: $(SANITIZE_OUTPUT_DIR)/%.d $(ARCH) $(SANITIZE_PARAM
 			rm -f $$log; \
 		done; \
 	done; \
+	echo "$$hash" > $(SANITIZE_OUTPUT_DIR)/$*.hash; \
 	touch $@
 
 check-doc: ## Fail on any doc/license regression (baseline: tests/doc-baseline.json)

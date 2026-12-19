@@ -18,6 +18,7 @@ or later.
 | **Tests** | | |
 | [`extract_tests.sh`](#extract_testssh) | lists the `*_test` definitions of test files | `make reference`, `check`, `bench` |
 | [`floatdiff.py`](#floatdiffpy) | compares a test output with its reference, within a tolerance | `make check` |
+| [`code_hash.py`](#code_hashpy) | hashes the C++ code of a test, comments and metadata left out: a stale test whose code did not change is not run again | `make check`, `make check-sanitize` |
 | [`check_precision.py`](#check_precisionpy) | renders every test in float and double at 44.1 to 192 kHz | `make check-precision` |
 | [`check_extremes.py`](#check_extremespy) | renders every test with its sliders at their extremes, all and one by one | `make check-extremes` |
 | [`check_jumps.py`](#check_jumpspy) | renders every test with its sliders jumping between their bounds during the run, all and one by one | `make check-jumps` |
@@ -121,6 +122,41 @@ when they have the same lines and tokens, and each pair of numbers satisfies
 below 1 in magnitude and a relative one above. `make check` passes `FLOAT_TOL`
 (1e-5). Every mismatch is printed with its line number. Exit status 0 when the
 files match, 1 otherwise.
+
+### `code_hash.py`
+
+```
+scripts/code_hash.py FILE.cpp [FILE.cpp ...]
+```
+
+The second stage of `make check` and `make check-sanitize`. A test output is
+stale, by its `.d` file, when a file the test loads changed (`faust -flist`
+lists them): a comment, a doc block or a `declare ... license` line of
+`basics.lib` makes nearly all of them stale, and rebuilding, running and
+comparing about 2900 tests takes well over half an hour. So the recipe of a
+stale output first runs `faust` alone on the test and hashes the code with
+this script; the hash is kept beside the output (`tests/output/<name>.hash`,
+`tests/output-sanitize/<name>.hash`), written once the output passed. The same
+hash means the output is the one the new code would give: the recipe touches
+it, with its `.d`, prints `[same code] <name>`, and skips the C++ build, the
+run and the comparison. A different hash, or none, runs the test as before
+and writes the new hash.
+
+The hash is taken over the code without comments and without the metadata
+lines `m->declare("...", ...)` (library names and versions, licenses, file
+name), the normalization `check_identical.py` compares codes with (`stripped`,
+which it imports from here). A string literal is kept whole: a `//` inside a
+label or a soundfile path is not a comment. The `compile_options` line is
+hashed all the same, since `arch/print_arch.cpp` reads it. Several files (the
+`-single` and `-double` codes of `check-sanitize`) give one hash.
+
+The hash only stands for the code. What the code does not show re-runs the
+test whatever its hash: its reference, `arch/print_arch.cpp` or the build
+settings (`tests/output/.params`: faust and compiler versions, options,
+tolerance, length, rate) newer than the output. An output without `.d` file
+goes through the hash too; an output without hash, older than this rule or
+from a failed run, is run. `make reference` does not use it: a reference is
+built only when it is missing, so nothing could be skipped.
 
 ### `check_precision.py`
 

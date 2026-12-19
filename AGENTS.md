@@ -17,7 +17,7 @@ in its area; when the two files disagree, fix the one that is wrong.
 make check-doc   # documentation & license gate - run before every commit
 make check-usage # compile every #### Usage section (check-doc does the changed libraries)
 make reference   # build the test references (needs faust + a C++ compiler)
-make check       # run the regression tests against the references (-k to run all)
+make check       # run the regression tests against the references (-k to run all); a test whose code did not change is skipped ([same code])
 make check-vec   # the same with Faust's vectorized code generator
 make check-precision  # every test in -single/-double at 44.1-192 kHz (no references); PRECISION_ARGS="tests/xx_tests.dsp"
 make check-precision-matrix # the same with -O3 -ffast-math, Faust -vec and -lang ocpp
@@ -65,7 +65,8 @@ make clean            # remove every test build and output, keep the references 
   `make certify-reference` in the same commit, never by rewording a rule.
 - The references (`tests/reference/`) are local artifacts, never
   committed. They hold the bargraphs too. `make check` re-runs only the
-  tests a change reaches, and a missing reference fails.
+  tests a change reaches, and of those only the ones whose generated code
+  changed (`[same code]` for the others); a missing reference fails.
 - A test failure means the change altered the output: a bug, or a
   deliberate fix. In the second case say so, delete only the affected
   `.ref` files and run `make reference`.
