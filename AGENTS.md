@@ -54,7 +54,9 @@ make clean            # remove every test build and output, keep the references 
   `#### Test`, a stale `doc/docs/standardFunctions.md` and a non-canonical
   license; with the tools installed, it also compiles the Usage sections,
   the tests for WebAssembly, reads the references (`check-weak`) and
-  re-checks the Lean verdicts of what changed. *Testing the library*,
+  re-checks the Lean verdicts of what changed. It reads the tracked test
+  files only and names the others in a note: `git add` a new
+  `tests/xx_tests.dsp` before running it. *Testing the library*,
   *Formal certification*.
 - **Baselines** (`tests/*-baseline.json`) pin accepted debt. A new test
   passes without an entry; a fix that makes an entry unnecessary removes it

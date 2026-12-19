@@ -47,6 +47,12 @@ regression, without requiring the historical debt to be paid first:
      differently is refused, used or not: every program that imports
      all.lib then fails; skipped when faust is not installed.
 
+Checks 7 and 8 read the test files that git tracks: the working tree holds
+scratch files next to the tests. A new tests/xx_tests.dsp is therefore not
+examined before `git add`. The untracked tests/*.dsp are named in a note, on
+success as on failure, so that a file left out is not taken for a file that
+passed; a scratch file kept there is silenced by .git/info/exclude.
+
 Usage:
     scripts/check_doc.py                    # verify, exit 1 on regression
     scripts/check_doc.py --update-baseline  # record the current debt as accepted
@@ -174,6 +180,14 @@ def all_lib_errors():
     return ['import("all.lib") fails: %s' % said[-1]]
 
 
+def untracked_tests():
+    """The files of tests/ that git neither tracks nor ignores."""
+    out = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--",
+                          "tests/*.dsp"], capture_output=True, text=True).stdout
+    # a pathspec's * crosses the directories: keep the files of tests/ itself
+    return [f for f in out.splitlines() if f.count("/") == 1]
+
+
 def main():
     update = "--update-baseline" in sys.argv
     audit = run_audit()
@@ -295,6 +309,12 @@ def main():
 
     # 11. the libraries still import into one namespace
     import_errors = all_lib_errors() if shutil.which("faust") else []
+
+    # what checks 7 and 8 did not read
+    left_out = untracked_tests()
+    if left_out:
+        print("check_doc: note: untracked test files, not examined: %s (git add them"
+              " first; a scratch file goes in .git/info/exclude)." % " ".join(left_out))
 
     if errors or usage_errors or ref_errors or import_errors:
         problems = errors + usage_errors + ref_errors + import_errors
