@@ -1190,6 +1190,16 @@ parameters (`Where:`), test code, references and license. The result is a JSON
 index that LLM tools (the MCP servers, `faust_doc_api.py`) search without loading
 the libraries.
 
+A library named by its basename (`library("dx7.lib")` for `dx7/dx7.lib`) is
+looked up among the `.lib` files git tracks, not among every `.lib` file below
+the root: a checkout also holds copies of the libraries (the revisions the
+checks extract under `tests/build-*`, another worktree in a sub-directory, a
+study), and the copy that sorts first would be exported next to the library
+itself. A new library in a sub-directory is therefore exported once it is
+added to the index (`git add`); a name that resolves to no file is reported
+by a warning. Without git (an extracted archive), every `.lib` file below
+the root is taken, hidden directories apart.
+
 - `--output` writes the whole index as one file (default
   `dist/faust-doc-index.json`; the make targets use `tests/faust-doc-index.json`).
 - `--split-output-dir DIR` also writes a compact `DIR/index.json` and one

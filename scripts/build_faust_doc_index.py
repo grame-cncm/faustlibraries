@@ -30,7 +30,9 @@ The script supports two output layouts:
 This is not a full Faust parser. It is a documentation extractor with a small
 amount of syntax-aware inference, notably for:
 
-- resolving imported library files in the repository tree
+- resolving imported library files among the libraries of the repository
+  (the `.lib` files git tracks: the copies a checkout holds elsewhere, such as
+  the revisions extracted by the checks or another worktree, are not theirs)
 - inferring a fallback `usage` string when the docs omit `#### Usage`
 - deriving rough `inSignals` / `outSignals` counts from the `usage` string,
   or, with --measure-io, the exact counts computed by the Faust compiler
@@ -42,6 +44,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from collections import defaultdict, deque
 from dataclasses import dataclass
@@ -129,8 +132,40 @@ def repo_relative(path: Path, repo_root: Path) -> str:
     return normalize_posix_path(path.resolve().relative_to(repo_root.resolve()))
 
 
+def library_files(repo_root: Path) -> list[Path]:
+    """The `.lib` files of the libraries under `repo_root`.
+
+    In a git checkout these are the files git tracks. A checkout also holds
+    copies of the libraries that are not part of them: the revisions the
+    checks extract (`tests/build-*`), another worktree kept in a
+    sub-directory, a study. A basename such as `dx7.lib` would otherwise
+    resolve to whichever copy sorts first, and the symbols of that copy be
+    exported next to those of the library. A new library is therefore found
+    by its basename once it is added to the index (`git add`); by its path,
+    relative to the file that names it or to the root, it is found as it is.
+
+    Where git lists nothing (an extracted archive, a directory git ignores,
+    no git), every `.lib` file below the root is taken, hidden directories
+    apart.
+    """
+
+    try:
+        listed = subprocess.run(
+            ["git", "-C", str(repo_root), "ls-files", "-z", "--", "*.lib"],
+            capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        listed = ""
+    tracked = [repo_root / name for name in listed.split("\0") if name]
+    if tracked:
+        return sorted(path for path in tracked if path.is_file())
+    return sorted(
+        path for path in repo_root.rglob("*.lib")
+        if path.is_file()
+        and not any(part.startswith(".") for part in path.relative_to(repo_root).parts))
+
+
 def discover_lib_files(repo_root: Path) -> tuple[dict[str, Path], dict[str, list[Path]]]:
-    """Index every `.lib` file visible under the repository root.
+    """Index the `.lib` files of the libraries under the repository root.
 
     Two lookup tables are produced:
 
@@ -143,9 +178,7 @@ def discover_lib_files(repo_root: Path) -> tuple[dict[str, Path], dict[str, list
 
     by_relpath: dict[str, Path] = {}
     by_name: dict[str, list[Path]] = defaultdict(list)
-    for lib_path in sorted(repo_root.rglob("*.lib")):
-        if not lib_path.is_file():
-            continue
+    for lib_path in library_files(repo_root):
         relpath = repo_relative(lib_path, repo_root)
         by_relpath[relpath] = lib_path.resolve()
         by_name[lib_path.name].append(lib_path.resolve())
@@ -185,7 +218,7 @@ def resolve_reference(
     1. path relative to the current file
     2. path relative to repository root
     3. exact repository-relative match
-    4. basename lookup anywhere in the repository
+    4. basename lookup among the libraries of the repository (`library_files`)
 
     This order is designed to work well with the structure of the Faust
     libraries tree, including nested modules like `dx7/env.lib`.
@@ -813,6 +846,11 @@ def build_index(repo_root: Path, stdlib: Path) -> dict[str, object]:
                 alias_hints[resolved.name].add(ref.alias)
             if resolved is not None:
                 queue.append(resolved)
+            else:
+                # not skipped in silence: a library in a sub-directory, named by
+                # its basename, is found once git tracks it (library_files)
+                warn(f"{rel_file} names {ref.target!r}, found neither by its path nor "
+                     f"among the libraries git tracks: not exported")
 
         module_name = file_name[:-4] if file_name.lower().endswith(".lib") else file_name
         hinted_aliases = sorted(alias_hints.get(file_name, set()))

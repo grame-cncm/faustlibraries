@@ -728,7 +728,10 @@ Keep these exports working. After a change to the documentation *format*
 with their summary, usage, parameters and license
 (`scripts/faust_doc_api.py get_faust_symbol xx.name`). `make check-doc` only
 guards the count of exported symbols, which may only grow: it cannot see a
-field that silently comes out empty. A new function whose `io` comes out with
+field that silently comes out empty. The export reads the `.lib` files git
+tracks, so that a copy of the libraries kept under the checkout does not
+count twice: a new library in a sub-directory is exported once it is added
+to the index. A new function whose `io` comes out with
 `"source": "usage"` instead of `"faust"` has a Usage that does not evaluate.
 
 ### Local Documentation Query API
