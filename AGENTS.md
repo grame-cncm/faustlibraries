@@ -37,6 +37,7 @@ make verify-matched   # vaeffects.lib's matched filters: rewrites proved, coeffi
 make check-mutation   # faults injected in a copy of the libraries: what do the tests detect? (about 1 h; MUTATION_ARGS="--lib xx.lib -n 50")
 make check-cpu        # CPU cost of the tests, on an idle machine; CPU_ARGS="--base origin/master" for new/base ratios
 make check-cpu-matrix # the same with the fast-math, strict and vec compilations
+make check-identical  # the code generated for every test, against another revision; IDENTICAL_ARGS="--base origin/master --rs" (about 3 min)
 make check-plots      # regenerate every figure aside: stale figures, failed assertions (about 2 min)
 make plots            # rewrite the figures whose rendering changed, rebuild the site
 make build            # build the mkdocs site (doc pages + figure injection)
@@ -66,6 +67,12 @@ make clean            # remove every test build and output, keep the references 
 - A test failure means the change altered the output: a bug, or a
   deliberate fix. In the second case say so, delete only the affected
   `.ref` files and run `make reference`.
+- A change meant to keep every output (a function moved to another library,
+  a helper renamed, a definition rewritten) is checked on the generated code:
+  `make check-identical IDENTICAL_ARGS="--base origin/master --rs"`, after
+  one run with `--selftest`. Name the tests meant to change with
+  `--expect-different`; report the counts and the identity lines.
+  *Changes that keep the output*.
 
 ## Hard rules for library changes
 

@@ -30,6 +30,7 @@ or later.
 | [`check_tuning.py`](#check_tuningpy) | measures the pitch of the `physmodels.lib` models and MIDI instruments with faustprobe at 44.1 to 192 kHz, against a baseline | `make check-tuning` |
 | [`check_osc_claims.py`](#check_osc_claimspy) | measures the oscillators of `oscillators.lib` and the antialiased functions of `aanl.lib` with faustprobe: pitch and waveform at 44.1 to 192 kHz, aliasing, float noise, against a baseline | `make check-osc-claims` |
 | [`check_cpu.py`](#check_cpupy) | CPU cost of the tests, new / base ratio between two versions | `make check-cpu` |
+| [`check_identical.py`](#check_identicalpy) | compares the code generated for every test with that of another revision of the libraries, with `faust` and `faust-rs`: for a change that must not alter what is computed | `make check-identical` |
 | [`lib_tests.py`](#lib_testspy) | inventory of a library's tests; adds tests to its doc blocks and to `tests/*.dsp` | — |
 | [`verify_matched2.py`](#verify_matched2py) | proves the rewrites of Vicanek's matched filters and checks their coefficients at 60 digits | `make verify-matched` |
 | [`fit_fastmath.py`](#fit_fastmathpy) | fits the coefficients of `fastmath.lib`, in single and double precision | — |
@@ -71,6 +72,7 @@ are run by `doc/Makefile`.
   (`cargo build --release -p cranelift-ffi --bin faustprobe`), and the export
   with measured io (`make doc-index-split`, which the make target runs first);
 - `check_tuning.py`: `faustprobe` and `numpy`;
+- `check_identical.py`: `faust`, and `faust-rs` with `--rs`; no C++ compiler;
 - `check_osc_claims.py`: `faustprobe`, `numpy` and the export with measured
   io (`make doc-index-split`, which the make target runs first);
 - `check_sr.py`: `faust`, a C++ compiler, `numpy` and the split export
@@ -670,6 +672,74 @@ nothing.
 
 Exit status 0, or 1 with `--fail-above` when a ratio exceeds it. See
 `doc/docs/contributing.md`, section *CPU cost*.
+
+### `check_identical.py`
+
+```
+scripts/check_identical.py --base REV [--new REV] [TEST.dsp ...] [-k REGEX] [--rs]
+                           [--expect-different TESTS] [--selftest] [-j N]
+make check-identical IDENTICAL_ARGS="--base REV ..."
+```
+
+Says whether a change alters the code Faust generates for the tests. A function
+moved to another library, an internal helper renamed, a definition rewritten
+without meaning to change what it computes: the code of every test must then
+be the same before and after. This is stronger than `make check`, which
+compares the outputs of one compilation within a tolerance: identical code
+gives identical outputs in every precision and at every rate, and costs the
+same. Nothing is rendered and no reference is needed.
+
+Every `*_test` of the test files (`tests/*.dsp` by default, a name alone is
+looked up in `tests/`) is compiled against the libraries of `--base REV` and
+against the working tree, or `--new REV`, in `-single` and in `-double`, with
+`faust` and, with `--rs`, with `faust-rs`. The two codes are compared, comments
+and metadata left out (library versions, file names, compilation options). A
+test is found by its name, so that it may have moved to another test file; one
+that exists on a single side is listed and not compared. As in `check_cpu.py`,
+the libraries of REV are extracted with `git archive` under the build directory
+(`tests/build-identical/`), the test file is copied aside, and the working tree
+contributes its tracked test files only: an untracked one is named in a warning
+and compared when it is given as an argument.
+
+Each pair of codes gets one verdict:
+
+- **identical**;
+- **renumbered**: the same code once the generated names (`fConst3`,
+  `fVec729`, `fHslider3`) are numbered again in the order `compute()` meets
+  them. A compiler numbers them as it meets the definitions, and a rewrite can
+  change that order without changing the computation: in `fi.dcblockerat`,
+  `(1 - wn) * b0` written `b0 * (1 - wn)` exchanges two constants in the code
+  of `faust-rs` and leaves that of `faust` as it was. Such pairs
+  are counted apart and listed by name; they are not differences. The lines
+  before `compute()` are compared as a set, since each name is assigned once
+  there, and the calls that build the interface in their order;
+- **different**: the two codes are kept, and the line gives the `diff` command
+  that shows them;
+- **failed**: a side did not compile. Two failures are not an equality.
+
+`--expect-different a_test,b_test` names the tests whose code is meant to
+change, those of the function a commit fixes: their difference is not counted,
+and `make check` compares their outputs. One of them found identical is a
+failure, since the change did not reach it, and so is a name that is no test
+compared.
+
+`--selftest` compares the base with a copy of itself in which the upper bound
+of `ma.SR` and a digit of `ma.PI` are altered, and fails unless a difference is
+seen with every compiler and in every precision. It shows that each side
+compiles its own libraries, which a line "identical" cannot show: run it once,
+on test files that use the sample rate or pi.
+
+The identity lines give the two revisions (and how many libraries or tests of
+the working tree differ from `HEAD`), the compilers with their paths, the
+machine and the options. Each block then gives, for one compiler and one
+precision, how many codes were compared and the time spent compiling on each
+side, summed over the tests that compile on both: a change that slows the
+compilation down shows there. The whole suite, 2655 tests with both compilers
+(21240 compilations), takes about 3 minutes on an Apple M5, 10 at a time.
+
+Exit status 0 when every code compared is identical or renumbered, the tests
+expected to differ apart; 1 otherwise, and when nothing was compared. See
+`doc/docs/contributing.md`, section *Changes that keep the output*.
 
 ### `lib_tests.py`
 

@@ -564,6 +564,26 @@ For each test, the table gives the best time per frame in the two versions, thei
 
 Report the ratios, the compilations, and the absolute cost (% of a core) in the pull request. A slower function is acceptable when what it buys (precision, stability, a correct behavior) is worth it: say so explicitly.
 
+### Changes that keep the output
+
+Some changes are meant to compute exactly what the libraries computed before: a function moved to another library, an internal helper renamed, a definition rewritten for clarity, a library split in two. `make check` is a weak criterion for them. It compares the outputs of one compilation, in double precision at 48 kHz, within a tolerance of 1e-5: a term that changes the output by less passes, and so does one that only shows at another rate or in single precision.
+
+`make check-identical` compares the generated code instead. It compiles every test against the libraries of another revision and against the working tree, in `-single` and in `-double`, with `faust` and, with `--rs`, with `faust-rs`, and fails when two codes differ. Identical code gives identical outputs in every precision and at every rate, and the same cost. Nothing is rendered, and the whole suite takes about 3 minutes with both compilers.
+
+```bash
+make check-identical IDENTICAL_ARGS="--base origin/master --rs --selftest filters_butterworth_tests.dsp"
+make check-identical IDENTICAL_ARGS="--base origin/master --rs"
+make check-identical IDENTICAL_ARGS="--base origin/master --rs --expect-different lowpass_test,highpass_test"
+```
+
+- **Run the self-test once.** `--selftest` compares the base with a copy of itself in which two constants are altered, and fails unless the difference is seen. It shows that each side compiles its own libraries, which no line "identical" can show.
+- **Compile with both compilers.** The two do not order a computation in the same way: in `fi.dcblockerat`, `(1 - wn) * b0` written `b0 * (1 - wn)` leaves the code of `faust` as it was and exchanges two constants in the code of `faust-rs`. Such a pair is reported as *renumbered*, listed by name, and is not a difference: the same code once the generated names are numbered again in the order the computation meets them.
+- **Name what is meant to change.** A commit that also fixes a function names its tests with `--expect-different`: their difference is then not counted, and `make check` compares their outputs. One of them found identical fails, since the change did not reach it. Better still, put the fix in a commit of its own.
+- **Read the tests that exist on one side only.** A test is found by its name, so that it can follow its function to another test file. A test renamed, added or removed is listed and not compared.
+- **Report the counts.** Quote the identity lines (the two revisions, the compilers) and, for each compiler and precision, how many codes were compared: "no difference" means nothing without that number. The block also gives the time spent compiling on each side, where a change that slows the compilation down shows.
+
+A difference is not always a fault: the line gives the `diff` command that shows the two codes, and a reordering the check did not recognize is a judgment to state in the pull request, with `make check` and `make check-precision` on the tests concerned.
+
 ### Measured claims
 
 The references of `make check` are made by the code they test: they say that an output did not move, not that it is right. Three checks measure what the documentation promises, with `faustprobe` (from `faust-rs`), each against its own baseline:

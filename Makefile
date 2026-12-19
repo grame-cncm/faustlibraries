@@ -15,6 +15,10 @@
 # `make check-cpu`  - measure the CPU cost of the tests (ns/frame, % of a core), and with
 #                     CPU_ARGS="--base REV" the ratio new / base against the libraries of REV.
 # `make check-cpu-matrix` - the same with C++ -O3 -ffast-math, -O3, and Faust -vec in turn.
+# `make check-identical` - compile every test against the libraries of another revision and
+#                     against the working tree, in -single and -double, and compare the
+#                     generated codes: for a change that must not alter what is computed.
+#                     IDENTICAL_ARGS="--base REV [--rs] [tests/xx_tests.dsp]".
 # `make verify-matched` - prove the rewrites of vaeffects.lib's matched filters and check
 #                     their coefficients against Vicanek's formulas at 60 digits.
 # `make check-doc`   - verify documentation coverage, standardFunctions.md and licenses,
@@ -108,6 +112,12 @@ CPU_BUILD_DIR := tests/build-cpu
 # Extra arguments for check-cpu, e.g. CPU_ARGS="--base origin/master tests/filters_resonator_tests.dsp"
 # or CPU_ARGS="--base origin/master -k resonlp" (see scripts/check_cpu.py -h).
 CPU_ARGS ?=
+IDENTICAL_BUILD_DIR := tests/build-identical
+# Arguments for check-identical: the revision to compare with, then --rs to compile with
+# faust-rs as well, test files or -k REGEX, e.g.
+# IDENTICAL_ARGS="--base origin/master --rs tests/filters_basic_comb_tests.dsp"
+# (see scripts/check_identical.py -h).
+IDENTICAL_ARGS ?=
 # Arguments for verify-matched, e.g. VERIFY_ARGS="--old" or VERIFY_ARGS="--quick"
 # (see scripts/verify_matched2.py -h).
 VERIFY_ARGS ?=
@@ -115,7 +125,7 @@ DSP_TEST_DIR := tests
 DSP_FILES := $(shell find $(DSP_TEST_DIR) -maxdepth 1 -name '*.dsp' | sort)
 BENCH_LOG := tests/bench.log
 
-.PHONY: FORCE reference check check-mutation check-sanitize check-extremes check-long check-weak check-reinit check-jumps check-sr check-backend-outputs check-vec check-precision check-precision-matrix check-backends check-cpu check-cpu-matrix verify-matched check-doc checkdoc check-usage check-filter-claims check-tuning check-osc-claims check-plots plots clean distclean help bench certify check-certify certify-reference certify-deep doc-index doc-index-split doc-index-commercial
+.PHONY: FORCE reference check check-mutation check-sanitize check-extremes check-long check-weak check-reinit check-jumps check-sr check-backend-outputs check-vec check-precision check-precision-matrix check-backends check-cpu check-cpu-matrix check-identical verify-matched check-doc checkdoc check-usage check-filter-claims check-tuning check-osc-claims check-plots plots clean distclean help bench certify check-certify certify-reference certify-deep doc-index doc-index-split doc-index-commercial
 
 # Remove a target whose recipe failed, so a failed test is re-run next time
 # instead of being considered up to date.
@@ -265,6 +275,9 @@ check-cpu: ## Measure the CPU cost of the tests; CPU_ARGS="--base REV" adds the 
 
 check-cpu-matrix: ## check-cpu with C++ -O3 -ffast-math, -O3, and Faust -vec in turn
 	@FAUST="$(FAUST)" CXX="$(CXX)" $(PYTHON) scripts/check_cpu.py --build-dir $(CPU_BUILD_DIR) --matrix all $(CPU_ARGS)
+
+check-identical: ## Compare the code generated for the tests with that of another revision of the libraries; IDENTICAL_ARGS="--base REV [--rs] [tests/xx_tests.dsp]"
+	@FAUST="$(FAUST)" FAUST_RS="$(FAUST_RS)" $(PYTHON) scripts/check_identical.py --build-dir $(IDENTICAL_BUILD_DIR) $(IDENTICAL_ARGS)
 
 verify-matched: ## Prove the rewrites of vaeffects.lib's matched filters, check their coefficients at 60 digits
 	@FAUST="$(FAUST)" CXX="$(CXX)" $(PYTHON) scripts/verify_matched2.py $(VERIFY_ARGS)
@@ -463,7 +476,7 @@ pdf: ## Create the PDF documentation
 	$(MAKE) -C doc pdf
 
 clean: ## Remove build artefacts and generated outputs (keeps references)
-	rm -rf $(BUILD_DIR) tests/build-mutation $(PRECISION_BUILD_DIR) $(CPU_BUILD_DIR) $(OUTPUT_DIR) $(SANITIZE_BUILD_DIR) $(SANITIZE_OUTPUT_DIR) tests/build-backends tests/build-long tests/build-sr tests/build-weak $(DOC_INDEX_OUTPUT) $(DOC_INDEX_SPLIT_DIR)
+	rm -rf $(BUILD_DIR) tests/build-mutation $(PRECISION_BUILD_DIR) $(CPU_BUILD_DIR) $(IDENTICAL_BUILD_DIR) $(OUTPUT_DIR) $(SANITIZE_BUILD_DIR) $(SANITIZE_OUTPUT_DIR) tests/build-backends tests/build-long tests/build-sr tests/build-weak $(DOC_INDEX_OUTPUT) $(DOC_INDEX_SPLIT_DIR)
 
 distclean: clean ## Additionally remove the stored reference outputs
 	rm -rf $(REFERENCE_DIR)
