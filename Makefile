@@ -18,7 +18,8 @@
 # `make check-identical` - compile every test against the libraries of another revision and
 #                     against the working tree, in -single and -double, and compare the
 #                     generated codes: for a change that must not alter what is computed.
-#                     IDENTICAL_ARGS="--base REV [--rs] [tests/xx_tests.dsp]".
+#                     IDENTICAL_ARGS="--base REV [--rs] [--outputs] [tests/xx_tests.dsp]";
+#                     --outputs also renders the codes that differ and gives their gap.
 # `make verify-matched` - prove the rewrites of vaeffects.lib's matched filters and check
 #                     their coefficients against Vicanek's formulas at 60 digits.
 # `make check-doc`   - verify documentation coverage, standardFunctions.md and licenses,
@@ -276,8 +277,8 @@ check-cpu: ## Measure the CPU cost of the tests; CPU_ARGS="--base REV" adds the 
 check-cpu-matrix: ## check-cpu with C++ -O3 -ffast-math, -O3, and Faust -vec in turn
 	@FAUST="$(FAUST)" CXX="$(CXX)" $(PYTHON) scripts/check_cpu.py --build-dir $(CPU_BUILD_DIR) --matrix all $(CPU_ARGS)
 
-check-identical: ## Compare the code generated for the tests with that of another revision of the libraries; IDENTICAL_ARGS="--base REV [--rs] [tests/xx_tests.dsp]"
-	@FAUST="$(FAUST)" FAUST_RS="$(FAUST_RS)" $(PYTHON) scripts/check_identical.py --build-dir $(IDENTICAL_BUILD_DIR) $(IDENTICAL_ARGS)
+check-identical: ## Compare the code generated for the tests with that of another revision of the libraries; IDENTICAL_ARGS="--base REV [--rs] [--outputs] [tests/xx_tests.dsp]"
+	@FAUST="$(FAUST)" FAUST_RS="$(FAUST_RS)" CXX="$(CXX)" $(PYTHON) scripts/check_identical.py --build-dir $(IDENTICAL_BUILD_DIR) $(IDENTICAL_ARGS)
 
 verify-matched: ## Prove the rewrites of vaeffects.lib's matched filters, check their coefficients at 60 digits
 	@FAUST="$(FAUST)" CXX="$(CXX)" $(PYTHON) scripts/verify_matched2.py $(VERIFY_ARGS)

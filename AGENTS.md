@@ -76,7 +76,8 @@ make clean            # remove every test build and output, keep the references 
   `--expect-different`; report the counts and the identity lines. The tests
   whose code differs are listed in `tests/build-identical/different.txt`,
   with their `-k` filter for `check-precision` and `check-cpu` in
-  `different.filter`. *Changes that keep the output*.
+  `different.filter`. For a fix, `--outputs` gives the gap between the two
+  outputs of each of them: state it. *Changes that keep the output*.
 
 ## Hard rules for library changes
 

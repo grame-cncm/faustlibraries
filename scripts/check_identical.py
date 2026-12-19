@@ -57,6 +57,18 @@ check_precision.py, check_cpu.py, check_weak.py and check_sr.py:
     scripts/check_precision.py -k "$(cat tests/build-identical/different.filter)"
 Both files are written again by every comparison, --selftest apart.
 
+With --outputs, a pair of codes that differ is also rendered, and its line
+says what separates the two outputs: "the same", or the largest gap between
+the samples, also as a fraction of the peak of the base, and the frame where
+the outputs part. Each code is built with the harness of check_precision.py
+(arch/precision_arch.cpp, the excitation and the control schedule of `make
+check`) and rendered 1 s at 48 kHz, by a C++ compilation that pins the
+arithmetic (-O2 -ffp-contract=off): the same operations in another order of
+statements then give the same samples. This is information and leaves the
+verdict as it is: a different code whose output is the same over one render
+may differ at another rate or with other controls. It needs numpy and a C++
+compiler.
+
 Exit status: 0 when every code compared is identical or renumbered, the tests
 expected to differ apart; 1 otherwise, and when no test was compared.
 
@@ -92,6 +104,15 @@ INTERFACE = re.compile(r"->(open\w*Box|closeBox|add\w+|declare)\(")
 # A compilation time is listed when the two sides differ by this many seconds
 # at least, whatever their ratio: below, the ratio of two times is noise.
 TIME_FLOOR = 0.5
+# How --outputs renders a code: the rate and the length of the render, and the
+# options of the C++ compiler. Without -ffp-contract=off the compiler fuses a
+# product and a sum where it sees fit: two codes that write the same
+# operations in another order of statements could differ by a rounding.
+OUTPUT_RATE = 48000
+OUTPUT_SECONDS = 1.0
+OUTPUT_CXX_OPTIONS = ("-O2", "-ffp-contract=off", "-std=c++17")
+# numpy and check_precision.py, loaded by --outputs alone (load_harness).
+np = cp = None
 # What --selftest alters in a copy of the base: (library, text, replacement).
 SELFTEST_EDITS = (
     ("platform.lib", "SR = min(192000.0,", "SR = min(192001.0,"),
@@ -190,6 +211,15 @@ def stripped(code):
     return "\n".join(line for line in lines if line)
 
 
+def command(compiler, exe, precision, side, name, src):
+    """The command that compiles the test `name` of `src` against one side."""
+    dx7 = os.path.join(side.lib_dir, "dx7")
+    if compiler == "faust-rs":
+        return [exe, "-lang", "cpp", "--" + precision, "-I", side.lib_dir, "-I", dx7,
+                "--process-name", name, src]
+    return [exe, "-" + precision, "-t", "0", "-I", side.lib_dir, "-I", dx7, "-pn", name, src]
+
+
 def compile_test(job):
     """Compile one test against one side; return (code or None, seconds, error)."""
     compiler, exe, precision, side, name, dsp, timeout = job
@@ -206,12 +236,7 @@ def compile_test(job):
     shutil.copyfile(dsp, src)
     if os.path.exists(cpp):
         os.remove(cpp)
-    dx7 = os.path.join(side.lib_dir, "dx7")
-    if compiler == "faust-rs":
-        cmd = [exe, "-lang", "cpp", "--" + precision, "-I", side.lib_dir, "-I", dx7,
-               "--process-name", name, src]
-    else:
-        cmd = [exe, "-" + precision, "-t", "0", "-I", side.lib_dir, "-I", dx7, "-pn", name, src]
+    cmd = command(compiler, exe, precision, side, name, src)
     start = time.perf_counter()
     try:
         r = subprocess.run(cmd, cwd=side.lib_dir, capture_output=True, text=True, timeout=timeout)
@@ -260,17 +285,99 @@ def verdict(base, new):
     return "renumbered" if a is not None and a == renumbered(new) else "different"
 
 
-def run(jobs, workers):
-    """Run the compilations in parallel, with a line of progress every 30 s."""
+def run(jobs, workers, work=compile_test, what="compilations"):
+    """Run the jobs in parallel, with a line of progress every 30 s."""
     done, last = {}, time.time()
     with cf.ThreadPoolExecutor(workers) as pool:
-        futures = {pool.submit(compile_test, job): key for key, job in jobs.items()}
+        futures = {pool.submit(work, job): key for key, job in jobs.items()}
         for n, future in enumerate(cf.as_completed(futures), 1):
             done[futures[future]] = future.result()
             if time.time() - last > 30:
-                say("%d of %d compilations" % (n, len(futures)))
+                say("%d of %d %s" % (n, len(futures), what))
                 last = time.time()
     return done
+
+
+def load_harness():
+    """Load what --outputs alone needs: numpy and check_precision.py, for its
+    harness and the reader of its renders."""
+    global np, cp
+    try:
+        import numpy
+        import check_precision
+    except ImportError as e:
+        sys.exit("check_identical: --outputs needs numpy (%s)" % e)
+    np, cp = numpy, check_precision
+
+
+def render_test(job, cxx):
+    """Build one test on one side with the harness of check_precision.py and
+    render it; return (samples, "") or (None, error).
+
+    The test file is the copy compile_test left and the command is the same,
+    plus the harness: the libraries in sight are those of the side. The
+    harness is that of the working tree on both sides, an extracted revision
+    holding libraries and tests only.
+    """
+    compiler, exe, precision, side, name, _, timeout = job
+    out_dir = os.path.join(side.build_dir, "%s-%s" % (compiler, precision))
+    stem = os.path.join(out_dir, name + ".render")
+    for old in (stem, stem + ".cpp"):
+        if os.path.exists(old):
+            os.remove(old)
+    cmd = command(compiler, exe, precision, side, name, os.path.join(out_dir, name + ".dsp"))
+    try:
+        r = subprocess.run(cmd + ["-a", cp.ARCH, "-o", stem + ".cpp"], cwd=side.lib_dir,
+                           capture_output=True, text=True, timeout=timeout)
+        if r.returncode != 0:
+            return None, "%s: %s" % (compiler, (r.stderr.strip().splitlines() or ["?"])[-1][:120])
+        r = subprocess.run([cxx, *OUTPUT_CXX_OPTIONS, stem + ".cpp", "-o", stem],
+                           capture_output=True, text=True, timeout=timeout)
+        if r.returncode != 0:
+            return None, "c++: %s" % (r.stderr.strip().splitlines() or ["no message"])[0][:120]
+        frames = int(OUTPUT_SECONDS * OUTPUT_RATE)
+        return cp.render(stem, OUTPUT_RATE, frames, stem + ".bin"), ""
+    except subprocess.TimeoutExpired:
+        return None, "no output in the time allowed"
+    except (RuntimeError, OSError) as e:
+        return None, str(e)[:120]
+
+
+def output_gap(pair, cxx):
+    """Render the two codes of a test, the base then the new one, and say what
+    separates their outputs: (text, "same" | "moved" | "not measured")."""
+    (b, error_b), (n, error_n) = render_test(pair[0], cxx), render_test(pair[1], cxx)
+    if b is None or n is None:
+        side = "both sides" if b is None and n is None else "base" if b is None else "new"
+        return "not measured (%s: %s)" % (side, error_b or error_n), "not measured"
+    if b.shape != n.shape:
+        return "%d channels before, %d after" % (b.shape[1], n.shape[1]), "moved"
+    if np.array_equal(b, n, equal_nan=True):
+        return ("the same" if b.shape[1] else "no channel on either side"), "same"
+    finite_b, finite_n = bool(np.isfinite(b).all()), bool(np.isfinite(n).all())
+    if not (finite_b and finite_n):
+        side = "both sides" if not (finite_b or finite_n) else "the new side" if finite_b else "the base"
+        return "not finite on %s, and not the same" % side, "moved"
+    # samples near the largest finite number (ma.MAX) overflow in a difference
+    with np.errstate(over="ignore", invalid="ignore"):
+        gap = np.abs(n - b)
+    worst, peak = float(gap.max()), float(np.abs(b).max())
+    first = int(np.flatnonzero(gap.max(axis=1))[0])
+    of_peak = "%.2g of the peak" % (worst / peak) if peak > 1e-12 else "the base being silent"
+    return "max |new - base| %.2g, %s, from frame %d" % (worst, of_peak, first), "moved"
+
+
+def output_gaps(jobs, keys, base, new, args):
+    """The output gap of every (compiler, precision, test) of `keys`, a pair
+    of codes that differ: {key: (text, "same" | "moved" | "not measured")}."""
+    if not keys:
+        return {}
+    say("%d pairs of codes differ: rendered %g s at %d Hz on both sides"
+        % (len(keys), OUTPUT_SECONDS, OUTPUT_RATE))
+    pairs = {(compiler, precision, name): (jobs[(compiler, precision, base.label, name)],
+                                           jobs[(compiler, precision, new.label, name)])
+             for compiler, precision, name in keys}
+    return run(pairs, args.jobs, lambda pair: output_gap(pair, args.cxx), "pairs rendered")
 
 
 def moved(t_base, t_new, ratio):
@@ -365,6 +472,17 @@ def compare(base, new, args, compilers, expected=(), names=True):
     say("%d tests on both sides, %d compilations, %d at a time" % (len(both), len(jobs), args.jobs))
     done = run(jobs, args.jobs)
     alone = times_alone(jobs, done, base, new, args.time_ratio) if names else {}
+    verdicts = {}
+    for compiler, precision, label, name in jobs:
+        if label != base.label:
+            continue
+        cb = done[(compiler, precision, base.label, name)][0]
+        cn = done[(compiler, precision, new.label, name)][0]
+        if cb is not None and cn is not None:
+            verdicts[(compiler, precision, name)] = verdict(cb, cn)
+    gaps = {}
+    if args.outputs and names:
+        gaps = output_gaps(jobs, [k for k, v in verdicts.items() if v == "different"], base, new, args)
     bad = compared = 0
     least = None
     reached = set()
@@ -372,6 +490,7 @@ def compare(base, new, args, compilers, expected=(), names=True):
         for precision in PRECISIONS:
             counts = {"identical": 0, "renumbered": 0, "different": 0, "failed": 0}
             lines, renamed, t_base, t_new, true_differences = [], [], 0.0, 0.0, 0
+            outputs = {"moved": 0, "same": 0, "not measured": 0}
             for name in both:
                 cb, sb, eb = done[(compiler, precision, base.label, name)]
                 cn, sn, en = done[(compiler, precision, new.label, name)]
@@ -382,7 +501,7 @@ def compare(base, new, args, compilers, expected=(), names=True):
                     continue
                 t_base += sb
                 t_new += sn
-                v = verdict(cb, cn)
+                v = verdicts[(compiler, precision, name)]
                 counts[v] += 1
                 if v == "different":
                     true_differences += 1
@@ -390,11 +509,16 @@ def compare(base, new, args, compilers, expected=(), names=True):
                     n = sum(1 for d in difflib.unified_diff(cb.split("\n"), cn.split("\n"), lineterm="", n=0)
                             if d[:1] in "+-" and d[:3] not in ("+++", "---"))
                     where = os.path.join("%s-%s" % (compiler, precision), name + ".cpp")
+                    told = ""
+                    if (compiler, precision, name) in gaps:
+                        text, kind = gaps[(compiler, precision, name)]
+                        outputs[kind] += 1
+                        told = ", output: " + text
                     if name in expected:
-                        lines.append("different, as expected: %s (%d lines)" % (name, n))
+                        lines.append("different, as expected: %s (%d lines)%s" % (name, n, told))
                     else:
-                        lines.append("DIFFERENT: %s (%d lines): diff %s %s" % (
-                            name, n, os.path.relpath(os.path.join(base.build_dir, where)),
+                        lines.append("DIFFERENT: %s (%d lines)%s: diff %s %s" % (
+                            name, n, told, os.path.relpath(os.path.join(base.build_dir, where)),
                             os.path.relpath(os.path.join(new.build_dir, where))))
                         bad += 1
                 elif name in expected:
@@ -410,6 +534,10 @@ def compare(base, new, args, compilers, expected=(), names=True):
                   "   compilation %.1f s base, %.1f s new" % (
                       compiler, precision, n, counts["identical"], counts["renumbered"],
                       counts["different"], counts["failed"], t_base, t_new))
+            if sum(outputs.values()):
+                print("      outputs (%d pairs rendered): %d moved, %d the same%s" % (
+                    sum(outputs.values()), outputs["moved"], outputs["same"],
+                    ", %d NOT MEASURED" % outputs["not measured"] if outputs["not measured"] else ""))
             if renamed and names:
                 print("      renumbered: " + " ".join(renamed))
             for line in lines if names else ():
@@ -435,6 +563,11 @@ def main():
     p.add_argument("--time-ratio", type=float, default=1.5, metavar="R",
                    help="list a test whose compilation takes R times longer or shorter on the new "
                         "side, by %g s at least (default: %%(default)s; 0: none)" % TIME_FLOOR)
+    p.add_argument("--outputs", action="store_true",
+                   help="render the codes that differ and say what separates their outputs "
+                        "(%g s at %d Hz; needs numpy and a C++ compiler)" % (OUTPUT_SECONDS, OUTPUT_RATE))
+    p.add_argument("--cxx", default=os.environ.get("CXX", "c++"),
+                   help="C++ compiler, for --outputs (default: $CXX, else c++)")
     p.add_argument("--faust", default=os.environ.get("FAUST", "faust"),
                    help="Faust compiler (default: $FAUST, else faust)")
     p.add_argument("--faust-rs", default=os.environ.get("FAUST_RS", "faust-rs"),
@@ -446,8 +579,12 @@ def main():
     p.add_argument("--build-dir", default=os.path.join(ROOT, "tests", "build-identical"),
                    help="generated codes and extracted revisions (default: tests/build-identical)")
     args = p.parse_args()
-    if args.selftest and (args.new or args.expect_different):
+    if args.selftest and (args.new or args.expect_different or args.outputs):
         p.error("--selftest goes with --base only")
+    if args.outputs:
+        load_harness()
+        if not shutil.which(args.cxx):
+            sys.exit("check_identical: %s not found" % args.cxx)
     compilers = [("faust", args.faust)] + ([("faust-rs", args.faust_rs)] if args.rs else [])
     for _, exe in compilers:
         if not shutil.which(exe):
@@ -486,6 +623,11 @@ def main():
     say("options: faust -single|-double -t 0 -I LIBRARIES -I LIBRARIES/dx7 -pn TEST"
         + ("; faust-rs -lang cpp --single|--double -I LIBRARIES -I LIBRARIES/dx7 --process-name TEST"
            if args.rs else ""))
+
+    if args.outputs:
+        say("outputs: %s (%s) %s, %s, %g s at %d Hz" % (
+            shutil.which(args.cxx), version_of(args.cxx, 1), " ".join(OUTPUT_CXX_OPTIONS),
+            os.path.relpath(cp.ARCH, ROOT), OUTPUT_SECONDS, OUTPUT_RATE))
 
     expected = set(n for value in args.expect_different for n in value.split(",") if n)
     bad, compared, least, reached = compare(base, new, args, compilers, expected,

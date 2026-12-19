@@ -72,7 +72,8 @@ are run by `doc/Makefile`.
   (`cargo build --release -p cranelift-ffi --bin faustprobe`), and the export
   with measured io (`make doc-index-split`, which the make target runs first);
 - `check_tuning.py`: `faustprobe` and `numpy`;
-- `check_identical.py`: `faust`, and `faust-rs` with `--rs`; no C++ compiler;
+- `check_identical.py`: `faust`, and `faust-rs` with `--rs`; a C++ compiler and
+  `numpy` with `--outputs` only;
 - `check_osc_claims.py`: `faustprobe`, `numpy` and the export with measured
   io (`make doc-index-split`, which the make target runs first);
 - `check_sr.py`: `faust`, a C++ compiler, `numpy` and the split export
@@ -677,7 +678,8 @@ Exit status 0, or 1 with `--fail-above` when a ratio exceeds it. See
 
 ```
 scripts/check_identical.py --base REV [--new REV] [TEST.dsp ...] [-k REGEX] [--rs]
-                           [--expect-different TESTS] [--selftest] [--time-ratio R] [-j N]
+                           [--expect-different TESTS] [--selftest] [--time-ratio R]
+                           [--outputs] [-j N]
 make check-identical IDENTICAL_ARGS="--base REV ..."
 ```
 
@@ -764,6 +766,39 @@ the `$` that make would expand. When no code differs the list is empty and the
 regex matches no test. Both files are written again by every comparison,
 `--selftest` apart, and bear on the tests compared: all of them unless test
 files or `-k` are given.
+
+`--outputs` also renders the pairs of codes that differ and says, on the line
+of each, what separates the two outputs: `the same`, or the largest gap between
+two samples, the same as a fraction of the peak of the base, and the frame
+where the outputs part.
+
+```
+DIFFERENT: u_idealDiode_circuit_test (9 lines), output: max |new - base| 0.014, 0.029 of the peak, from frame 109: diff ...
+DIFFERENT: dcblockerat_slider_test (2 lines), output: the same: diff ...
+```
+
+It answers two questions that the codes alone leave open. A commit that fixes
+a function states how many outputs change, and by how much: `make check` only
+says which references no longer match within 1e-5, an absolute tolerance for
+samples below 1. In the commit that removed a one-sample delay from the leaf
+sources of `wdmodels.lib`, the output of 11 tests changes;
+`u_diodeAntiparallel_circuit_test`, whose signal peaks at 4e-5, moves by
+2.2e-6, 5.5 % of its peak, and still matches its former reference. In the
+other direction, a code that differs by the label of a slider has the same
+output.
+
+Each code is built with the harness of `check_precision.py`
+(`arch/precision_arch.cpp`, the working tree's on both sides: the excitation
+and the control schedule of `make check`) and rendered 1 s at 48 kHz. The C++
+compilation pins the arithmetic, `-O2 -ffp-contract=off`: a compiler that
+fuses a product and a sum where it sees fit could give two roundings to the
+same operations written in another order of statements. Each block gives how
+many pairs were rendered, how many outputs moved and how many are the same; a
+pair whose harness does not build or run is `NOT MEASURED`, with the reason.
+This is information and leaves the verdict and the exit status as they are:
+the same output over one render, at one rate and with one schedule of the
+controls, is not the same output everywhere, which only an identical code
+shows.
 
 Exit status 0 when every code compared is identical or renumbered, the tests
 expected to differ apart; 1 otherwise, and when nothing was compared. See
