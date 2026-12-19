@@ -569,7 +569,11 @@ stereo_freeverb_test = (os.tosc(330), os.tosc(550))
 ![dattorro_rev — response plots](../img/re_dattorro_rev.svg)
 
 Reverberator based on the Dattorro reverb topology. This implementation does
-not use modulated delay lengths (excursion).
+not use modulated delay lengths (excursion). The delay lengths are those of
+Dattorro's Figure 1, in samples, and do not scale with the sample rate (the
+paper's Table 1 gives them at 29761 Hz). The two outputs are the signals entering the two
+halves of the tank (the diffused input plus the output of the other half), not
+the output taps of the paper's Table 2.
 
 #### Usage
 
@@ -699,7 +703,7 @@ _,_ : greyhole(dt, damp, size, early_diff, feedback, mod_depth, mod_freq) : _,_
 
 Where:
 
-* `dt`: approximate reverberation time in seconds ([0.1..60 sec])
+* `dt`: delay time in seconds of the long delay lines of the feedback loop, rounded down to a whole number of samples and limited to 65533 samples (about 1.49 s at 44.1 kHz, 0.68 s at 96 kHz). The echoes repeat every `dt` plus the delay of the diffuser (3123 samples with `size` = 1). A change of `dt` glides over 22050 samples, and so does the start, from a delay of 0
 * `damp`: controls damping of high-frequencies as the reverb decays. 0 is no damping, 1 is very strong damping. Values should be between ([0..1])
 * `size`: control of relative "room size" roughly in the range ([0.5..3])
 * `early_diff`: controls pattern of echoes produced by the diffuser. At very low values, the diffuser acts like a delay-line whose length is controlled by the 'size' parameter. Medium values produce a slow build-up of echoes, giving the sound a reversed-like quality. Values of 0.707 or greater produce smooth exponentially decaying echoes. Values should be in the range ([0..1])
