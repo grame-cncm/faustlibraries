@@ -582,7 +582,12 @@ make check-identical IDENTICAL_ARGS="--base origin/master --rs --expect-differen
 - **Read the tests that exist on one side only.** A test is found by its name, so that it can follow its function to another test file. A test renamed, added or removed is listed and not compared.
 - **Report the counts.** Quote the identity lines (the two revisions, the compilers) and, for each compiler and precision, how many codes were compared: "no difference" means nothing without that number. The block also gives the time spent compiling on each side, and lists a test whose compilation takes 1.5 times longer or shorter than before, by half a second at least, measured again alone: a change that slows the compilation down shows there, and is a cost to state.
 
-A difference is not always a fault: the line gives the `diff` command that shows the two codes, and a reordering the check did not recognize is a judgment to state in the pull request, with `make check` and `make check-precision` on the tests concerned.
+A difference is not always a fault: the line gives the `diff` command that shows the two codes, and a reordering the check did not recognize is a judgment to state in the pull request, with `make check` and `make check-precision` on the tests concerned. The run writes their names to `tests/build-identical/different.txt`, and to `tests/build-identical/different.filter` the regex that selects them with the `-k` of the other checks:
+
+```bash
+make check-precision PRECISION_ARGS="-k '$(cat tests/build-identical/different.filter)'"
+make check-cpu CPU_ARGS="--base origin/master -k '$(cat tests/build-identical/different.filter)'"
+```
 
 ### Measured claims
 

@@ -49,6 +49,14 @@ and listed if the least of its times still differ that much. This is
 information, not a failure: a change that slows the compilation down is a
 cost to state.
 
+The tests whose code differs, with one compiler or precision at least, are
+the ones a change reaches: the ones to look at with the other checks. Their
+names are written to BUILD_DIR/different.txt, one per line, and the regex
+that selects them to BUILD_DIR/different.filter, for the -k of
+check_precision.py, check_cpu.py, check_weak.py and check_sr.py:
+    scripts/check_precision.py -k "$(cat tests/build-identical/different.filter)"
+Both files are written again by every comparison, --selftest apart.
+
 Exit status: 0 when every code compared is identical or renumbered, the tests
 expected to differ apart; 1 otherwise, and when no test was compared.
 
@@ -308,11 +316,36 @@ def times_alone(jobs, done, base, new, ratio):
     return confirmed
 
 
+def filter_of(names):
+    """The regex that selects these tests, and no other, with -k.
+
+    The other checks keep a test when re.search finds the regex in its name.
+    A name is made of word characters, so \\b at both ends selects whole
+    names: lowpass_test does not select resonlp_lowpass_test. The usual ^ and
+    $ are avoided: make expands the $ of a variable such as PRECISION_ARGS.
+    Without a name, the regex matches no test: an empty one would select all.
+    """
+    return r"\b(%s)\b" % "|".join(sorted(names)) if names else "(?!)"
+
+
+def write_different(build_dir, names):
+    """Write the names of the tests whose code differs, one per line, and
+    their -k filter. Returns the two paths, relative to the current directory."""
+    listed = os.path.join(build_dir, "different.txt")
+    as_filter = os.path.join(build_dir, "different.filter")
+    with open(listed, "w") as f:
+        f.write("".join(name + "\n" for name in sorted(names)))
+    with open(as_filter, "w") as f:
+        f.write(filter_of(names) + "\n")
+    return os.path.relpath(listed), os.path.relpath(as_filter)
+
+
 def compare(base, new, args, compilers, expected=(), names=True):
     """Compile the tests of both sides and print one block per compiler and
     precision, with the tests that differ or fail unless `names` is false.
     Returns (differences and failures, codes compared, the least number of
-    true differences over the blocks)."""
+    true differences over the blocks, the tests whose code differs in one
+    block at least)."""
     tb, tn = tests_of(base, args), tests_of(new, args)
     both = sorted(set(tb) & set(tn))
     for label, only in (("base", sorted(set(tb) - set(tn))), ("new", sorted(set(tn) - set(tb)))):
@@ -334,6 +367,7 @@ def compare(base, new, args, compilers, expected=(), names=True):
     alone = times_alone(jobs, done, base, new, args.time_ratio) if names else {}
     bad = compared = 0
     least = None
+    reached = set()
     for compiler, _ in compilers:
         for precision in PRECISIONS:
             counts = {"identical": 0, "renumbered": 0, "different": 0, "failed": 0}
@@ -352,6 +386,7 @@ def compare(base, new, args, compilers, expected=(), names=True):
                 counts[v] += 1
                 if v == "different":
                     true_differences += 1
+                    reached.add(name)
                     n = sum(1 for d in difflib.unified_diff(cb.split("\n"), cn.split("\n"), lineterm="", n=0)
                             if d[:1] in "+-" and d[:3] not in ("+++", "---"))
                     where = os.path.join("%s-%s" % (compiler, precision), name + ".cpp")
@@ -382,7 +417,7 @@ def compare(base, new, args, compilers, expected=(), names=True):
             timed = [(t[1] - t[0], k[2], t) for k, t in alone.items() if k[:2] == (compiler, precision)]
             for _, name, (alone_base, alone_new) in sorted(timed, reverse=True):
                 print("      " + time_line(name, alone_base, alone_new))
-    return bad, compared, least or 0
+    return bad, compared, least or 0, reached
 
 
 def main():
@@ -453,7 +488,8 @@ def main():
            if args.rs else ""))
 
     expected = set(n for value in args.expect_different for n in value.split(",") if n)
-    bad, compared, least = compare(base, new, args, compilers, expected, names=not args.selftest)
+    bad, compared, least, reached = compare(base, new, args, compilers, expected,
+                                            names=not args.selftest)
     if not compared:
         sys.exit("check_identical: no code was compared")
     if args.selftest:
@@ -462,6 +498,10 @@ def main():
                      "precision: name test files that use the sample rate or pi")
         say("selftest: the alteration is seen with every compiler and in every precision")
         return 0
+    listed, as_filter = write_different(build_dir, reached)
+    if reached:
+        say('%d tests have a different code: %s; for another check: -k "$(cat %s)"'
+            % (len(reached), listed, as_filter))
     if bad:
         say("%d DIFFERENCES OR FAILURES over %d codes compared" % (bad, compared))
         return 1

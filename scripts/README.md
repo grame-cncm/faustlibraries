@@ -744,6 +744,27 @@ and does not change the exit status: a slower compilation is a cost to state.
 The whole suite, 2655 tests with both compilers
 (21240 compilations), takes about 3 minutes on an Apple M5, 10 at a time.
 
+The tests whose code differs, with one compiler or precision at least, are the
+ones the change reaches, expected or not: the ones to look at with the other
+checks. Their names are written to `tests/build-identical/different.txt`, one
+per line, and the regex that selects them to
+`tests/build-identical/different.filter`, for the `-k` of `check_precision.py`,
+`check_cpu.py`, `check_weak.py` and `check_sr.py`:
+
+```
+make check-precision PRECISION_ARGS="-k '$(cat tests/build-identical/different.filter)'"
+make check-cpu CPU_ARGS="--base origin/master -k '$(cat tests/build-identical/different.filter)'"
+make $(sed 's|.*|tests/output/&.out|' tests/build-identical/different.txt)
+```
+
+The last line is `make check` on these tests alone. The regex is
+`\b(a_test|b_test)\b`: a test name is made of word characters, so
+whole names are selected (`lowpass_test`, not `resonlp_lowpass_test`), without
+the `$` that make would expand. When no code differs the list is empty and the
+regex matches no test. Both files are written again by every comparison,
+`--selftest` apart, and bear on the tests compared: all of them unless test
+files or `-k` are given.
+
 Exit status 0 when every code compared is identical or renumbered, the tests
 expected to differ apart; 1 otherwise, and when nothing was compared. See
 `doc/docs/contributing.md`, section *Changes that keep the output*.

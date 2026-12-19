@@ -73,8 +73,10 @@ make clean            # remove every test build and output, keep the references 
   a helper renamed, a definition rewritten) is checked on the generated code:
   `make check-identical IDENTICAL_ARGS="--base origin/master --rs"`, after
   one run with `--selftest`. Name the tests meant to change with
-  `--expect-different`; report the counts and the identity lines.
-  *Changes that keep the output*.
+  `--expect-different`; report the counts and the identity lines. The tests
+  whose code differs are listed in `tests/build-identical/different.txt`,
+  with their `-k` filter for `check-precision` and `check-cpu` in
+  `different.filter`. *Changes that keep the output*.
 
 ## Hard rules for library changes
 
