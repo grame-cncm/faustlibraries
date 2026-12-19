@@ -45,13 +45,19 @@ regression, without requiring the historical debt to be paid first:
  11. `import("all.lib"); process = _;` compiles. all.lib imports the
      libraries into one namespace, where a name that two of them define
      differently is refused, used or not: every program that imports
-     all.lib then fails; skipped when faust is not installed.
+     all.lib then fails; skipped when faust is not installed;
+ 12. a test name is defined once in tests/*.dsp, letter case ignored. The
+     Makefile finds a test's file by its name and takes the first one: the
+     other definition is never compiled, and its reference is the first
+     one's. Two names that differ by case share one .ref file on a
+     case-insensitive filesystem.
 
 Checks 7 and 8 read the test files that git tracks: the working tree holds
 scratch files next to the tests. A new tests/xx_tests.dsp is therefore not
 examined before `git add`. The untracked tests/*.dsp are named in a note, on
 success as on failure, so that a file left out is not taken for a file that
-passed; a scratch file kept there is silenced by .git/info/exclude.
+passed; a scratch file kept there is silenced by .git/info/exclude. Check 12
+reads every file of tests/, as the Makefile does.
 
 Usage:
     scripts/check_doc.py                    # verify, exit 1 on regression
@@ -59,6 +65,7 @@ Usage:
 
 Run it before committing library changes; `make check-doc` is an alias.
 """
+import glob
 import json
 import os
 import re
@@ -178,6 +185,30 @@ def all_lib_errors():
         return []
     said = r.stderr.strip().splitlines() or ["faust gave no message"]
     return ['import("all.lib") fails: %s' % said[-1]]
+
+
+def test_name_errors():
+    """The test names that tests/*.dsp define more than once, case ignored.
+
+    The tests are listed as the Makefile lists them: scripts/extract_tests.sh
+    on every .dsp file of tests/, tracked or not, since `make reference` and
+    `make check` build their list of tests from all of them.
+    """
+    files = sorted(glob.glob("tests/*.dsp"))
+    r = subprocess.run(["scripts/extract_tests.sh"] + files, capture_output=True, text=True)
+    if r.returncode != 0:
+        return ["scripts/extract_tests.sh fails: %s"
+                % (r.stderr.strip().splitlines() or ["no message"])[-1]]
+    defined = {}
+    for line in r.stdout.splitlines():
+        path, name = line.rsplit(":", 1)
+        defined.setdefault(name.lower(), []).append((name, path))
+    errors = []
+    for key in sorted(defined):
+        if len(defined[key]) > 1:
+            errors.append("test name defined %d times: %s" % (
+                len(defined[key]), ", ".join("%s in %s" % d for d in defined[key])))
+    return errors
 
 
 def untracked_tests():
@@ -310,14 +341,18 @@ def main():
     # 11. the libraries still import into one namespace
     import_errors = all_lib_errors() if shutil.which("faust") else []
 
-    # what checks 7 and 8 did not read
+    # 12. one definition per test name
+    name_errors = test_name_errors()
+
+    # what checks 7 and 8 did not read (check 12 reads every file)
     left_out = untracked_tests()
     if left_out:
-        print("check_doc: note: untracked test files, not examined: %s (git add them"
-              " first; a scratch file goes in .git/info/exclude)." % " ".join(left_out))
+        print("check_doc: note: untracked test files, read for their test names only: %s"
+              " (git add them first; a scratch file goes in .git/info/exclude)."
+              % " ".join(left_out))
 
-    if errors or usage_errors or ref_errors or import_errors:
-        problems = errors + usage_errors + ref_errors + import_errors
+    if errors or usage_errors or ref_errors or import_errors or name_errors:
+        problems = errors + usage_errors + ref_errors + import_errors + name_errors
         for e in problems:
             print("check_doc: %s" % e)
         print("check_doc: FAILED (%d problem(s))." % len(problems))
@@ -329,6 +364,11 @@ def main():
             print("all.lib imports the libraries into one namespace: give the new"
                   " symbol a name that no library imported there defines, or keep its"
                   " library out of all.lib (%s, Library Import)." % CONTRIBUTING)
+        if name_errors:
+            print("A test is compiled from the first file that defines its name, and"
+                  " checked against tests/reference/<name>.ref: rename the newer test,"
+                  " with the short name of its library in front when the natural name"
+                  " is taken (%s, New Functions)." % CONTRIBUTING)
         if errors:
             print("If a reported symbol is deliberate accepted debt, rerun with"
                   " --update-baseline and commit %s." % BASELINE)

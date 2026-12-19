@@ -926,13 +926,17 @@ The gate to pass before every commit. It fails on:
     itself;
 11. `import("all.lib"); process = _;` that no longer compiles (when `faust`
     is installed): `all.lib` imports the libraries into one namespace, where
-    a name that two of them define differently is refused, used or not.
+    a name that two of them define differently is refused, used or not;
+12. a test name defined more than once in `tests/*.dsp`, letter case ignored
+    (every file of `tests/`, as the Makefile lists them): the Makefile takes
+    the first file that defines a name, so the other test is never compiled.
 
 Checks 7 and 8 read the test files that git tracks, since the working tree
 holds scratch files next to the tests: a new `tests/xx_tests.dsp` is examined
 once it is added to the index (`git add`). The untracked `tests/*.dsp` are
 named in a note, on success as on failure; a scratch file kept there is
-silenced by listing it in `.git/info/exclude`.
+silenced by listing it in `.git/info/exclude`. Check 12 reads every file of
+`tests/`, as the Makefile does.
 
 `--update-baseline` records the current debt as accepted. Never use it to hide a
 gap you introduced. Exit status 1 on any regression.

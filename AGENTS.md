@@ -85,8 +85,9 @@ make clean            # remove every test build and output, keep the references 
    tests in `tests/*.dsp` with their references, and a
    `declare name license "ID";` with a canonical SPDX id. The block title
    names every documented symbol exactly, each in its own backquotes. Test
-   names are unique across `tests/*.dsp`, also ignoring case, and every test
-   has a nonzero output. *New Functions*, *Documentation*.
+   names are unique across `tests/*.dsp`, also ignoring case (`make
+   check-doc` fails on a name defined twice), and every test has a nonzero
+   output. *New Functions*, *Documentation*.
 2. **Internal helpers** that cannot live in a `with`/`environment` are
    prefixed `_name`; never use another library's `_` symbols. A symbol
    hidden or renamed keeps its old name as a deprecated alias for one
