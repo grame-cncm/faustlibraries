@@ -41,7 +41,11 @@ regression, without requiring the historical debt to be paid first:
      exist: every *Section* in italics in AGENTS.md, every
      "contributing.md`, section *Section*" in scripts/README.md, and every
      [link](#anchor) inside contributing.md itself. A renamed section
-     otherwise leaves the references to it pointing nowhere.
+     otherwise leaves the references to it pointing nowhere;
+ 11. `import("all.lib"); process = _;` compiles. all.lib imports the
+     libraries into one namespace, where a name that two of them define
+     differently is refused, used or not: every program that imports
+     all.lib then fails; skipped when faust is not installed.
 
 Usage:
     scripts/check_doc.py                    # verify, exit 1 on regression
@@ -149,6 +153,25 @@ def section_reference_errors():
             errors.append("%s:%d links to #%s, which is no heading of the page"
                           % (CONTRIBUTING, line, m.group(1)))
     return errors
+
+
+def all_lib_errors():
+    """What faust says of a program that imports all.lib and uses nothing.
+
+    The program is written outside the checkout and the libraries are looked
+    up from its root (the current directory, and -I): those read are the ones
+    of the working tree, not the ones installed with faust.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        dsp = os.path.join(tmp, "all_lib.dsp")
+        with open(dsp, "w") as f:
+            f.write('import("all.lib");\nprocess = _;\n')
+        r = subprocess.run(["faust", "-I", ROOT, "-I", os.path.join(ROOT, "dx7"),
+                            dsp, "-o", os.devnull], capture_output=True, text=True)
+    if r.returncode == 0:
+        return []
+    said = r.stderr.strip().splitlines() or ["faust gave no message"]
+    return ['import("all.lib") fails: %s' % said[-1]]
 
 
 def main():
@@ -270,8 +293,11 @@ def main():
     # 10. the sections of contributing.md that other documents name exist
     ref_errors = section_reference_errors()
 
-    if errors or usage_errors or ref_errors:
-        problems = errors + usage_errors + ref_errors
+    # 11. the libraries still import into one namespace
+    import_errors = all_lib_errors() if shutil.which("faust") else []
+
+    if errors or usage_errors or ref_errors or import_errors:
+        problems = errors + usage_errors + ref_errors + import_errors
         for e in problems:
             print("check_doc: %s" % e)
         print("check_doc: FAILED (%d problem(s))." % len(problems))
@@ -279,6 +305,10 @@ def main():
             print("A section of %s was renamed or removed: update the references"
                   " to it (AGENTS.md, scripts/README.md, the page's own links), or"
                   " give the section back its name." % CONTRIBUTING)
+        if import_errors:
+            print("all.lib imports the libraries into one namespace: give the new"
+                  " symbol a name that no library imported there defines, or keep its"
+                  " library out of all.lib (%s, Library Import)." % CONTRIBUTING)
         if errors:
             print("If a reported symbol is deliberate accepted debt, rerun with"
                   " --update-baseline and commit %s." % BASELINE)

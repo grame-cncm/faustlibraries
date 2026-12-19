@@ -916,7 +916,10 @@ The gate to pass before every commit. It fails on:
 10. a reference to a section of `doc/docs/contributing.md` that the page does
     not have: a section name in italics in `AGENTS.md`, a section that this
     file names after `contributing.md`, or a `[link](#anchor)` of the page
-    itself.
+    itself;
+11. `import("all.lib"); process = _;` that no longer compiles (when `faust`
+    is installed): `all.lib` imports the libraries into one namespace, where
+    a name that two of them define differently is refused, used or not.
 
 `--update-baseline` records the current debt as accepted. Never use it to hide a
 gap you introduced. Exit status 1 on any regression.

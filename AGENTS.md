@@ -98,7 +98,8 @@ make clean            # remove every test build and output, keep the references 
    one published release. *Versioning*.
 5. **Calls**: another library's functions through its prefix (`ma.PI`), the
    library's own by their bare name, never its own prefix; the prefix stays
-   in Test sections, examples and `tests/*.dsp`. Check collisions with
+   in Test sections, examples and `tests/*.dsp`. A name that two libraries of
+   `all.lib` define is a collision: `make check-doc` compiles
    `import("all.lib"); process = _;`. *Variables and identifiers scoping*,
    *Library Import*.
 6. **Generated files are regenerated, never edited**: `doc/docs/libs/*.md`
