@@ -17,7 +17,7 @@
   "ldexp_test": "ERROR : calling foreign function 'ldexpf' is not allowed in this compilation mode",
   "lgamma_test": "ERROR : calling foreign function 'lgammaf' is not allowed in this compilation mode",
   "logb_test": "ERROR : calling foreign function 'logbf' is not allowed in this compilation mode",
-  "nextafter_test": "ERROR : calling foreign function 'nextafter' is not allowed in this compilation mode",
+  "nextafter_test": "ERROR : calling foreign function 'nextafterf' is not allowed in this compilation mode",
   "scalb_test": "ERROR : calling foreign function 'scalbnf' is not allowed in this compilation mode"
  },
  "cmajor": {
@@ -43,7 +43,7 @@
   "loop_speed_level_test": "ERROR : 'soundfile' primitive not yet supported for Cmajor",
   "loop_speed_test": "ERROR : 'soundfile' primitive not yet supported for Cmajor",
   "loop_test": "ERROR : 'soundfile' primitive not yet supported for Cmajor",
-  "nextafter_test": "ERROR : calling foreign function 'nextafter' is not allowed in this compilation mode",
+  "nextafter_test": "ERROR : calling foreign function 'nextafterf' is not allowed in this compilation mode",
   "scalb_test": "ERROR : calling foreign function 'scalbnf' is not allowed in this compilation mode",
   "sound_loop_speed_level_test": "ERROR : 'soundfile' primitive not yet supported for Cmajor",
   "sound_loop_speed_test": "ERROR : 'soundfile' primitive not yet supported for Cmajor",
@@ -74,7 +74,7 @@
   "loop_speed_level_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
   "loop_speed_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
   "loop_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
-  "nextafter_test": "ERROR : calling foreign function 'nextafter' is not allowed in this compilation mode",
+  "nextafter_test": "ERROR : calling foreign function 'nextafterf' is not allowed in this compilation mode",
   "scalb_test": "ERROR : calling foreign function 'scalbnf' is not allowed in this compilation mode",
   "sound_loop_speed_level_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
   "sound_loop_speed_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
@@ -105,7 +105,7 @@
   "loop_speed_level_test": "ERROR : Soundfile is not available in Codebox",
   "loop_speed_test": "ERROR : Soundfile is not available in Codebox",
   "loop_test": "ERROR : Soundfile is not available in Codebox",
-  "nextafter_test": "ERROR : calling foreign function 'nextafter' is not allowed in this compilation mode",
+  "nextafter_test": "ERROR : calling foreign function 'nextafterf' is not allowed in this compilation mode",
   "scalb_test": "ERROR : calling foreign function 'scalbnf' is not allowed in this compilation mode",
   "sound_loop_speed_level_test": "ERROR : Soundfile is not available in Codebox",
   "sound_loop_speed_test": "ERROR : Soundfile is not available in Codebox",
@@ -131,7 +131,7 @@
   "ldexp_test": "ERROR : calling foreign function 'ldexpf' is not allowed in this compilation mode",
   "lgamma_test": "ERROR : calling foreign function 'lgammaf' is not allowed in this compilation mode",
   "logb_test": "ERROR : calling foreign function 'logbf' is not allowed in this compilation mode",
-  "nextafter_test": "ERROR : calling foreign function 'nextafter' is not allowed in this compilation mode",
+  "nextafter_test": "ERROR : calling foreign function 'nextafterf' is not allowed in this compilation mode",
   "scalb_test": "ERROR : calling foreign function 'scalbnf' is not allowed in this compilation mode"
  },
  "java": {
@@ -153,7 +153,7 @@
   "loop_speed_level_test": "ASSERT : TypingVisitor : variable 'defaultsound' has Typed::kNoType",
   "loop_speed_test": "ASSERT : TypingVisitor : variable 'defaultsound' has Typed::kNoType",
   "loop_test": "ASSERT : TypingVisitor : variable 'defaultsound' has Typed::kNoType",
-  "nextafter_test": "ERROR : calling foreign function 'nextafter' is not allowed in this compilation mode",
+  "nextafter_test": "ERROR : calling foreign function 'nextafterf' is not allowed in this compilation mode",
   "scalb_test": "ERROR : calling foreign function 'scalbnf' is not allowed in this compilation mode",
   "sound_loop_speed_level_test": "ASSERT : TypingVisitor : variable 'defaultsound' has Typed::kNoType",
   "sound_loop_speed_test": "ASSERT : TypingVisitor : variable 'defaultsound' has Typed::kNoType",

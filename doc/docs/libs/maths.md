@@ -1247,11 +1247,13 @@ isinf_test = (os.impulse - os.impulse) : log : ma.isinf;
 ### `(ma.)nextafter`
 
 Gives the next representable floating-point value after `x` (first input)
-in the direction of `y` (second input) (the C `nextafter` function of math.h).
+in the direction of `y` (second input) (the C `nextafter` function of math.h),
+in the precision of the program: one float step in single precision, one double
+step in double precision.
 
-`nextafter` calls the C `nextafter`, a foreign function: it compiles only for the
-backends that generate C, C++, Rust or LLVM code, not for WebAssembly,
-the interpreter, Cmajor, Codebox, Julia, C# or Java.
+`nextafter` calls the C `nextafterf`, `nextafter` or `nextafterl`, a foreign
+function: it compiles only for the backends that generate C, C++, Rust or LLVM
+code, not for WebAssembly, the interpreter, Cmajor, Codebox, Julia, C# or Java.
 
 #### Usage
 
@@ -1267,7 +1269,7 @@ Where:
 #### Test
 ```
 ma = library("maths.lib");
-nextafter_test = (1.0, 2.0) : ma.nextafter;
+nextafter_test = (1.0, 2.0) : ma.nextafter : -(1.0) : /(ma.EPSILON);
 ```
 
 ----
