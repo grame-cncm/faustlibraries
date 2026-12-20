@@ -52,6 +52,8 @@ parallel: Julia compiles each program, 0.3 to 3 s, so this takes minutes and
 is not done by default. A program that does not load (an undefined name: in
 October 2026 the constant INFINITY), that throws (InexactError: the
 conversion of a NaN to an integer) or that writes a non-finite sample fails.
+A soundfile test runs on the default sound of architecture/julia (one silent
+channel): the runner loads no sound file.
 
 With --compare (`make check-backend-outputs`), the outputs of the backends
 that run (WebAssembly, Cmajor, Julia with --run-julia) are also compared with
@@ -394,6 +396,26 @@ function run_one(path)
         addHorizontalBargraph!(ui::UI, args...) = nothing
         addVerticalBargraph!(ui::UI, args...) = nothing
         addSoundfile!(ui::UI, args...) = nothing
+        # The Soundfile of architecture/julia/dsp/dsp.jl: the generated code starts with its
+        # default sound, one silent channel, which addSoundfile! (a no-op here) would replace
+        const MAX_SOUNDFILE_PARTS = 256
+        const SOUNDFILE_BUFFER_SIZE = 1024
+        const SOUNDFILE_SAMPLE_RATE = 44100
+        mutable struct Soundfile{T}
+            fBuffers::Vector{Vector{T}}
+            fLength::Vector{Int32}
+            fSR::Vector{Int32}
+            fOffset::Vector{Int32}
+            fChannels::Int32
+            fParts::Int32
+            fIsDouble::Bool
+        end
+        defaultsound(::Type{T}) where {T} =
+            Soundfile{T}([zeros(T, SOUNDFILE_BUFFER_SIZE)],
+                         fill(Int32(SOUNDFILE_BUFFER_SIZE), MAX_SOUNDFILE_PARTS),
+                         fill(Int32(SOUNDFILE_SAMPLE_RATE), MAX_SOUNDFILE_PARTS),
+                         zeros(Int32, MAX_SOUNDFILE_PARTS),
+                         Int32(1), Int32(0), T == Float64)
     end)
     try
         Base.include(m, path)

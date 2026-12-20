@@ -71,18 +71,8 @@
   "ldexp_test": "ERROR : calling foreign function 'ldexpf' is not allowed in this compilation mode",
   "lgamma_test": "ERROR : calling foreign function 'lgammaf' is not allowed in this compilation mode",
   "logb_test": "ERROR : calling foreign function 'logbf' is not allowed in this compilation mode",
-  "loop_speed_level_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
-  "loop_speed_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
-  "loop_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
   "nextafter_test": "ERROR : calling foreign function 'nextafterf' is not allowed in this compilation mode",
-  "scalb_test": "ERROR : calling foreign function 'scalbnf' is not allowed in this compilation mode",
-  "sound_loop_speed_level_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
-  "sound_loop_speed_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
-  "sound_loop_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
-  "sound_play_interp_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
-  "sound_play_rev_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
-  "sound_play_test": "ERROR : 'soundfile' primitive not yet supported for Julia",
-  "sound_test": "ERROR : 'soundfile' primitive not yet supported for Julia"
+  "scalb_test": "ERROR : calling foreign function 'scalbnf' is not allowed in this compilation mode"
  },
  "codebox": {
   "BS_test": "ERROR : accessing foreign variable 'count' is not allowed in this compilation mode",

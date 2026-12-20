@@ -546,7 +546,9 @@ at their default values, since `cmaj render` cannot press a button): a patch
 that Cmajor rejects (the error comes from `cmaj play --dry-run`, `cmaj render`
 gives none), that stops or writes a non-finite sample fails; about a minute,
 skipped with a note without `cmaj`. `--run-julia` also loads and runs the
-Julia code, as for WebAssembly (about a minute: Julia compiles each program).
+Julia code, as for WebAssembly (about a minute: Julia compiles each program);
+a `soundfile` test runs on the default sound of faust's Julia architecture,
+one silent channel, since the runner loads no sound file.
 A failure recorded by a run is only expected from a run: with `--no-run`, or
 Julia without `--run-julia`, its baseline entry is not reported as stale. These accept only the whitelisted foreign functions, so a library
 function that calls `ma.cbrt` anywhere below it fails here although it passes
