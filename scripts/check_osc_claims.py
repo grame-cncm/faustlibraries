@@ -256,11 +256,18 @@ def nl_cases(export: Path) -> tuple[list[dict], list[tuple[str, str]]]:
     return cases, skipped
 
 
+STUB = "stub.dsp"  # the program --eval evaluates in, written once in the temporary directory
+
+
+def write_stub(tmp: Path) -> None:
+    """Write the stub before the renders start: written by the first render, it was read
+    empty by a render of another thread (`undefined symbol os`), now and then."""
+    (tmp / STUB).write_text('import("stdfaust.lib");\nprocess = 0;\n')
+
+
 def render(faustprobe: str, expr: str, sr: int, tmp: Path, precision: str = "double") -> np.ndarray:
     """Output 0 of `expr`, the WINDOW seconds after SKIP."""
-    stub = tmp / "stub.dsp"
-    if not stub.is_file():
-        stub.write_text('import("stdfaust.lib");\nprocess = 0;\n')
+    stub = tmp / STUB
     skip, frames = int(round(SKIP * sr)), int(round(WINDOW * sr))
     y, r = probe.render(faustprobe, ["--eval", expr, "--sr", str(sr), "-n", str(skip + frames), "--skip", str(skip),
                                      "--in", "zero", "--quiet"], stub, tmp, precision)
@@ -491,6 +498,7 @@ def main() -> int:
         todo = [c for c in todo if c["case"] in want]
         skipped = []
     with tempfile.TemporaryDirectory(prefix="osc-claims-") as tmp, ThreadPoolExecutor(args.jobs) as pool:
+        write_stub(Path(tmp))
         results = list(pool.map(lambda c: measure(c, args.faustprobe, Path(tmp)), todo))
     by_case = {r["case"]: r for r in results}
     if args.table:
