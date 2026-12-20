@@ -43,17 +43,16 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import re
-import shutil
-import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+
+from faustcheck import baseline, metrics, probe, tools
 
 REPO = Path(__file__).resolve().parent.parent
 BASELINE = REPO / "tests" / "tuning-baseline.json"
@@ -107,30 +106,18 @@ def cases() -> list[dict]:
     return out
 
 
-def run(faustprobe: str, args: list[str], cwd: Path) -> subprocess.CompletedProcess:
-    # faustprobe also imports from its current directory, ahead of -I: run it
-    # where no library lies, so that the libraries measured are those of REPO
-    return subprocess.run([faustprobe, "--double", "-I", str(REPO), *args],
-                          capture_output=True, text=True, timeout=600, cwd=cwd)
-
-
 def controls(faustprobe: str, dsp: Path) -> dict:
     """The freq slider (path, min, max), the gate button and the vibrato gain sliders of a program."""
-    r = run(faustprobe, ["--list-params", str(dsp)], dsp.parent)
-    if r.returncode != 0:
-        raise RuntimeError(r.stderr.strip())
     found = {"vibrato": []}
-    for line in r.stdout.splitlines()[1:]:
-        f = line.split()
-        if len(f) < 6:
-            continue
-        leaf = f[0].rsplit("/", 1)[-1]
-        if leaf == "freq" and f[1] == "slider":
-            found["freq"] = (f[0], float(f[3]), float(f[4]))
-        elif leaf == "gate" and f[1] == "button":
-            found["gate"] = f[0]
-        elif re.fullmatch(r"vibrato_?gain", leaf, re.I) and f[1] == "slider":
-            found["vibrato"].append((f[0], float(f[3])))
+    for c in probe.list_params(faustprobe, dsp):
+        path, kind = c["path"], c["kind"]
+        leaf = path.rsplit("/", 1)[-1]
+        if leaf == "freq" and kind == "slider":
+            found["freq"] = (path, float(c["min"]), float(c["max"]))
+        elif leaf == "gate" and kind == "button":
+            found["gate"] = path
+        elif re.fullmatch(r"vibrato_?gain", leaf, re.I) and kind == "slider":
+            found["vibrato"].append((path, float(c["min"])))
     return found
 
 
@@ -140,12 +127,11 @@ def fundamental(y: np.ndarray, sr: int, note: float) -> float | None:
     n = 8 * len(x)
     mag = np.abs(np.fft.rfft(x * np.hanning(len(x)), n))
     hz = np.arange(len(mag)) * sr / n
-    band = np.flatnonzero((hz > note / BAND) & (hz < note * BAND))
-    k = band[np.argmax(mag[band])]
-    if k in (band[0], band[-1]):
+    peak = metrics.band_peak(mag, hz, note / BAND, note * BAND)
+    if peak is None:
         return None
-    a, b, c = np.log(mag[k - 1:k + 2] + 1e-300)
-    return (k + 0.5 * (a - c) / (a - 2 * b + c)) * sr / n
+    k, offset = peak
+    return (k + offset) * sr / n
 
 
 def measure(case: dict, faustprobe: str, tmp: Path) -> dict:
@@ -172,22 +158,20 @@ def measure(case: dict, faustprobe: str, tmp: Path) -> dict:
     for sr in SRS:
         frames = int(round((case["skip"] + WINDOW) * sr))
         for note in res["notes"]:
-            out = tmp / f"{stem}_{sr}_{note:g}.npy"
-            r = run(faustprobe, ["--sr", str(sr), "-n", str(frames), "--in", "zero", "--quiet",
-                                 "--set", f"{path}={note}", *sets, "--out", str(out), str(dsp)], tmp)
+            y, r = probe.render(faustprobe, ["--sr", str(sr), "-n", str(frames), "--in", "zero", "--quiet",
+                                             "--set", f"{path}={note}", *sets], dsp, tmp)
             key = f"{sr}/{note:g}"
-            if not out.is_file():
+            if y is None:
                 res["error"] = r.stderr.strip()[:400]
                 return res
-            y = np.load(out)[:, 0][int(round(case["skip"] * sr)):]
-            out.unlink()
+            y = y[:, 0][int(round(case["skip"] * sr)):]
             if not np.all(np.isfinite(y)):
                 res["pitch"][key] = "nonfinite"
-            elif np.sqrt(np.mean(y ** 2)) < SILENT_RMS:
+            elif metrics.rms(y) < SILENT_RMS:
                 res["pitch"][key] = "silent"
             else:
                 f0 = fundamental(y, sr, note)
-                res["pitch"][key] = None if f0 is None else round(1200 * math.log2(f0 / note), 3)
+                res["pitch"][key] = None if f0 is None else round(metrics.cents(f0, note), 3)
     return res
 
 
@@ -223,13 +207,6 @@ def deviations(r: dict) -> list[tuple[str, str]]:
     return out
 
 
-def find_faustprobe(given: str | None) -> str | None:
-    for cand in (given, os.environ.get("FAUSTPROBE"), shutil.which("faustprobe")):
-        if cand and Path(cand).expanduser().is_file():
-            return str(Path(cand).expanduser())
-    return None
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--faustprobe", help="faustprobe binary (default: $FAUSTPROBE, then PATH)")
@@ -242,13 +219,10 @@ def main() -> int:
     args = ap.parse_args()
     if args.write_baseline and args.only:
         ap.error("--write-baseline needs a run over all cases")
-    args.faustprobe = find_faustprobe(args.faustprobe)
+    args.faustprobe = tools.require_faustprobe(args.faustprobe, "check_tuning")
     if not args.faustprobe:
-        print("check_tuning: faustprobe not found (--faustprobe, $FAUSTPROBE or PATH); "
-              "build it in faust-rs: cargo build --release -p cranelift-ffi --bin faustprobe",
-              file=sys.stderr)
         return 2
-    accepted = json.loads(args.baseline.read_text()).get("accepted", {}) if args.baseline.is_file() else {}
+    accepted = baseline.accepted(args.baseline)
 
     todo = cases()
     if args.only:
@@ -261,34 +235,18 @@ def main() -> int:
 
     failures, found = 0, {}
     for r in results:
-        for key, msg in deviations(r):
-            found.setdefault(r["case"], {})[key] = msg
-            reason = accepted.get(r["case"], {}).get(key)
-            if reason:
-                print(f"[accepted] {r['case']} {key}: {msg} -- {reason}")
-            else:
-                failures += 1
-                print(f"[fail] {r['case']} {key}: {msg}")
+        failures += baseline.judge(r["case"], deviations(r), accepted, found)
     for r in results:
         if "skipped" in r:
             print(f"[skipped] {r['case']}: {r['skipped']}")
-    stale = [f"{c}: {k}" for c, keys in accepted.items() for k in keys if k not in found.get(c, {})]
-    if args.only:  # a partial run cannot tell what is stale
-        stale = [line for line in stale if line.split(":")[0] in args.only]
     if args.json:
         args.json.write_text(json.dumps(results, indent=1))
     if args.write_baseline:
-        new = {c: {k: accepted.get(c, {}).get(k) or f"TODO: why is this accepted? ({msg})"
-                   for k, msg in sorted(keys.items())} for c, keys in sorted(found.items())}
-        args.baseline.write_text(json.dumps(
-            {"comment": "Accepted pitch deviations of the physmodels.lib instruments, see "
-                        "scripts/check_tuning.py; each entry gives the reason.",
-             "accepted": new}, indent=1) + "\n")
-        print(f"[baseline] written to {os.path.relpath(args.baseline, REPO)}")
-    elif stale:
-        print(f"\nBaseline entries no longer needed (remove them from {os.path.relpath(args.baseline, REPO)}):")
-        for line in sorted(stale):
-            print("  " + line)
+        baseline.write(args.baseline, "Accepted pitch deviations of the physmodels.lib instruments, see "
+                                      "scripts/check_tuning.py; each entry gives the reason.",
+                       baseline.merge(found, accepted))
+    else:
+        baseline.print_stale(baseline.stale(accepted, found, args.only), args.baseline)
     renders = sum(len(r["pitch"]) for r in results)
     print(f"\ncheck_tuning: {len(results)} cases, {renders} renders; "
           + ("OK." if not failures or args.write_baseline else f"FAILED ({failures} deviation(s) not in the baseline)."))

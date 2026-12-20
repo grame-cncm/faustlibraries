@@ -19,6 +19,7 @@ or later.
 | [`extract_tests.sh`](#extract_testssh) | lists the `*_test` definitions of test files | `make reference`, `check`, `bench` |
 | [`floatdiff.py`](#floatdiffpy) | compares a test output with its reference, within a tolerance | `make check` |
 | [`code_hash.py`](#code_hashpy) | hashes the C++ code of a test, comments and metadata left out: a stale test whose code did not change is not run again | `make check`, `make check-sanitize` |
+| [`faustcheck/`](#faustcheck) | the Python package the check scripts share: baselines, runner, test list, AOT build, faustprobe, measurements | the scripts below |
 | [`check_precision.py`](#check_precisionpy) | renders every test in float and double at 44.1 to 192 kHz | `make check-precision` |
 | [`check_extremes.py`](#check_extremespy) | renders every test with its sliders at their extremes, all and one by one | `make check-extremes` |
 | [`check_jumps.py`](#check_jumpspy) | renders every test with its sliders jumping between their bounds during the run, all and one by one | `make check-jumps` |
@@ -72,7 +73,8 @@ are run by `doc/Makefile`.
 - `check_filter_claims.py`: `faustprobe`, the offline probe of `faust-rs`
   (`cargo build --release -p cranelift-ffi --bin faustprobe`), and the export
   with measured io (`make doc-index-split`, which the make target runs first);
-- `check_tuning.py`: `faustprobe` and `numpy`;
+- `check_tuning.py`: `faustprobe` (with `--list-params --format json`, December
+  2026) and `numpy`;
 - `check_identical.py`: `faust`, and `faust-rs` with `--rs`; a C++ compiler and
   `numpy` with `--outputs` only;
 - `check_osc_claims.py`: `faustprobe`, `numpy` and the export with measured
@@ -157,6 +159,30 @@ tolerance, length, rate) newer than the output. An output without `.d` file
 goes through the hash too; an output without hash, older than this rule or
 from a failed run, is run. `make reference` does not use it: a reference is
 built only when it is missing, so nothing could be skipped.
+
+### `faustcheck/`
+
+The code the check scripts share, as a package next to them (they import it
+from `scripts/`; pure Python and `numpy`). Each script keeps what decides:
+what it renders or measures, its keys, its tolerances and their reasons. The
+package has what would otherwise be copied from one script to the next:
+
+| Module | Contents | Used by |
+|---|---|---|
+| `baseline` | the format of `tests/*-baseline.json` (`{"comment", "accepted": {case: {key: reason}}}`, plus what a script stores next to it, such as the `levels` of `check_osc_claims.py`) and its rule: a deviation not accepted fails, an entry no longer needed is listed, `--write-baseline` keeps the reasons already written and marks the new ones `TODO` | the six scripts below |
+| `runner` | the options, the thread pool, the verdict loop, the `--json` report and the exit status of the scripts that check every test of `tests/*.dsp`, each giving only its `check_test` | `check_extremes.py`, `check_jumps.py`, `check_reinit.py` |
+| `specs` | the `*_test` definitions of the tracked `tests/*.dsp`, the `-k` filter; the symbols of the split export and the values their Test section gives | the same, `check_precision.py`, the claims scripts |
+| `build` | the AOT build of a test with `arch/precision_arch.cpp`, stamped with its commands and compiler versions, its renders and its list of controls | `check_precision.py` (which re-exports it to `check_sr.py`, `check_long.py`, `check_weak.py`, `check_backends.py`, `check_identical.py`), `check_extremes.py`, `check_jumps.py`, `check_reinit.py` |
+| `tools` | finding faustprobe: `--faustprobe`, `$FAUSTPROBE`, then `PATH` | the claims scripts |
+| `probe` | faustprobe run from a directory without libraries, with `-I` the checkout (it imports from its current directory first); its JSON, `schema_version` checked; its `.npy` renders; its `--freqresp` table | the claims scripts |
+| `metrics` | the spectral peak of a band interpolated on the log magnitude, cents, RMS, the alias ratio (Blackman-Harris) | `check_tuning.py`, `check_osc_claims.py` |
+
+A change in the package is a change in every script that uses it: it must
+keep their verdicts. The way the package was extracted, in December 2026, is
+the way to check it: record the output and the `--json` report of each
+`make` target before the change, run them again after, and compare. The
+package is meant to move to a repository of its own once a second project,
+such as a port of a library to Faust, uses it.
 
 ### `check_precision.py`
 

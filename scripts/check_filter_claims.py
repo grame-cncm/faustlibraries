@@ -46,12 +46,12 @@ import json
 import math
 import os
 import re
-import shutil
-import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from faustcheck import baseline, probe, specs, tools
 
 REPO = Path(__file__).resolve().parent.parent
 BASELINE = REPO / "tests" / "filter-claims-baseline.json"
@@ -72,10 +72,7 @@ NUMBER = re.compile(r"^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$")
 
 
 def load_symbols(export: Path) -> list[dict]:
-    out = []
-    for mod in MODULES:
-        out += json.loads((export / "modules" / f"{mod}.json").read_text())["symbols"]
-    return out
+    return [sym for mod in MODULES for sym in specs.export_symbols(export, mod)]
 
 
 def freq_params(sym: dict) -> list[str]:
@@ -120,8 +117,7 @@ def build_program(sym: dict) -> tuple[str | None, str]:
     if call is None:
         return None, "no name(args) call in the Usage"
     text, args = call
-    io = sym.get("io") or {}
-    values = {**(io.get("assumedValues") or {}), **(io.get("parameterValues") or {})}
+    values = specs.test_values(sym)
     valued = []
     for a in args:
         if a not in values:
@@ -135,29 +131,11 @@ def build_program(sym: dict) -> tuple[str | None, str]:
     return f'import("stdfaust.lib");\nprocess = {call_text};\n', call_text
 
 
-def probe(faustprobe: str, dsp: Path, sr: int, grid: str, frames: int) -> dict:
-    """Run --freqresp; rows of (hz, [mag_db per output]) or an error."""
-    cmd = [faustprobe, str(dsp), "-I", str(REPO), "--double", "--sr", str(sr),
-           "-n", str(frames), "--freqresp", grid]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        first = (res.stderr.strip() or res.stdout.strip()).split("\n")
-        why = " / ".join(line.strip() for line in first[:2])
-        return {"error": why}
-    rows, ringing = [], "still ringing" in res.stdout
-    for line in res.stdout.split("\n"):
-        if not line or line.startswith("#") or line.startswith("hz"):
-            continue
-        cols = [float(c) for c in line.split(",")]
-        rows.append((cols[0], cols[1::2]))  # hz, mag_db_out0, phase_out0, mag_db_out1...
-    return {"rows": rows, "ringing": ringing}
-
-
 def probe_settled(faustprobe: str, dsp: Path, sr: int, grid: str) -> dict:
-    """probe() with more frames while the response is still ringing."""
+    """probe.freqresp() with more frames while the response is still ringing."""
     frames = 1 << 17 if sr < 60000 else 1 << 18
     while True:
-        r = probe(faustprobe, dsp, sr, grid, frames)
+        r = probe.freqresp(faustprobe, dsp, sr, grid, frames)
         if "error" in r or not r["ringing"] or frames >= 1 << 22:
             r["frames"] = frames
             return r
@@ -184,14 +162,6 @@ def classify(sym: dict) -> set[str]:
 def doc_text(sym: dict) -> str:
     params = " ".join(f"{p['name']}: {p.get('description', '')}" for p in sym.get("params", []))
     return f"{sym.get('summary', '')} {params} {' '.join(map(str, sym.get('notes', [])))}"
-
-
-def interp(rows, hz: float, out: int) -> float:
-    for (f0, m0), (f1, m1) in zip(rows, rows[1:]):
-        if f0 <= hz <= f1:
-            t = (math.log(hz) - math.log(f0)) / (math.log(f1) - math.log(f0))
-            return m0[out] + t * (m1[out] - m0[out])
-    return float("nan")
 
 
 def measure(sym: dict, faustprobe: str, workdir: Path) -> dict:
@@ -233,8 +203,7 @@ def measure(sym: dict, faustprobe: str, workdir: Path) -> dict:
     res["still_ringing"] = any(c["ringing"] for c in curves.values())
 
     # 2. Claims, at CLAIM_SR: DC, near Nyquist, nominal frequency, extremum
-    io = sym.get("io") or {}
-    values = {**(io.get("assumedValues") or {}), **(io.get("parameterValues") or {})}
+    values = specs.test_values(sym)
     nom = nominal_frequency(sym, values, CLAIM_SR)
     fine = probe_settled(faustprobe, dsp, CLAIM_SR, f"241:5:{0.49 * CLAIM_SR}")
     if "error" in fine:
@@ -298,13 +267,6 @@ def deviations(r: dict) -> list[tuple[str, str]]:
     return out + r.get("flags", [])
 
 
-def find_faustprobe(given: str | None) -> str | None:
-    for cand in (given, os.environ.get("FAUSTPROBE"), shutil.which("faustprobe")):
-        if cand and Path(cand).expanduser().is_file():
-            return str(Path(cand).expanduser())
-    return None
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--export", type=Path, default=REPO / "tests" / "faust-doc",
@@ -319,16 +281,13 @@ def main() -> int:
     args = ap.parse_args()
     if args.write_baseline and args.only:
         ap.error("--write-baseline needs a run over all symbols")
-    args.faustprobe = find_faustprobe(args.faustprobe)
+    args.faustprobe = tools.require_faustprobe(args.faustprobe, "check_filter_claims")
     if not args.faustprobe:
-        print("check_filter_claims: faustprobe not found (--faustprobe, $FAUSTPROBE or PATH); "
-              "build it in faust-rs: cargo build --release -p cranelift-ffi --bin faustprobe",
-              file=sys.stderr)
         return 2
     if not (args.export / "index.json").is_file():
         print(f"check_filter_claims: no export in {args.export}; run make doc-index-split", file=sys.stderr)
         return 2
-    accepted = json.loads(args.baseline.read_text()).get("accepted", {}) if args.baseline.is_file() else {}
+    accepted = baseline.accepted(args.baseline)
 
     syms = [s for s in load_symbols(args.export)
             if freq_params(s) and ((s.get("io") or {}).get("inSignals") or 0) >= 1]
@@ -340,34 +299,18 @@ def main() -> int:
     measured = [r for r in results if "skipped" not in r]
     failures, found = 0, {}
     for r in measured:
-        for key, msg in deviations(r):
-            found.setdefault(r["symbol"], {})[key] = msg
-            reason = accepted.get(r["symbol"], {}).get(key)
-            if reason:
-                print(f"[accepted] {r['symbol']} {key}: {msg} -- {reason}")
-            else:
-                failures += 1
-                print(f"[fail] {r['symbol']} {key}: {msg}   ({r['call']})")
+        failures += baseline.judge(r["symbol"], deviations(r), accepted, found, f"   ({r['call']})")
     for r in results:
         if "skipped" in r:
             print(f"[skipped] {r['symbol']}: {r['skipped'][:120]}")
-    stale = [f"{s}: {k}" for s, keys in accepted.items() for k in keys if k not in found.get(s, {})]
-    if args.only:  # a partial run cannot tell what is stale
-        stale = [line for line in stale if line.split(":")[0] in args.only]
     if args.json:
         args.json.write_text(json.dumps(results, indent=1))
     if args.write_baseline:
-        new = {s: {k: accepted.get(s, {}).get(k) or f"TODO: why is this accepted? ({msg})"
-                   for k, msg in sorted(keys.items())} for s, keys in sorted(found.items())}
-        args.baseline.write_text(json.dumps(
-            {"comment": "Accepted deviations of the filters from their documentation, see "
-                        "scripts/check_filter_claims.py; each entry gives the reason.",
-             "accepted": new}, indent=1) + "\n")
-        print(f"[baseline] written to {os.path.relpath(args.baseline, REPO)}")
-    elif stale:
-        print(f"\nBaseline entries no longer needed (remove them from {os.path.relpath(args.baseline, REPO)}):")
-        for line in sorted(stale):
-            print("  " + line)
+        baseline.write(args.baseline, "Accepted deviations of the filters from their documentation, see "
+                                      "scripts/check_filter_claims.py; each entry gives the reason.",
+                       baseline.merge(found, accepted))
+    else:
+        baseline.print_stale(baseline.stale(accepted, found, args.only), args.baseline)
     print(f"\ncheck_filter_claims: {len(results)} candidates, {len(measured)} measured, "
           f"{len(results) - len(measured)} skipped; "
           + ("OK." if not failures or args.write_baseline else f"FAILED ({failures} deviation(s) not in the baseline)."))

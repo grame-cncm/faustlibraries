@@ -51,9 +51,9 @@ other compilations:
 - --faust-options and --cxx-options set the flags of one run, for instance
   --faust-options=-vec or --cxx-options="-O3 -ffast-math" (with "=", since the
   value starts with a dash);
-- --matrix runs several named configurations in turn (see CONFIGS below,
-  --matrix all for every one), each against the same baseline, and fails if
-  any of them fails.
+- --matrix runs several named configurations in turn (see CONFIGS in
+  faustcheck/build.py, --matrix all for every one), each against the same
+  baseline, and fails if any of them fails.
 
 Each configuration builds in its own subdirectory of the build directory
 (the default one directly in it), and a build is also redone when its
@@ -62,126 +62,23 @@ compiler command, or the version of faust or of the C++ compiler, changes.
 
 import argparse
 import concurrent.futures as cf
-import functools
-import glob
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 import time
 
 import numpy as np
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ARCH = os.path.join(ROOT, "arch", "precision_arch.cpp")
+from faustcheck import ROOT
+# The build and the test list are shared with the other checks; they stay
+# reachable as check_precision.X for the scripts that import this one.
+from faustcheck.build import (ARCH, CONFIGS, DEFAULT_CXX_OPTIONS, Config,  # noqa: F401
+                              build, compiler_version, config_dir, newest_source, render)
+from faustcheck.specs import TEST_RE, default_dsp_files, test_specs  # noqa: F401
+
 DEFAULT_RATES = [44100, 48000, 88200, 96000, 176400, 192000]
-DEFAULT_CXX_OPTIONS = "-O2"
-# Named compilations for --matrix: (Faust options, C++ options).
-CONFIGS = {
-    "default": ("", DEFAULT_CXX_OPTIONS),
-    "fast-math": ("", "-O3 -ffast-math"),
-    "vec": ("-vec", DEFAULT_CXX_OPTIONS),
-    "ocpp": ("-lang ocpp", DEFAULT_CXX_OPTIONS),
-}
-TEST_RE = re.compile(r"^\s*([A-Za-z0-9_]+_test)\s*=", re.M)
-
-
-def test_specs(dsp_files):
-    specs = []
-    for path in dsp_files:
-        with open(path) as f:
-            for name in TEST_RE.findall(f.read()):
-                specs.append((path, name))
-    return specs
-
-
-def default_dsp_files():
-    try:
-        out = subprocess.run(["git", "ls-files", "tests/*.dsp"], cwd=ROOT,
-                             capture_output=True, text=True, check=True).stdout
-        files = [os.path.join(ROOT, p) for p in out.split() if p.count("/") == 1]
-    except (OSError, subprocess.CalledProcessError):
-        files = glob.glob(os.path.join(ROOT, "tests", "*.dsp"))
-    return sorted(files)
-
-
-def newest_source(dsp):
-    libs = glob.glob(os.path.join(ROOT, "*.lib")) + glob.glob(os.path.join(ROOT, "dx7", "*.lib"))
-    return max(os.path.getmtime(p) for p in libs + [dsp, ARCH])
-
-
-class Config:
-    """One way of compiling the tests: its Faust and C++ options, its build dir."""
-
-    def __init__(self, name, faust_options, cxx_options, build_dir):
-        self.name = name
-        self.faust_options = shlex.split(faust_options)
-        self.cxx_options = shlex.split(cxx_options)
-        self.build_dir = build_dir
-
-    def describe(self):
-        return (f"faust {' '.join(self.faust_options) or '(no option)'}, "
-                f"c++ {' '.join(self.cxx_options)}")
-
-
-@functools.lru_cache(maxsize=None)
-def compiler_version(compiler):
-    """The first line of `compiler --version`, part of a build's stamp."""
-    try:
-        r = subprocess.run([compiler, "--version"], capture_output=True, text=True)
-        return (r.stdout.strip().splitlines() or [""])[0]
-    except OSError:
-        return ""
-
-
-def build(dsp, name, precision, cfg, args):
-    exe = os.path.join(cfg.build_dir, f"{name}.{precision}")
-    cpp = exe + ".cpp"
-    faust_cmd = [args.faust, *cfg.faust_options, f"-{precision}", "-t", "0", "-I", ROOT,
-                 "-I", os.path.join(ROOT, "dx7"), "-a", ARCH, "-pn", name, dsp, "-o", cpp]
-    cxx_cmd = [args.cxx, *cfg.cxx_options, "-std=c++17", cpp, "-o", exe]
-    # The commands and the compiler versions are stored next to the build: a
-    # build made with other options, or by another faust or C++ compiler, is
-    # redone, not silently reused.
-    stamp = exe + ".cmd"
-    stamp_text = json.dumps([faust_cmd, cxx_cmd,
-                             compiler_version(args.faust), compiler_version(args.cxx)])
-    if (os.path.exists(exe) and os.path.getmtime(exe) >= newest_source(dsp)
-            and os.path.exists(stamp) and open(stamp).read() == stamp_text):
-        return exe, None
-    # faust looks for libraries in the current directory before the -I ones:
-    # compile from ROOT so that the libraries under test are the ones used.
-    r = subprocess.run(faust_cmd, capture_output=True, text=True, cwd=ROOT)
-    if r.returncode != 0:
-        return None, "faust: " + (r.stderr.strip().splitlines() or ["?"])[-1]
-    r = subprocess.run(cxx_cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        return None, "c++: " + (r.stderr.strip().splitlines() or ["?"])[0]
-    with open(stamp, "w") as f:
-        f.write(stamp_text)
-    return exe, None
-
-
-def config_dir(faust_options, cxx_options):
-    """Build subdirectory of a non-default compilation, named after its options."""
-    slug = re.sub(r"[^A-Za-z0-9.+-]+", "_", f"{faust_options} {cxx_options}".strip())
-    return "cfg_" + slug.strip("_")
-
-
-def render(exe, sr, frames, path, controls=None):
-    """Render FRAMES at SR into PATH and read it back; CONTROLS is the
-    harness's optional slider setting (min, max, min:I, max:I)."""
-    r = subprocess.run([exe, str(frames), str(sr), path] + ([controls] if controls else []),
-                       capture_output=True, text=True, timeout=600)
-    if r.returncode != 0:
-        raise RuntimeError(f"{os.path.basename(exe)} exited with {r.returncode} at {sr} Hz")
-    with open(path, "rb") as f:
-        channels = int(np.frombuffer(f.read(4), dtype=np.int32)[0])
-        data = np.frombuffer(f.read(), dtype=np.float64)
-    os.remove(path)
-    return data.reshape(-1, channels) if channels else np.zeros((frames, 0))
 
 
 def measure(s, d, sr):

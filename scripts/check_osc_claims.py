@@ -87,15 +87,16 @@ import json
 import math
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
-import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+
+from faustcheck import baseline, metrics, probe, specs, tools
+from faustcheck.metrics import alias_db
 
 REPO = Path(__file__).resolve().parent.parent
 BASELINE = REPO / "tests" / "osc-claims-baseline.json"
@@ -185,7 +186,7 @@ def family(name: str) -> str | None:
 
 
 def load(export: Path, module: str) -> list[dict]:
-    return json.loads((export / "modules" / f"{module}.json").read_text())["symbols"]
+    return specs.export_symbols(export, module)
 
 
 def osc_cases(export: Path) -> tuple[list[dict], list[tuple[str, str]]]:
@@ -204,7 +205,7 @@ def osc_cases(export: Path) -> tuple[list[dict], list[tuple[str, str]]]:
         if not any(a in FREQ_ARGS for a in args):
             skipped.append((name, "no frequency parameter"))
             continue
-        values = {**(io.get("assumedValues") or {}), **(io.get("parameterValues") or {})}
+        values = specs.test_values(sym)
         valued, why = [], None
         for a in args:
             if a == "freq":
@@ -255,59 +256,25 @@ def nl_cases(export: Path) -> tuple[list[dict], list[tuple[str, str]]]:
     return cases, skipped
 
 
-def run(faustprobe: str, args: list[str], cwd: Path, precision: str = "double") -> subprocess.CompletedProcess:
-    # faustprobe also imports from its current directory, ahead of -I: run it
-    # where no library lies, so that the libraries measured are those of REPO
-    return subprocess.run([faustprobe, f"--{precision}", "-I", str(REPO), *args],
-                          capture_output=True, text=True, timeout=600, cwd=cwd)
-
-
 def render(faustprobe: str, expr: str, sr: int, tmp: Path, precision: str = "double") -> np.ndarray:
     """Output 0 of `expr`, the WINDOW seconds after SKIP."""
     stub = tmp / "stub.dsp"
     if not stub.is_file():
         stub.write_text('import("stdfaust.lib");\nprocess = 0;\n')
-    out = tmp / f"{uuid.uuid4().hex}.npy"
     skip, frames = int(round(SKIP * sr)), int(round(WINDOW * sr))
-    r = run(faustprobe, ["--eval", expr, "--sr", str(sr), "-n", str(skip + frames), "--skip", str(skip),
-                         "--in", "zero", "--quiet", "--out", str(out), str(stub)], tmp, precision)
-    if not out.is_file():
+    y, r = probe.render(faustprobe, ["--eval", expr, "--sr", str(sr), "-n", str(skip + frames), "--skip", str(skip),
+                                     "--in", "zero", "--quiet"], stub, tmp, precision)
+    if y is None:
         raise RuntimeError((r.stderr.strip() or r.stdout.strip())[:400])
-    y = np.load(out)[:, 0].astype(np.float64)
-    out.unlink()
-    return y
+    return y[:, 0].astype(np.float64)
 
 
 def fundamental(mag: np.ndarray, hz: np.ndarray, note: float) -> float | None:
-    band = np.flatnonzero((hz > note / BAND) & (hz < note * BAND))
-    k = band[np.argmax(mag[band])]
-    if k in (band[0], band[-1]):
+    peak = metrics.band_peak(mag, hz, note / BAND, note * BAND)
+    if peak is None:
         return None
-    a, b, c = np.log(mag[k - 1:k + 2] + 1e-300)
-    return hz[k] + 0.5 * (a - c) / (a - 2 * b + c) * (hz[1] - hz[0])
-
-
-def blackman_harris(n: int) -> np.ndarray:
-    """4-term Blackman-Harris window: sidelobes at -92 dB, main lobe 4 bins wide each side."""
-    t = 2 * np.pi * np.arange(n) / (n - 1)
-    return 0.35875 - 0.48829 * np.cos(t) + 0.14128 * np.cos(2 * t) - 0.01168 * np.cos(3 * t)
-
-
-def alias_db(y: np.ndarray, sr: int, f0: float) -> float:
-    """Energy outside the harmonics of f0 against the energy in them (dB), above 20 Hz.
-
-    A Hann window would leak -55 dB of a pure sine past the mask, more than the
-    best antialiased functions alias: Blackman-Harris, masked 8 bins each side."""
-    x = y - y.mean()
-    n = len(x)
-    p = np.abs(np.fft.rfft(x * blackman_harris(n))) ** 2
-    hz = np.fft.rfftfreq(n, 1 / sr)
-    harm = np.zeros(len(p), bool)
-    for k in range(1, int(sr / 2 / f0) + 1):
-        harm |= np.abs(hz - k * f0) < 8 * sr / n
-    above = hz > 20
-    inside = p[above & harm].sum()
-    return 10 * math.log10(max(p[above & ~harm].sum(), 1e-300) / max(inside, 1e-300))
+    k, offset = peak
+    return hz[k] + offset * (hz[1] - hz[0])
 
 
 def analyse(y: np.ndarray, sr: int, note: float, exact: bool = False) -> dict | str:
@@ -316,7 +283,7 @@ def analyse(y: np.ndarray, sr: int, note: float, exact: bool = False) -> dict | 
     cos(8 sin) has only even harmonics)."""
     if not np.all(np.isfinite(y)):
         return "nonfinite"
-    if np.sqrt(np.mean(y ** 2)) < SILENT_RMS:
+    if metrics.rms(y) < SILENT_RMS:
         return "silent"
     periods = int(len(y) * note / sr)
     whole = int(round(periods * sr / note)) if periods else len(y)
@@ -326,7 +293,7 @@ def analyse(y: np.ndarray, sr: int, note: float, exact: bool = False) -> dict | 
     mag = np.abs(np.fft.rfft(x, pad))
     hz = np.arange(len(mag)) * sr / pad
     f0 = fundamental(mag, hz, note)
-    res["cents"] = None if f0 is None else round(1200 * math.log2(f0 / note), 3)
+    res["cents"] = None if f0 is None else round(metrics.cents(f0, note), 3)
     f = note if exact or f0 is None else f0
     harm = []
     for k in range(1, int(HARM_MAX_HZ / f) + 1):
@@ -470,13 +437,6 @@ def deviations(r: dict, levels: dict, results: dict) -> list[tuple[str, str]]:
     return out
 
 
-def find_faustprobe(given: str | None) -> str | None:
-    for cand in (given, os.environ.get("FAUSTPROBE"), shutil.which("faustprobe")):
-        if cand and Path(cand).expanduser().is_file():
-            return str(Path(cand).expanduser())
-    return None
-
-
 def table(results: list[dict]) -> None:
     print(f"{'case':26s} {'alias 44.1k':>11s} {'96k':>7s} {'naive':>7s} "
           f"{'worst cents':>11s} {'mean@220':>9s} {'peak@220':>9s}  orders")
@@ -510,16 +470,13 @@ def main() -> int:
     args = ap.parse_args()
     if args.write_baseline and args.only:
         ap.error("--write-baseline needs a run over all cases")
-    args.faustprobe = find_faustprobe(args.faustprobe)
+    args.faustprobe = tools.require_faustprobe(args.faustprobe, "check_osc_claims")
     if not args.faustprobe:
-        print("check_osc_claims: faustprobe not found (--faustprobe, $FAUSTPROBE or PATH); "
-              "build it in faust-rs: cargo build --release -p cranelift-ffi --bin faustprobe",
-              file=sys.stderr)
         return 2
     if not (args.export / "modules" / "oscillators.json").is_file():
         print(f"check_osc_claims: no export in {args.export} (make doc-index-split)", file=sys.stderr)
         return 2
-    base = json.loads(args.baseline.read_text()) if args.baseline.is_file() else {}
+    base = baseline.load(args.baseline)
     accepted, levels = base.get("accepted", {}), base.get("levels", {})
 
     oc, osk = osc_cases(args.export)
@@ -544,14 +501,7 @@ def main() -> int:
     for r in results:
         if args.only and r["case"] not in args.only:
             continue
-        for key, msg in deviations(r, levels, by_case):
-            found.setdefault(r["case"], {})[key] = msg
-            reason = accepted.get(r["case"], {}).get(key)
-            if reason:
-                print(f"[accepted] {r['case']} {key}: {msg} -- {reason}")
-            else:
-                failures += 1
-                print(f"[fail] {r['case']} {key}: {msg}")
+        failures += baseline.judge(r["case"], deviations(r, levels, by_case), accepted, found)
         for sr, v in alias_levels(r).items():
             old = levels.get(r["case"], {}).get(sr)
             if old is None:
@@ -560,26 +510,17 @@ def main() -> int:
                 improved.append(f"{r['case']}: {v:.1f} dB at {int(sr) / 1000:g} kHz, {old:.1f} dB recorded")
     for name, why in skipped:
         print(f"[skipped] {name}: {why}")
-    stale = [f"{c}: {k}" for c, keys in accepted.items() for k in keys if k not in found.get(c, {})]
-    if args.only:  # a partial run cannot tell what is stale
-        stale = [line for line in stale if line.split(":")[0] in args.only]
     if args.json:
         args.json.write_text(json.dumps(results, indent=1))
     if args.write_baseline:
-        new = {c: {k: accepted.get(c, {}).get(k) or f"TODO: why is this accepted? ({msg})"
-                   for k, msg in sorted(keys.items())} for c, keys in sorted(found.items())}
         lv = {r["case"]: alias_levels(r) for r in results if alias_levels(r)}
-        args.baseline.write_text(json.dumps(
-            {"comment": "Accepted deviations of the oscillators of oscillators.lib and the antialiased "
-                        "functions of aanl.lib, see scripts/check_osc_claims.py; each entry gives the "
-                        "reason. `levels`: the aliasing measured, in dB at 44.1 and 96 kHz.",
-             "accepted": new, "levels": dict(sorted(lv.items()))}, indent=1) + "\n")
-        print(f"[baseline] written to {os.path.relpath(args.baseline, REPO)}")
+        baseline.write(args.baseline,
+                       "Accepted deviations of the oscillators of oscillators.lib and the antialiased "
+                       "functions of aanl.lib, see scripts/check_osc_claims.py; each entry gives the "
+                       "reason. `levels`: the aliasing measured, in dB at 44.1 and 96 kHz.",
+                       baseline.merge(found, accepted), levels=dict(sorted(lv.items())))
     else:
-        if stale:
-            print(f"\nBaseline entries no longer needed (remove them from {os.path.relpath(args.baseline, REPO)}):")
-            for line in sorted(stale):
-                print("  " + line)
+        baseline.print_stale(baseline.stale(accepted, found, args.only), args.baseline)
         if improved:
             print(f"\nAliasing levels to record (--write-baseline, after checking the change is deliberate):")
             for line in sorted(improved):
