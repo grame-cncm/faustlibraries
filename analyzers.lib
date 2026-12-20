@@ -36,7 +36,7 @@ os = library("oscillators.lib");
 an = library("analyzers.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Analyzer Library";
-declare version "1.7.1";
+declare version "1.7.2";
 
 /************************************************************************
 FAUST library file, jos section
@@ -1436,15 +1436,19 @@ window_kaiser(beta, x) = besselI0(beta * sqrt(max(0.0, 1.0 - z*z))) / besselI0(b
                          * ((x >= 0.0) & (x <= 1.0))
 with {
     z = 2.0*x - 1.0;
-    // I0(v) = sum_k ((v/2)^k / k!)^2 for k = 0..40, in Horner form:
-    // 1 + q/1^2 (1 + q/2^2 (1 + ... (1 + q/40^2))) with q = (v/2)^2. No
-    // intermediate value exceeds I0(v), where the power-over-factorial form
-    // overflowed single precision ((v/2)^80 and 40!^2 = 6.7e95) to inf/inf.
-    besselI0(v) = horner(0)
+    // I0(v) = sum_k ((v/2)^k / k!)^2 for k = 0..40, each term from the one
+    // before: t(0) = 1, t(k) = t(k-1) * q / k^2 with q = (v/2)^2. No term
+    // exceeds I0(v), where the power-over-factorial form overflowed single
+    // precision ((v/2)^80 and 40!^2 = 6.7e95) to inf/inf. Each term is used
+    // twice, by the sum and by the next one, so the generated code keeps it in
+    // a variable: the Horner form, 1 + q/1^2 (1 + q/2^2 (1 + ...)), was one
+    // expression nested 80 deep, which Cmajor rejects ("Code nesting is too
+    // deep").
+    besselI0(v) = sum(k, 41, t(k))
     with {
         q = 0.25*v*v;
-        horner(40) = 1.0;
-        horner(k) = 1.0 + q / ((k+1)*(k+1)) * horner(k+1);
+        t(0) = 1.0;
+        t(k) = t(k-1) * q / (k*k);
     };
 };
 
