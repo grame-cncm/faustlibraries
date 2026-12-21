@@ -125,6 +125,7 @@ moment_test = 0, par(i, 5, 1 + 0.5*os.tosc(110*(i+1))) : an.moment(1, 8000, 6, 1
 safe_div_test = an.safe_div(os.tosc(220), 2 + os.tosc(330));
 safe_div_zero_test = an.safe_div(1, 0) == 1/ma.EPSILON;
 loudness_meansquare_test = os.tosc(997), os.tosc(997) : an.loudness_meansquare(0.4, 2);
+loudness_meansquare_quiet_test = os.tosc(997)*ba.if(ba.period(Q) < Q/10, 1.0, 0.01) <: an.loudness_meansquare(0.1, 2) : an.meansquare2lufs with { Q = int(ma.SR); };
 meansquare2lufs_test = 0.5 + 0.4*os.tosc(220) : an.meansquare2lufs;
 meansquare2lufs_floor_test = 0 : an.meansquare2lufs;
 mth_octave_analyzer3_test = no.noise : an.mth_octave_analyzer3(2, 10000, 6);
