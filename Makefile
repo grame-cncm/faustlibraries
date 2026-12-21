@@ -31,6 +31,11 @@
 # `make check-reinit` - render every test after a second init() (the same rate, and a
 #                     rate change both ways): it must equal a fresh instance, against
 #                     tests/reinit-baseline.json.
+#                     check-reinit and check-extremes render with the C++ port of
+#                     faustprobe (tools/faustprobe in the Faust repository,
+#                     $FAUSTPROBE_CPP or faustprobe-cpp on the PATH); --aot in their
+#                     *_ARGS builds every test with faust and $(CXX) instead.
+#                     check-long builds, --probe in LONG_ARGS renders with the port.
 # `make check-jumps` - render every test with its sliders jumping between their bounds
 #                     during the run: non-finite, blow-up, against tests/jumps-baseline.json.
 # `make check-sr`   - render every test at 44.1, 96 and 192 kHz, the noises made the same
@@ -263,10 +268,10 @@ check-vec: ## Run all regression tests with Faust's vectorized code generator
 check-precision: ## Check every test in float and double at 44.1-192 kHz against tests/precision-baseline.json
 	@FAUST="$(FAUST)" CXX="$(CXX)" $(PYTHON) scripts/check_precision.py --build-dir $(PRECISION_BUILD_DIR) $(PRECISION_ARGS)
 
-check-extremes: ## Render every test with its sliders at their extremes, all and one by one (baseline: tests/extremes-baseline.json); EXTREMES_ARGS="tests/xx_tests.dsp"
+check-extremes: ## Render every test with its sliders at their extremes, all and one by one (baseline: tests/extremes-baseline.json); EXTREMES_ARGS="tests/xx_tests.dsp" (--aot: build instead of the faustprobe port)
 	@FAUST="$(FAUST)" CXX="$(CXX)" $(PYTHON) scripts/check_extremes.py --build-dir $(PRECISION_BUILD_DIR) $(EXTREMES_ARGS)
 
-check-long: ## Render every test for 2 min at 192 kHz in -single and -double: non-finite, growth, subnormals, single/double drift (baseline: tests/long-baseline.json); LONG_ARGS="tests/xx_tests.dsp"
+check-long: ## Render every test for 2 min at 192 kHz in -single and -double: non-finite, growth, subnormals, single/double drift (baseline: tests/long-baseline.json); LONG_ARGS="tests/xx_tests.dsp" (--probe: the faustprobe port instead of a build)
 	@FAUST="$(FAUST)" CXX="$(CXX)" $(PYTHON) scripts/check_long.py $(LONG_ARGS)
 
 check-weak: ## Flag the tests whose reference validates little: silent, below the tolerance, constant, settled, inputs unused (baseline: tests/weak-baseline.json); WEAK_ARGS="tests/xx_tests.dsp"
@@ -275,7 +280,7 @@ check-weak: ## Flag the tests whose reference validates little: silent, below th
 check-mutation: ## Inject small faults in the libraries (a sample, fixed seed) and report which ones the tests detect; MUTATION_ARGS="--lib filters.lib -n 50 --list-survivors"
 	@FAUST="$(FAUST)" CXX="$(CXX)" FLOAT_TOL="$(FLOAT_TOL)" $(PYTHON) scripts/check_mutation.py $(MUTATION_ARGS)
 
-check-reinit: ## Render every test after a second init() at the same rate and after a rate change: it must equal a fresh instance (baseline: tests/reinit-baseline.json); REINIT_ARGS="tests/xx_tests.dsp"
+check-reinit: ## Render every test after a second init() at the same rate and after a rate change: it must equal a fresh instance (baseline: tests/reinit-baseline.json); REINIT_ARGS="tests/xx_tests.dsp" (--aot: build instead of the faustprobe port)
 	@FAUST="$(FAUST)" CXX="$(CXX)" $(PYTHON) scripts/check_reinit.py --build-dir $(PRECISION_BUILD_DIR) $(REINIT_ARGS)
 
 check-jumps: ## Render every test with its sliders jumping between their bounds, all and one by one (baseline: tests/jumps-baseline.json); JUMPS_ARGS="tests/xx_tests.dsp"

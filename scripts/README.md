@@ -19,7 +19,7 @@ or later.
 | [`extract_tests.sh`](#extract_testssh) | lists the `*_test` definitions of test files | `make reference`, `check`, `bench` |
 | [`floatdiff.py`](#floatdiffpy) | compares a test output with its reference, within a tolerance | `make check` |
 | [`code_hash.py`](#code_hashpy) | hashes the C++ code of a test, comments and metadata left out: a stale test whose code did not change is not run again | `make check`, `make check-sanitize` |
-| [`faustcheck/`](#faustcheck) | the Python package the check scripts share: baselines, runner, test list, AOT build, faustprobe, measurements | the scripts below |
+| [`faustcheck/`](#faustcheck) | the Python package the check scripts share: baselines, runner, test list, AOT build, faustprobe and its C++ port, measurements | the scripts below |
 | [`check_precision.py`](#check_precisionpy) | renders every test in float and double at 44.1 to 192 kHz | `make check-precision` |
 | [`check_extremes.py`](#check_extremespy) | renders every test with its sliders at their extremes, all and one by one | `make check-extremes` |
 | [`check_jumps.py`](#check_jumpspy) | renders every test with its sliders jumping between their bounds during the run, all and one by one | `make check-jumps` |
@@ -171,9 +171,10 @@ package has what would otherwise be copied from one script to the next:
 |---|---|---|
 | `baseline` | the two formats of `tests/*-baseline.json`: `{"comment", "accepted": {case: {key: reason}}}`, plus what a script stores next to it (the `levels` of `check_osc_claims.py`, the `symbols` of `check_sr.py`), and `{test: {"kinds", "reason"}}` (`check_long.py`, `check_weak.py`); and their rule: a deviation not accepted fails, an entry no longer needed is listed, `--write-baseline` keeps the reasons already written and marks the new ones `TODO` | the scripts below but `check_precision.py` |
 | `runner` | the options, the thread pool, the verdict loop, the `--json` report and the exit status of the scripts that check every test of `tests/*.dsp`, each giving only its `check_test` | `check_extremes.py`, `check_jumps.py`, `check_reinit.py` |
+| `harness` | a test rendered by the C++ port of faustprobe (`check_long.py` with `--probe`) with the schedule of `precision_arch.cpp` and `long_arch.cpp` (inputs at zero, buttons and checkboxes pressed until half the run, blocks of 512 or 1024 frames); finding the port (`--faustprobe`, `$FAUSTPROBE_CPP`, `faustprobe-cpp`, then `faustprobe` if it is the port) and checking its libfaust on `ma.isnan`/`ma.isinf` in `-single`; the order of the controls in the user interface, from `faust -json`; `--aot` | `check_extremes.py`, `check_reinit.py`, `check_long.py` |
 | `specs` | the `*_test` definitions of the tracked `tests/*.dsp`, the `-k` filter; the symbols of the split export and the values their Test section gives | the same, `check_precision.py`, `check_sr.py`, `check_long.py`, `check_weak.py`, the claims scripts |
-| `build` | the AOT build of a test, stamped with its commands and compiler versions: `arch/precision_arch.cpp` and the checkout's libraries by default, another architecture (`check_long.py`) or library directory (`check_sr.py`) in its `Config`; its renders and its list of controls | `check_precision.py` (which re-exports it to `check_backends.py` and `check_identical.py`), `check_extremes.py`, `check_jumps.py`, `check_reinit.py`, `check_sr.py`, `check_long.py`, `check_weak.py` (the freshness of a faust output) |
-| `tools` | finding faustprobe: `--faustprobe`, `$FAUSTPROBE`, then `PATH` | the claims scripts |
+| `build` | the AOT build of a test, stamped with its commands and compiler versions: `arch/precision_arch.cpp` and the checkout's libraries by default, another architecture (`check_long.py`) or library directory (`check_sr.py`) in its `Config`; its renders and its list of controls | `check_precision.py` (which re-exports it to `check_backends.py` and `check_identical.py`), `check_jumps.py`, `check_sr.py`, `check_long.py`, `check_weak.py` (the freshness of a faust output); `check_extremes.py` and `check_reinit.py` with `--aot` |
+| `tools` | finding faustprobe (faust-rs): `--faustprobe`, `$FAUSTPROBE`, then `PATH` | the claims scripts |
 | `probe` | faustprobe run from a directory without libraries, with `-I` the checkout (it imports from its current directory first); its JSON, `schema_version` checked; its `.npy` renders; its `--freqresp` table | the claims scripts |
 | `metrics` | the spectral peak of a band interpolated on the log magnitude, cents, RMS, the alias ratio (Blackman-Harris) | `check_tuning.py`, `check_osc_claims.py` |
 
@@ -241,7 +242,8 @@ Exit status 0 when every test passes, 1 otherwise. See
 
 ```
 scripts/check_extremes.py [-k REGEX] [--rates 44100,192000] [--precision single|double]
-                          [--growth 100] [--write-baseline] [--json FILE] [FILE.dsp ...]
+                          [--growth 100] [--aot] [--faustprobe PATH] [--write-baseline]
+                          [--json FILE] [FILE.dsp ...]
 make check-extremes [EXTREMES_ARGS="tests/xx_tests.dsp"]
 ```
 
@@ -252,9 +254,16 @@ setting as a fourth argument (`min`, `max`, `min:I`, `max:I`; `list` prints
 the controls). A run fails when its output is not finite or when its peak
 exceeds `--growth` (100) times the larger of 1 and the default render's peak,
 unless `tests/extremes-baseline.json` accepts that test and setting, with a
-reason; an entry that no longer fails is reported. It uses the `-single`
-builds of `check_precision.py`, in the same build directory: about two
-minutes for the whole suite once they are built.
+reason; an entry that no longer fails is reported.
+
+The renders come from the C++ port of faustprobe (see *Rendering with the
+faustprobe port* below): one `--points` run per test and rate, a row per
+setting, the I of `min:I` being the index of the control in the user
+interface (`faust -json`), as the harness lists them, its bounds and default
+read from faustprobe (`faust -json` rounds them to 6 digits: -100000.5 would
+become -100000). `--aot` renders with
+the `-single` builds of `check_precision.py` instead, in the same build
+directory, as before December 2026.
 
 The harness takes, in the same argument and comma-separated, the options of
 a second schedule, used by the scripts below and by `check_backends.py
@@ -327,8 +336,8 @@ never reaches is the same program.
 ### `check_reinit.py`
 
 ```
-scripts/check_reinit.py [-k REGEX] [--precision single|double] [--block 512]
-                        [--write-baseline] [--json FILE] [FILE.dsp ...]
+scripts/check_reinit.py [-k REGEX] [--precision single|double] [--block 512] [--aot]
+                        [--faustprobe PATH] [--write-baseline] [--json FILE] [FILE.dsp ...]
 make check-reinit [REINIT_ARGS="tests/xx_tests.dsp"]
 ```
 
@@ -342,8 +351,11 @@ rate only, or a constant computed from it, passes them all. Both renders
 come from the same binary: they must be identical sample for sample
 (non-finite samples at the same places); the first difference is reported
 with its frame and size, unless `tests/reinit-baseline.json` accepts that
-test and pair (`192000after44100`), with a reason. It uses the `-single`
-builds of `check_precision.py`.
+test and pair (`192000after44100`), with a reason. The C++ port of
+faustprobe renders and compares both (`--check reinit=SR0`); it does not
+compare a render that is not finite, which is then counted as not judged
+(`check_precision.py` judges it). `--aot` uses the `-single` builds of
+`check_precision.py` instead.
 
 ### `check_sr.py`
 
@@ -472,7 +484,8 @@ on the tones of the multisine (the `t60m` tests of `re.zita_rev1`).
 
 ```
 scripts/check_long.py [-k REGEX] [--rate 192000] [--seconds 120] [--warmup 2] [--growth 100]
-                      [--drift 1e-2] [--write-baseline] [--json FILE] [FILE.dsp ...]
+                      [--drift 1e-2] [--probe] [--faustprobe PATH] [--write-baseline]
+                      [--json FILE] [FILE.dsp ...]
 make check-long [LONG_ARGS="tests/xx_tests.dsp"]
 ```
 
@@ -481,7 +494,10 @@ second) never reaches. Each test is compiled in `-single` and `-double` with
 `arch/long_arch.cpp`, which writes no samples (two minutes at 192 kHz would be
 92 MB per channel) but prints, per second, the peak, the RMS, the non-finite
 samples and the subnormal ones, with the control schedule of the other
-harnesses (buttons pressed for the first half). The single-precision render
+harnesses (buttons pressed for the first half, blocks of 1024 frames).
+`--probe` renders with the C++ port of faustprobe instead (`--segment 1`),
+in 9 minutes instead of 25 for the whole suite; it is not the default, for its
+`-single` is not that of the C++ generator (see below). The single-precision render
 fails on a non-finite sample, on a peak beyond `--growth` (100) times the peak
 of the first `--warmup` (2) seconds, and on subnormal output samples after
 them (counted, not timed: a timing is noisy, and Apple Silicon computes
@@ -499,6 +515,55 @@ counter, 3.1 h away at 192 kHz, is out of reach. Failures are compared with
 kinds `nonfinite`, `growth`, `subnormal`, `drift`): a new kind fails, an entry
 that no longer happens is reported stale. Its builds are its own, in
 `tests/build-long`, and cached.
+
+#### Rendering with the faustprobe port
+
+Since December 2026, `check_extremes.py` and `check_reinit.py` render with
+the C++ port of faustprobe, `tools/faustprobe` in the Faust repository:
+libfaust and its LLVM JIT, with no C++ compiler and no build directory (the
+whole suite in 1.5 and 2 minutes; `check_extremes.py` took 13 minutes with
+its builds). `check_long.py` does with `--probe`. Build the port with
+`make -C tools/faustprobe` there; the scripts take it from `--faustprobe
+PATH`, `$FAUSTPROBE_CPP`, `faustprobe-cpp` on the `PATH`, or `faustprobe` on
+the `PATH` when that is the port (they read its provenance: the faustprobe of
+faust-rs is refused). It must be linked with a libfaust that contains commit
+`407e4d962` (December 2026): an older one calls `ma.isnan` and `ma.isinf` at
+address 0 in `-single`, and the scripts check this before rendering. `--aot`
+keeps the builds with faust and the C++ compiler; `faustcheck/harness.py`
+writes the schedule of the harnesses in faustprobe's options.
+
+The two renders are not the same program in `-single`, for two reasons, and
+the same in `-double` (2e-9 apart, December 2026):
+
+- the C and C++ generators write a smoother whose target and pole are slower
+  than the sample (`si.smooth`, `si.smoo`, the portamento of a demo) by its
+  error in `-single` (Faust 727996a11, November 2026), which reaches its
+  target; the LLVM backend does not, and its weighted sum stops up to
+  `ulp(x) / (2 (1 - p))` short of it. A frequency smoothed so is slightly off,
+  and the phase of an oscillator moves away from the double one: over ten
+  minutes, `virtual_analog_oscillator_demo_test` and `sawtooth_demo_test`
+  drift 15 times faster with the port than built, which `check_long.py` would
+  report as a drift of the libraries. This is a gap of the LLVM backend, not
+  a debt of the libraries: it is why `check_long.py` builds by default, until
+  the backend writes the error form;
+- the port compiles with `FAUST_OPT=FAUST_LLVM_NO_FM`, LLVM's fast-math flags
+  off: no multiplication and addition is fused. The builds use `-O2`, under
+  which Apple clang fuses them (`-ffp-contract=on`, on arm64). A test
+  sensitive to rounding (a sample and hold, a delay read at a computed
+  position) then renders differently, its peak up to 15% away at the
+  extremes (`doppler_shift_slider_test`; built with `-ffp-contract=off`, it
+  equals the port's render to the bit). The fusion also hides drifts from
+  `check_long.py`: it moves the single render of `lfnoise0`, `lfnoise` and
+  `lfnoiseN` away from the double one in the first seconds, which raises the
+  gap the later seconds are compared with, and their drift from the tenth
+  second goes unseen; built with `-ffp-contract=off`, they fail.
+
+Over the 26132 runs of `check_extremes.py` the verdicts were the same, and
+20250 peaks equal to the bit (21616 with the builds compiled with
+`-ffp-contract=off`; 57 of the 60 tests whose C++ has the error form differ,
+145 of the 449 others, from causes not identified); over the 7983 runs of
+`check_reinit.py` too, but for the 6 of `FTZ_test` and `MIN_test`, whose
+output is infinite, which the port does not compare.
 
 ### `check_weak.py`
 

@@ -18,6 +18,9 @@ case must satisfy. What they share lives here, one module per concern:
   then the C++ compiler), stamped with its commands and compiler versions,
   and the reading of its renders;
 - `tools`: finding the external tools (faustprobe);
+- `harness`: a test rendered by the C++ port of faustprobe with the schedule
+  of the harnesses (check_extremes.py, check_reinit.py, check_long.py
+  --probe), the port found and its libfaust checked;
 - `probe`: running faustprobe from a directory without libraries, reading
   its JSON (`schema_version` checked), its `.npy` renders and its
   `--freqresp` table;

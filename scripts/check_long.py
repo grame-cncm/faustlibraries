@@ -5,11 +5,15 @@
 what only shows after minutes is never rendered. A time or a phase held in a
 float loses its integer precision after 2^24 frames (87 s at 192 kHz, 349 s
 at 48 kHz), a slow instability takes its time to grow, a decaying recursion
-ends in denormals. This check compiles each test in -single and in -double
-and renders it for SECONDS at RATE (default: 120 s at 192 kHz, 23 million frames) through
-arch/long_arch.cpp, which writes no samples but analyses them per second,
-with the control schedule of the other harnesses (buttons pressed for the
-first half). A test fails on:
+ends in denormals. This check renders each test in -single and in -double
+for SECONDS at RATE (default: 120 s at 192 kHz, 23 million frames), analysed
+per second, with the control schedule of the other harnesses (buttons pressed
+for the first half): through arch/long_arch.cpp, built with faust and the C++
+compiler, or with `--probe` by the C++ port of faustprobe (`--segment 1`,
+faustcheck/harness.py). The port is not the default: in -single the LLVM
+backend does not write the smoothers by their error as the C++ generator does
+(Faust 727996a11), and its single renders drift where the C++ ones do not
+(sawtooth_demo_test, virtual_analog_oscillator_demo_test). A test fails on:
 
 - nonfinite: a non-finite sample (the frame of the first one);
 - growth: a peak beyond GROWTH (100) times the peak of the first WARMUP
@@ -36,6 +40,12 @@ its reason).
     scripts/check_long.py                     # every tracked test
     scripts/check_long.py tests/filters_tests.dsp -k lowpass
     scripts/check_long.py --rate 48000 --seconds 600
+
+With --probe, the port gives the statistics of each second per output; they are combined
+as long_arch.cpp gives them: the largest peak, the RMS of all the outputs,
+the subnormal samples summed, the first non-finite frame. In a second with a
+non-finite sample the RMS differs (the port divides by the frames, long_arch
+by the finite samples): drift is not judged then.
 """
 import argparse
 import concurrent.futures as cf
@@ -44,7 +54,7 @@ import os
 import subprocess
 import sys
 
-from faustcheck import ROOT, baseline, build, specs
+from faustcheck import ROOT, baseline, build, harness, specs
 
 LONG_ARCH = os.path.join(ROOT, "arch", "long_arch.cpp")
 
@@ -90,8 +100,34 @@ def analyse(rows, double_rows, args):
     return found
 
 
+def render_probe(spec, precision, args):
+    """(rows, None) of a render in `precision` by the faustprobe port, or (None, {kind: error})."""
+    try:
+        ctrls = harness.controls(spec, args)
+        total = args.seconds * args.rate
+        doc, r = harness.run_json(args.probe, spec, [
+            "--in", "zero", "--block", "1024", "-n", str(total), "--sr", str(args.rate), "--quiet",
+            "--segment", "1", "--non-finite", "report", *harness.switches(ctrls, total)],
+            precision, timeout=args.timeout)
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        return None, {"run": str(e)}
+    if doc is None:
+        return None, {"run": harness.error_of(r)}
+    rows = []
+    for s, seg in enumerate(doc["runs"][0]["segments"]):
+        chans = seg["channels"]
+        peak = max((c["peak"] for c in chans if c["peak"] is not None), default=0.0)
+        rms = (sum((c["rms"] or 0.0) ** 2 for c in chans) / len(chans)) ** 0.5 if chans else 0.0
+        firsts = [c["first_non_finite"] for c in chans if c["first_non_finite"] is not None]
+        rows.append((s, peak, rms, seg["non_finite_frames"], min(firsts) if firsts else -1,
+                     sum(c["subnormal"] for c in chans)))
+    return rows, None
+
+
 def render(spec, precision, cfg, args):
     """(rows, None) of a render in `precision`, or (None, {kind: error})."""
+    if not args.aot:
+        return render_probe(spec, precision, args)
     dsp, name = spec
     exe, err = build.build(dsp, name, precision, cfg, args)
     if err:
@@ -144,13 +180,16 @@ def main():
     p.add_argument("--cxx", default=os.environ.get("CXX", "c++"))
     p.add_argument("--cxx-options", default=build.DEFAULT_CXX_OPTIONS)
     p.add_argument("--json", help="write every result to this file")
+    harness.add_options(p, probe_default=False)
     args = p.parse_args()
+    if not harness.require(args, "check_long.py"):
+        return 2
 
     os.makedirs(args.build_dir, exist_ok=True)
     cfg = build.Config("long", "", args.cxx_options, args.build_dir, LONG_ARCH)
     tests = specs.select(args.dsp, args.filter)
-    print(f"[long] {len(tests)} tests, -single and -double, {args.seconds} s at {args.rate} Hz",
-          flush=True)
+    print(f"[long] {len(tests)} tests, -single and -double, {args.seconds} s at {args.rate} Hz, "
+          f"by {harness.describe(args)}", flush=True)
 
     results = {}
     with cf.ThreadPoolExecutor(args.jobs) as pool:
