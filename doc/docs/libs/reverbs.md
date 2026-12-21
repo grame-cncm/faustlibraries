@@ -570,8 +570,11 @@ stereo_freeverb_test = (os.tosc(330), os.tosc(550))
 
 Reverberator based on the Dattorro reverb topology. This implementation does
 not use modulated delay lengths (excursion). The delay lengths are those of
-Dattorro's Figure 1, in samples, and do not scale with the sample rate (the
-paper's Table 1 gives them at 29761 Hz). The two outputs are the signals entering the two
+Dattorro's Figure 1, given at 29761 Hz (the paper's Table 1), scaled to the
+sample rate and rounded to the sample: the reverberation lasts and sounds the
+same at every rate. `pre_delay` stays in samples, and `bw` and `damping` are
+the coefficients of one-pole filters, per sample (negligible at the paper's
+0.9995 and 0.0005). The two outputs are the signals entering the two
 halves of the tank (the diffused input plus the output of the other half), not
 the output taps of the paper's Table 2.
 

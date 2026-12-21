@@ -34,7 +34,7 @@ sp = library("spats.lib");
 aa = library("aanl.lib");
 
 declare name "Faust Reverb Library";
-declare version "1.6.5";
+declare version "1.6.6";
 
 //########################################################################################
 /************************************************************************
@@ -988,8 +988,11 @@ released under LGPL, STK-4.3, MIT, BSD, or a similar FOSS license.
 //-------------------------------`(re.)dattorro_rev`-------------------------------
 // Reverberator based on the Dattorro reverb topology. This implementation does
 // not use modulated delay lengths (excursion). The delay lengths are those of
-// Dattorro's Figure 1, in samples, and do not scale with the sample rate (the
-// paper's Table 1 gives them at 29761 Hz). The two outputs are the signals entering the two
+// Dattorro's Figure 1, given at 29761 Hz (the paper's Table 1), scaled to the
+// sample rate and rounded to the sample: the reverberation lasts and sounds the
+// same at every rate. `pre_delay` stays in samples, and `bw` and `damping` are
+// the coefficients of one-pole filters, per sample (negligible at the paper's
+// 0.9995 and 0.0005). The two outputs are the signals entering the two
 // halves of the tank (the diffused input plus the output of the other half), not
 // the output taps of the paper's Table 2.
 //
@@ -1034,8 +1037,11 @@ declare dattorro_rev licence "LicenseRef-STK-4.3";
 dattorro_rev(pre_delay, bw, i_diff1, i_diff2, decay, d_diff1, d_diff2, damping) = 
     si.bus(2) : + : *(0.5) : predelay : bw_filter : diffusion_network <: ((si.bus(4) :> _,_) ~ (reverb_network : ro.cross(2)))
 with {
-    // allpass using delay with fixed size
-    allpass_f(t, a) = (+ <: @(t),*(a)) ~ *(-a) : mem,_ : +;
+    // a delay length of Dattorro's Table 1, given at 29761 Hz, at the sample rate
+    sr_len(t) = int(t*ma.SR/29761 + 0.5);
+
+    // allpass using a delay of sr_len(t) samples
+    allpass_f(t, a) = (+ <: @(sr_len(t)),*(a)) ~ *(-a) : mem,_ : +;
 
     // input pre-delay and diffusion
     predelay = @(pre_delay);
@@ -1045,8 +1051,8 @@ with {
     // reverb loop
     reverb_network = par(i, 2, block(i)) with {
         d = (672, 908, 4453, 4217, 1800, 2656, 3720, 3163);
-        block(i) = allpass_f(ba.take(i+1, d),-d_diff1) : @(ba.take(i+3, d)) : damp : 
-            allpass_f(ba.take(i+5, d), d_diff2) : @(ba.take(i+7, d)) : *(decay)
+        block(i) = allpass_f(ba.take(i+1, d),-d_diff1) : @(sr_len(ba.take(i+3, d))) : damp : 
+            allpass_f(ba.take(i+5, d), d_diff2) : @(sr_len(ba.take(i+7, d))) : *(decay)
         with {
             damp = *(1-damping) : +~*(damping) : *(decay);
         };

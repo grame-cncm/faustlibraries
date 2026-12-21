@@ -75,7 +75,7 @@
   "pt.tract": "each waveguide section of the tract is one tick long, so its acoustic length and every formant scale with the tick rate (pinktrombone.lib, 'Sample rate'; the original has the same property)",
   "pt.tract2": "each waveguide section of the tract is one tick long, so its acoustic length and every formant scale with the tick rate (pinktrombone.lib, 'Sample rate'; the original has the same property)",
   "pt.tractExt": "each waveguide section of the tract is one tick long, so its acoustic length and every formant scale with the tick rate (pinktrombone.lib, 'Sample rate'; the original has the same property)",
-  "re.dattorro_rev": "`pre_delay`: pre-delay in samples (fixed at compile time)",
+  "re.dattorro_rev": "`pre_delay`: pre-delay in samples (fixed at compile time); `bw` and `damping` are one-pole coefficients per sample: dattorro_rev_modulated_test sweeps `damping` from 0 to 1 and moves by +0.22, +0.28 dB at 96, 192 kHz on 40 sines, +0.00, +0.01 dB with both poles set to p^(29761/SR) (faustprobe, 2026-12-21)",
   "re.fdnrev0": "`delays`: N delay lines, N a power of 2, lengths (in samples, at least 2) preferably coprime",
   "re.jcrev": "delay lengths fixed in samples (`fi.rev1`, `fi.rev2` of 347, 113, 37, 1601, ... samples)",
   "re.mono_freeverb": "`fb1`: coefficient of the lowpass comb filters (0-1)",
@@ -136,11 +136,8 @@
   "crybaby_test": {
    "onset": "by construction: the dezippering term e = s^n starts at 1 and the filter opens when it falls under f2, in 1/SR^2: a start-up that lengthens with the rate, by its logarithm"
   },
-  "dattorro_rev_default_test": {
-   "spectrum": "re.dattorro_rev: delays fixed in samples"
-  },
   "dattorro_rev_demo_test": {
-   "level": "re.dattorro_rev: delays fixed in samples"
+   "level": "two steady tones (440, 442 Hz) mixed half dry, half wet: their level is a sharp function of their frequency (at 44.1 kHz, 0.068 to 0.28 RMS from 437 to 446 Hz), and the tank's modes move a little with the rate (delays rounded to the sample, the one-sample delays of the loops, `bw` 0.7 and `damping` 0.625 per sample): -0.99, -1.42 dB at 96, 192 kHz. Fed with 40 sines from 150 to 2 kHz the demo moves by +0.14, +0.24 dB only (faustprobe, 2026-12-21)"
   },
   "diodeLadder_modulated_test": {
    "spectrum": "the cubic saturation (ef.cubicnl) of its states, applied once per sample, acts differently at each rate: at an input of 0.01 the filter does not move",
