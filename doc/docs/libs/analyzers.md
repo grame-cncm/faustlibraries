@@ -1741,6 +1741,8 @@ Spectral flux: the half-wave-rectified increase of each band amplitude
 over a `hop`-second interval, summed across the bands of
 `an.mth_octave_analyzer(O,M,ftop,N)`. Rises sharply on note onsets and
 broadband transients; threshold it for a simple onset detector.
+A band amplitude below the smallest normal number (`ma.MIN`) counts as
+zero, so that the decaying bands of a silence give no subnormal flux.
 
 #### Usage
 
@@ -1817,6 +1819,15 @@ over a `T`-second rectangular window (the linear-domain quantity BS.1770
 calls the sum of `G_i z_i`), and `meansquare2lufs` converts it to LUFS
 (`10*log10`, floored at -100).
 
+The window sum is kept in accumulators that restart every window, so
+its rounding error stays that of one window however long the meter
+runs: the running total of `ba.slidingSum`, from which the delayed
+total is subtracted, grows without bound on a mean square, and in
+single precision the 400 ms mean of a full-scale tone at 192 kHz was
+5.6% low after 38 s; after a loud passage, a passage 40 dB quieter read
+the -100 floor. Right after a loud passage, the quiet one is read to
+within the rounding of the loud window sum, for at most two windows.
+
 #### Usage
 
 ```
@@ -1827,14 +1838,18 @@ si.bus(N) : loudness_meansquare(T,N) : meansquare2lufs : _ // loudness in LUFS
 
 Where:
 
-* `T`: averaging window in seconds
+* `T`: averaging window in seconds, meant to be constant: after a change
+  at run time, the mean is wrong for up to two windows
 * `N`: number of channels, in BS.1770 order, a constant numerical expression
 
 #### Test
 ```
 an = library("analyzers.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
 os = library("oscillators.lib");
 loudness_meansquare_test = os.tosc(997), os.tosc(997) : an.loudness_meansquare(0.4, 2);
+loudness_meansquare_quiet_test = os.tosc(997)*ba.if(ba.period(Q) < Q/10, 1.0, 0.01) <: an.loudness_meansquare(0.1, 2) : an.meansquare2lufs with { Q = int(ma.SR); };
 meansquare2lufs_test = 0.5 + 0.4*os.tosc(220) : an.meansquare2lufs;
 meansquare2lufs_floor_test = 0 : an.meansquare2lufs;
 ```

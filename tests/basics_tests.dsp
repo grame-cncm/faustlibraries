@@ -111,6 +111,11 @@ slidingReduce_modulated_test = no.noise : ba.slidingReduce(max, n, 128, 0 - ma.M
 slidingSum_test = os.tosc(440) : ba.slidingSum(64);
 slidingSum_slider_test = os.tosc(440) : ba.slidingSum(hslider("slidingSum:n", 64, 1, 128, 1));
 slidingSum_modulated_test = no.noise : ba.slidingSum(n) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
+slidingSumb_test = os.tosc(440) : ba.slidingSumb(64);
+slidingSumb_slider_test = os.tosc(440) : ba.slidingSumb(hslider("slidingSumb:n", 64, 1, 128, 1));
+slidingSumb_modulated_test = no.noise : ba.slidingSumb(n) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
+slidingSumb_jump_test = no.noise : ba.slidingSumb(16 + 112*sq) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+slidingSumb_quiet_test = (2 + os.tosc(440))*ba.if(ba.period(Q) < Q/10, 1.0, 0.001) : ba.slidingSumb(64) : ba.linear2db with { Q = int(ma.SR); };
 slidingSump_test = os.tosc(440) : ba.slidingSump(64, 128);
 slidingSump_slider_test = os.tosc(440) : ba.slidingSump(hslider("slidingSump:n", 64, 1, 128, 1), 128);
 slidingSump_modulated_test = no.noise : ba.slidingSump(n, 128) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };

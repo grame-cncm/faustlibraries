@@ -11,42 +11,6 @@
   ],
   "reason": "ma.MIN * 1e307 is infinite in single precision (as in check-precision)"
  },
- "RMS_FBFFcompressor_N_chan_slider_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
- },
- "RMS_FBFFcompressor_N_chan_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
- },
- "RMS_FBcompressor_peak_limiter_N_chan_slider_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
- },
- "RMS_FBcompressor_peak_limiter_N_chan_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
- },
- "RMS_compression_gain_mono_db_jump_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
- },
- "RMS_compression_gain_mono_db_modulated_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
- },
  "SFFormantModelBP_ui_MIDI_test": {
   "kinds": [
    "subnormal"
@@ -64,12 +28,6 @@
    "subnormal"
   ],
   "reason": "subnormal: a decay to zero without flushing the denormals (faust -ftz 0)"
- },
- "abs_envelope_rect_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
  },
  "adsre_slider_test": {
   "kinds": [
@@ -136,12 +94,6 @@
    "subnormal"
   ],
   "reason": "subnormal: a decay to zero without flushing the denormals (faust -ftz 0)"
- },
- "band_powers_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
  },
  "bow_test": {
   "kinds": [
@@ -521,12 +473,6 @@
   ],
   "reason": "subnormal: a decay to zero without flushing the denormals (faust -ftz 0)"
  },
- "slidingRMS_modulated_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
- },
  "smoothEnvelope_slider_test": {
   "kinds": [
    "subnormal"
@@ -538,18 +484,6 @@
    "subnormal"
   ],
   "reason": "subnormal: a decay to zero without flushing the denormals (faust -ftz 0)"
- },
- "spectral_flux_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
- },
- "spectral_spread_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
  },
  "totalAccelRange_test": {
   "kinds": [

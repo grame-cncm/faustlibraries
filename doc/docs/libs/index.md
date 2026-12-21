@@ -191,6 +191,7 @@
 [(ba.)mulaw_bitcrusher](basics.md#bamulaw_bitcrusher)
 [(ba.)slidingReduce](basics.md#baslidingreduce)
 [(ba.)slidingSum](basics.md#baslidingsum)
+[(ba.)slidingSumb](basics.md#baslidingsumb)
 [(ba.)slidingSump](basics.md#baslidingsump)
 [(ba.)slidingMax](basics.md#baslidingmax)
 [(ba.)slidingMin](basics.md#baslidingmin)

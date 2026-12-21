@@ -36,7 +36,7 @@ os = library("oscillators.lib");
 an = library("analyzers.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Analyzer Library";
-declare version "1.7.3";
+declare version "1.7.4";
 
 /************************************************************************
 FAUST library file, jos section
@@ -54,6 +54,10 @@ Michon and Julius O. Smith III, and is released under the
 
 //==============================Amplitude Tracking========================================
 //========================================================================================
+
+// Moving average over `period` seconds of a signal with a dc component (a
+// level, a square): `fi.avg_rect` with the bounded rounding of `ba.slidingSumb`.
+_mean_rect(period) = ba.slidingSumb(n)/n with { n = rint(period * ma.SR); };
 
 //------------------`(an.)abs_envelope_rect`-----------------------------------
 // Absolute value average with moving-average algorithm.
@@ -81,7 +85,7 @@ declare abs_envelope_rect copyright "Copyright (C) 2020 Dario Sanfilippo
       <sanfilippo.dario@gmail.com> and 
        2003-2020 by Julius O. Smith III <jos@ccrma.stanford.edu>";
 declare abs_envelope_rect license "LicenseRef-STK-4.3";
-abs_envelope_rect(period, x) = abs(x) : fi.avg_rect(period);
+abs_envelope_rect(period, x) = abs(x) : _mean_rect(period);
 
 
 //------------------`(an.)abs_envelope_tau`------------------------------------
@@ -319,7 +323,7 @@ declare ms_envelope_rect copyright "Copyright (C) 2020 Dario Sanfilippo
       <sanfilippo.dario@gmail.com> and 
        2003-2020 by Julius O. Smith III <jos@ccrma.stanford.edu>";
 declare ms_envelope_rect license "LicenseRef-STK-4.3";
-ms_envelope_rect(period, x) = x * x : fi.avg_rect(period);
+ms_envelope_rect(period, x) = x * x : _mean_rect(period);
 
 
 //------------------`(an.)ms_envelope_tau`-------------------------------------
@@ -2041,7 +2045,7 @@ spectral_spread(O,M,ftop,N,T) = band_powers(O,M,ftop,N,T) <:
 //
 //---------------------------------------------------
 // smoothed band powers (highest band first, like the analyzer itself)
-band_powers(O,M,ftop,N,T) = mth_octave_analyzer(O,M,ftop,N) : par(i, N, (_ <: *) : fi.avg_rect(T));
+band_powers(O,M,ftop,N,T) = mth_octave_analyzer(O,M,ftop,N) : par(i, N, (_ <: *) : _mean_rect(T));
 // geometric center frequency of band i (top and dc bands use their edges)
 band_center(M,ftop,N,0) = sqrt(ftop * ma.SR/2.0);
 band_center(M,ftop,N,i) = ba.if(i == N-1,
@@ -2056,6 +2060,8 @@ safe_div(num, den) = num / max(den, ma.EPSILON);
 // over a `hop`-second interval, summed across the bands of
 // `an.mth_octave_analyzer(O,M,ftop,N)`. Rises sharply on note onsets and
 // broadband transients; threshold it for a simple onset detector.
+// A band amplitude below the smallest normal number (`ma.MIN`) counts as
+// zero, so that the decaying bands of a silence give no subnormal flux.
 //
 // #### Usage
 //
@@ -2079,7 +2085,7 @@ safe_div(num, den) = num / max(den, ma.EPSILON);
 //---------------------------------------------------
 declare spectral_flux license "MIT";
 spectral_flux(O,M,ftop,N,hop) = mth_octave_analyzer(O,M,ftop,N)
-    : par(i, N, abs : fi.avg_rect(hop) <: (_ - _@D) : max(0.0)) :> _
+    : par(i, N, abs : _mean_rect(hop) : ma.FTZ <: (_ - _@D) : max(0.0)) :> _
 with { D = int(hop * ma.SR); };
 
 //================== Loudness Metering (EBU R128 / ITU-R BS.1770) ========================

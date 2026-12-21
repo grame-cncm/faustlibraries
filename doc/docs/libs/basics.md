@@ -2567,6 +2567,7 @@ Provides various operations on the last n samples using a high order
 `slidingReduce(op,n,maxN,disabledVal,x)` fold-like function:
 
 * `slidingSum(n)`: the sliding sum of the last n input samples, CPU-light
+* `slidingSumb(n)`: the sliding sum of the last n input samples, its rounding bounded even with a dc component
 * `slidingSump(n,maxN)`: the sliding sum of the last n input samples, numerically stable "forever"
 * `slidingMax(n,maxN)`: the sliding max of the last n input samples
 * `slidingMin(n,maxN)`: the sliding min of the last n input samples
@@ -2761,7 +2762,8 @@ slidingReduce_modulated_test = no.noise : ba.slidingReduce(max, n, 128, 0 - ma.M
 The sliding sum of the last n input samples.
 
 It will eventually run into numerical trouble when there is a persistent dc component.
-If that matters in your application, use the more CPU-intensive `ba.slidingSump`.
+If that matters in your application, use `ba.slidingSumb`, or the more CPU-intensive
+`ba.slidingSump`.
 
 #### Usage
 
@@ -2782,6 +2784,45 @@ no = library("noises.lib");
 slidingSum_test = os.tosc(440) : ba.slidingSum(64);
 slidingSum_slider_test = os.tosc(440) : ba.slidingSum(hslider("slidingSum:n", 64, 1, 128, 1));
 slidingSum_modulated_test = no.noise : ba.slidingSum(n) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
+```
+
+----
+
+### `(ba.)slidingSumb`
+
+The sliding sum of the last n input samples, for an input with a persistent dc
+component (a square, an absolute value, a level): its rounding error is that of a
+few windows however long it runs, where that of `ba.slidingSum` grows with the
+run time.
+
+The sum is kept in blocks of 2n samples that restart from zero: the current block
+so far, plus the total of the previous block minus its part that has left the
+window. When n more than doubles at run time, the window reaches back over more
+than one block for fewer than n samples, and is then taken as `ba.slidingSum` takes
+it, so that the sum stays exact for any n. It costs about twice `ba.slidingSum`
+(two delay lines of n samples), much less than `ba.slidingSump` for a long window.
+
+#### Usage
+
+```
+_ : slidingSumb(n) : _
+```
+
+Where:
+
+* `n`: the number of values to process
+
+#### Test
+```
+ba = library("basics.lib");
+os = library("oscillators.lib");
+ma = library("maths.lib");
+no = library("noises.lib");
+slidingSumb_test = os.tosc(440) : ba.slidingSumb(64);
+slidingSumb_slider_test = os.tosc(440) : ba.slidingSumb(hslider("slidingSumb:n", 64, 1, 128, 1));
+slidingSumb_modulated_test = no.noise : ba.slidingSumb(n) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
+slidingSumb_jump_test = no.noise : ba.slidingSumb(16 + 112*sq) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+slidingSumb_quiet_test = (2 + os.tosc(440))*ba.if(ba.period(Q) < Q/10, 1.0, 0.001) : ba.slidingSumb(64) : ba.linear2db with { Q = int(ma.SR); };
 ```
 
 ----
@@ -2877,7 +2918,8 @@ slidingMin_modulated_test = no.noise : ba.slidingMin(n, 128) with { P = int(ma.S
 The sliding mean of the last n input samples.
 
 It will eventually run into numerical trouble when there is a persistent dc component.
-If that matters in your application, use the more CPU-intensive `ba.slidingMeanp`.
+If that matters in your application, use `ba.slidingSumb(n)/n`, or the more
+CPU-intensive `ba.slidingMeanp`.
 
 #### Usage
 
@@ -2936,8 +2978,9 @@ slidingMeanp_modulated_test = no.noise : ba.slidingMeanp(n, 128) with { P = int(
 
 The root mean square of the last n input samples.
 
-It will eventually run into numerical trouble when there is a persistent dc component.
-If that matters in your application, use the more CPU-intensive `ba.slidingRMSp`.
+The mean of the squares, which always has a dc component, is taken with
+`ba.slidingSumb`: its rounding stays bounded however long it runs.
+`ba.slidingRMSp` is exact at any time, at a higher CPU cost.
 
 
 #### Usage
