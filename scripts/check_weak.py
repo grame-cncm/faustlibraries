@@ -56,7 +56,8 @@ import sys
 
 import numpy as np
 
-from faustcheck import ROOT, baseline, build, specs
+from checkout import ROOT
+from faustcheck import baseline, build, specs
 
 REFERENCE_DIR = os.path.join(ROOT, "tests", "reference")
 BASELINE = os.path.join(ROOT, "tests", "weak-baseline.json")

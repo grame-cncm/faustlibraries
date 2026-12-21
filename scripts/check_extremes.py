@@ -8,7 +8,7 @@ a cutoff at 0 Hz or at Nyquist, a feedback gain of 1, a zero-length delay)
 passes the whole suite as long as the default value is inside the range.
 
 For every test of `tests/*.dsp` that has sliders or number entries, this
-script renders, with the C++ port of faustprobe (faustcheck/harness.py: one
+script renders, with the C++ port of faustprobe (faustcheck.harness: one
 `--points` run per rate, a row per setting), or with `--aot` with
 `arch/precision_arch.cpp` as before December 2026:
 
@@ -38,87 +38,19 @@ import argparse
 import os
 import subprocess
 import sys
-import tempfile
 import time
 
 import numpy as np
 
-from faustcheck import ROOT, build, harness, runner
+from checkout import ROOT
+from faustcheck import build, harness, runner, suites
 
 BASELINE = os.path.join(ROOT, "tests", "extremes-baseline.json")
 
 
-def settings(ctrls):
-    """The control settings to render, with a readable name for each."""
-    s = [("min", "all at min"), ("max", "all at max")]
-    if len(ctrls) > 1:
-        for i, lo, hi, _, label in ctrls:
-            s.append((f"min:{i}", f"{label} = {lo:g}"))
-            s.append((f"max:{i}", f"{label} = {hi:g}"))
-    return s
-
-
-def check_test_probe(spec, args):
-    """The settings of SPEC rendered by the faustprobe port: one --points run per rate,
-    its first row the default setting, then a row per setting."""
-    dsp, name = spec
-    res = {"test": name, "file": os.path.relpath(dsp, ROOT), "runs": {}}
-    try:
-        listed = harness.controls(spec, args)
-        ranged = [c for c in listed if c["kind"] in ("slider", "nentry")]
-        if ranged:
-            ranged = harness.values(args.probe, spec, ranged, args.precision)
-    except (RuntimeError, subprocess.TimeoutExpired) as e:
-        res["error"] = str(e)
-        return res
-    ctrls = [(i, c["min"], c["max"], c["init"], c["path"].rsplit("/", 1)[-1]) for i, c in enumerate(ranged)]
-    res["controls"] = len(ctrls)
-    if not ctrls:
-        return res
-    sets = settings(ctrls)
-    with tempfile.TemporaryDirectory() as tmp:
-        points = os.path.join(tmp, "settings.csv")
-        with open(points, "w") as f:
-            f.write(",".join(c["path"] for c in ranged) + "\n")
-            f.write(",".join(repr(c["init"]) for c in ranged) + "\n")
-            for key, _ in sets:
-                bound = "max" if key.startswith("max") else "min"
-                only = int(key.split(":")[1]) if ":" in key else None
-                f.write(",".join(repr(c[bound] if only in (None, i) else c["init"])
-                                 for i, c in enumerate(ranged)) + "\n")
-        for sr in args.rates:
-            frames = int(round(sr * args.seconds))
-            try:
-                doc, r = harness.run_json(args.probe, spec, [
-                    "--in", "zero", "--block", "512", "-n", str(frames), "--sr", str(sr),
-                    "--non-finite", "report", *harness.switches(listed, frames),
-                    "--points", points, "--reduce", "peak"], args.precision)
-            except subprocess.TimeoutExpired as e:
-                res["error"] = str(e)
-                return res
-            if doc is None:
-                res["error"] = harness.error_of(r)
-                return res
-            default, *rows = doc["runs"]
-            if default["non_finite"] is not None or not default["peak"]:
-                continue  # check_precision.py judges the default render
-            limit = args.growth * max(max(float(v) for v in default["peak"]), 1.0)
-            for (key, what), out in zip(sets, rows):
-                run = {"what": what}
-                if out["non_finite"] is not None:
-                    run["fail"] = "not finite"
-                else:
-                    peak = max(float(v) for v in out["peak"])
-                    run["peak"] = peak
-                    if peak > limit:
-                        run["fail"] = f"peak {peak:.3g} > {args.growth:g} x max(1, default {limit / args.growth:.3g})"
-                res["runs"][f"{key}@{sr}"] = run
-    return res
-
-
 def check_test(spec, args):
     if not args.aot:
-        return check_test_probe(spec, args)
+        return suites.extremes(spec, args)
     dsp, name = spec
     res = {"test": name, "file": os.path.relpath(dsp, ROOT), "runs": {}}
     exe, err = build.build(dsp, name, args.precision, args.cfg, args)
@@ -144,7 +76,7 @@ def check_test(spec, args):
         if not np.isfinite(ref).all() or ref.shape[1] == 0:
             continue  # check_precision.py judges the default render
         limit = args.growth * max(float(np.abs(ref).max()), 1.0)
-        for key, what in settings(ctrls):
+        for key, what in suites.extremes_settings(ctrls):
             try:
                 out = build.render(exe, sr, frames, path, key)
             except (RuntimeError, subprocess.TimeoutExpired) as e:

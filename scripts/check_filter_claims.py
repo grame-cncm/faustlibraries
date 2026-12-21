@@ -51,6 +51,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import checkout  # noqa: F401  (configures faustcheck for this checkout)
 from faustcheck import baseline, probe, specs, tools
 
 REPO = Path(__file__).resolve().parent.parent

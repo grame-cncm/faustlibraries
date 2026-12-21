@@ -44,7 +44,8 @@ import time
 
 import numpy as np
 
-from faustcheck import ROOT, build, runner
+from checkout import ROOT
+from faustcheck import build, runner
 
 BASELINE = os.path.join(ROOT, "tests", "jumps-baseline.json")
 

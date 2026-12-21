@@ -19,7 +19,7 @@ or later.
 | [`extract_tests.sh`](#extract_testssh) | lists the `*_test` definitions of test files | `make reference`, `check`, `bench` |
 | [`floatdiff.py`](#floatdiffpy) | compares a test output with its reference, within a tolerance | `make check` |
 | [`code_hash.py`](#code_hashpy) | hashes the C++ code of a test, comments and metadata left out: a stale test whose code did not change is not run again | `make check`, `make check-sanitize` |
-| [`faustcheck/`](#faustcheck) | the Python package the check scripts share: baselines, runner, test list, AOT build, faustprobe and its C++ port, measurements | the scripts below |
+| [`checkout.py`](#faustcheck) | configures `faustcheck`, the package the check scripts share (installed from its own repository): baselines, runner, test list, AOT build, faustprobe and its C++ port, generic suites, measurements | the scripts below |
 | [`check_precision.py`](#check_precisionpy) | renders every test in float and double at 44.1 to 192 kHz | `make check-precision` |
 | [`check_extremes.py`](#check_extremespy) | renders every test with its sliders at their extremes, all and one by one | `make check-extremes` |
 | [`check_jumps.py`](#check_jumpspy) | renders every test with its sliders jumping between their bounds during the run, all and one by one | `make check-jumps` |
@@ -160,17 +160,34 @@ goes through the hash too; an output without hash, older than this rule or
 from a failed run, is run. `make reference` does not use it: a reference is
 built only when it is missing, so nothing could be skipped.
 
-### `faustcheck/`
+### `faustcheck`
 
-The code the check scripts share, as a package next to them (they import it
-from `scripts/`; pure Python and `numpy`). Each script keeps what decides:
-what it renders or measures, its keys, its tolerances and their reasons. The
-package has what would otherwise be copied from one script to the next:
+The code the check scripts share is the `faustcheck` package
+([github.com/grame-cncm/faustcheck](https://github.com/grame-cncm/faustcheck),
+on PyPI since December 2026; pure Python and `numpy`), used also by the
+ports of instruments to Faust. Install it once:
+
+```bash
+python3 -m pip install faustcheck
+```
+
+(with the Python 3.9 of Xcode, `/usr/bin/python3`, add `--user`; to change
+faustcheck itself, install a clone of it in editable mode, `python3 -m pip
+install --user --no-build-isolation -e faustcheck` with that Python, and
+follow its `AGENTS.md`). The scripts import
+`scripts/checkout.py` first: it gives the package this project's root, its
+`-I` directories (the root and `dx7/`), the sources whose change invalidates
+a build, the tracked `tests/*.dsp`, `arch/precision_arch.cpp`,
+`tests/build-precision` and the C++ port of faustprobe. Each script keeps
+what decides: what it renders or measures, its keys, its tolerances and
+their reasons. The package has what would otherwise be copied from one
+script to the next:
 
 | Module | Contents | Used by |
 |---|---|---|
 | `baseline` | the two formats of `tests/*-baseline.json`: `{"comment", "accepted": {case: {key: reason}}}`, plus what a script stores next to it (the `levels` of `check_osc_claims.py`, the `symbols` of `check_sr.py`), and `{test: {"kinds", "reason"}}` (`check_long.py`, `check_weak.py`); and their rule: a deviation not accepted fails, an entry no longer needed is listed, `--write-baseline` keeps the reasons already written and marks the new ones `TODO` | the scripts below but `check_precision.py` |
 | `runner` | the options, the thread pool, the verdict loop, the `--json` report and the exit status of the scripts that check every test of `tests/*.dsp`, each giving only its `check_test` | `check_extremes.py`, `check_jumps.py`, `check_reinit.py` |
+| `suites` | the checks any Faust program can be asked, rendered by faustprobe: `extremes`, `reinit`, `long` (`long_rows`, `long_analyse`); `python -m faustcheck` runs them over a port's case file | `check_extremes.py`, `check_reinit.py`, `check_long.py` (its judgement, and its renders with `--probe`) |
 | `harness` | a test rendered by the C++ port of faustprobe (`check_long.py` with `--probe`) with the schedule of `precision_arch.cpp` and `long_arch.cpp` (inputs at zero, buttons and checkboxes pressed until half the run, blocks of 512 or 1024 frames); finding the port (`--faustprobe`, `$FAUSTPROBE_CPP`, `faustprobe-cpp`, then `faustprobe` if it is the port) and checking its libfaust on `ma.isnan`/`ma.isinf` in `-single`; the order of the controls in the user interface, from `faust -json`; `--aot` | `check_extremes.py`, `check_reinit.py`, `check_long.py` |
 | `specs` | the `*_test` definitions of the tracked `tests/*.dsp`, the `-k` filter; the symbols of the split export and the values their Test section gives | the same, `check_precision.py`, `check_sr.py`, `check_long.py`, `check_weak.py`, the claims scripts |
 | `build` | the AOT build of a test, stamped with its commands and compiler versions: `arch/precision_arch.cpp` and the checkout's libraries by default, another architecture (`check_long.py`) or library directory (`check_sr.py`) in its `Config`; its renders and its list of controls | `check_precision.py` (which re-exports it to `check_backends.py` and `check_identical.py`), `check_jumps.py`, `check_sr.py`, `check_long.py`, `check_weak.py` (the freshness of a faust output); `check_extremes.py` and `check_reinit.py` with `--aot` |
@@ -181,9 +198,8 @@ package has what would otherwise be copied from one script to the next:
 A change in the package is a change in every script that uses it: it must
 keep their verdicts. The way the package was extracted, in December 2026, is
 the way to check it: record the output and the `--json` report of each
-`make` target before the change, run them again after, and compare. The
-package is meant to move to a repository of its own once a second project,
-such as a port of a library to Faust, uses it.
+`make` target before the change, run them again after, and compare
+(faustcheck's AGENTS.md).
 
 ### `check_precision.py`
 
@@ -531,7 +547,7 @@ the `PATH` when that is the port (they read its provenance: the faustprobe of
 faust-rs is refused). It must be linked with a libfaust that contains commit
 `407e4d962` (December 2026): an older one calls `ma.isnan` and `ma.isinf` at
 address 0 in `-single`, and the scripts check this before rendering. `--aot`
-keeps the builds with faust and the C++ compiler; `faustcheck/harness.py`
+keeps the builds with faust and the C++ compiler; `faustcheck.harness`
 writes the schedule of the harnesses in faustprobe's options.
 
 The two renders are not the same program in `-single`, for two reasons, and

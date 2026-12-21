@@ -10,7 +10,7 @@ for SECONDS at RATE (default: 120 s at 192 kHz, 23 million frames), analysed
 per second, with the control schedule of the other harnesses (buttons pressed
 for the first half): through arch/long_arch.cpp, built with faust and the C++
 compiler, or with `--probe` by the C++ port of faustprobe (`--segment 1`,
-faustcheck/harness.py). The port is not the default: in -single the LLVM
+faustcheck.harness). The port is not the default: in -single the LLVM
 backend does not write the smoothers by their error as the C++ generator does
 (Faust 727996a11), and its single renders drift where the C++ ones do not
 (sawtooth_demo_test, virtual_analog_oscillator_demo_test). A test fails on:
@@ -54,7 +54,8 @@ import os
 import subprocess
 import sys
 
-from faustcheck import ROOT, baseline, build, harness, specs
+from checkout import ROOT
+from faustcheck import baseline, build, harness, specs, suites
 
 LONG_ARCH = os.path.join(ROOT, "arch", "long_arch.cpp")
 
@@ -68,75 +69,10 @@ LONG_ARCH = os.path.join(ROOT, "arch", "long_arch.cpp")
 CXX_OPTIONS = build.DEFAULT_CXX_OPTIONS + " -ffp-contract=off"
 
 
-def analyse(rows, double_rows, args):
-    """{kind: description} of the failures of one render (rows: per-second tuples
-    (second, peak, rms, nonfinite, first nonfinite frame, subnormal)), double_rows those
-    of the -double render."""
-    found = {}
-    nonfinite = [(s, first) for s, _, _, n, first, _ in rows if n]
-    if nonfinite:
-        s, first = nonfinite[0]
-        found["nonfinite"] = f"non-finite sample at frame {first} (second {s})"
-    ref = max([peak for s, peak, *_ in rows if s < args.warmup] or [0.0])
-    if ref > 0:
-        later = [(peak, s) for s, peak, *_ in rows if s >= args.warmup]
-        if later:
-            peak, s = max(later)
-            if peak > args.growth * ref:
-                found["growth"] = (f"peak {peak:.3g} at second {s}, {peak / ref:.3g} times the"
-                                   f" peak of the first {args.warmup} s ({ref:.3g})")
-    sub = [(s, k) for s, _, _, _, _, k in rows if s >= args.warmup and k]
-    if sub:
-        found["subnormal"] = (f"{sum(k for _, k in sub)} subnormal output samples after"
-                              f" {args.warmup} s, the first in second {sub[0][0]}")
-    if "nonfinite" not in found:
-        # the relative RMS gap of each second above the floor, after the warm-up: a drift is a
-        # gap beyond DRIFT that also grew, beyond 10 times the gap of the first seconds after
-        # the warm-up; a constant float/double offset is check_precision's
-        d = {s: rms for s, _, rms, *_ in double_rows}
-        gaps = []
-        for s, _, rms, *_ in rows:
-            ref = max(rms, d.get(s, 0.0))
-            if s >= args.warmup and s in d and ref > args.floor:
-                gaps.append((s, abs(rms - d[s]) / ref, rms, d[s]))
-        early = max([g for s, g, *_ in gaps if s < args.warmup + args.early] or [0.0])
-        for s, g, rms, drms in gaps:
-            if s >= args.warmup + args.early and g > args.drift and g > 10 * max(early, 1e-4):
-                found["drift"] = (f"second {s}: RMS {rms:.6g} in single precision, {drms:.6g} in"
-                                  f" double ({g:.3g} relative, {early:.2g} in the first"
-                                  f" {args.early} s after the warm-up)")
-                break
-    return found
-
-
-def render_probe(spec, precision, args):
-    """(rows, None) of a render in `precision` by the faustprobe port, or (None, {kind: error})."""
-    try:
-        ctrls = harness.controls(spec, args)
-        total = args.seconds * args.rate
-        doc, r = harness.run_json(args.probe, spec, [
-            "--in", "zero", "--block", "1024", "-n", str(total), "--sr", str(args.rate), "--quiet",
-            "--segment", "1", "--non-finite", "report", *harness.switches(ctrls, total)],
-            precision, timeout=args.timeout)
-    except (RuntimeError, subprocess.TimeoutExpired) as e:
-        return None, {"run": str(e)}
-    if doc is None:
-        return None, {"run": harness.error_of(r)}
-    rows = []
-    for s, seg in enumerate(doc["runs"][0]["segments"]):
-        chans = seg["channels"]
-        peak = max((c["peak"] for c in chans if c["peak"] is not None), default=0.0)
-        rms = (sum((c["rms"] or 0.0) ** 2 for c in chans) / len(chans)) ** 0.5 if chans else 0.0
-        firsts = [c["first_non_finite"] for c in chans if c["first_non_finite"] is not None]
-        rows.append((s, peak, rms, seg["non_finite_frames"], min(firsts) if firsts else -1,
-                     sum(c["subnormal"] for c in chans)))
-    return rows, None
-
-
 def render(spec, precision, cfg, args):
     """(rows, None) of a render in `precision`, or (None, {kind: error})."""
     if not args.aot:
-        return render_probe(spec, precision, args)
+        return suites.long_rows(spec, precision, args)
     dsp, name = spec
     exe, err = build.build(dsp, name, precision, cfg, args)
     if err:
@@ -156,13 +92,7 @@ def render(spec, precision, cfg, args):
 
 
 def check_test(spec, cfg, args):
-    rows, err = render(spec, "single", cfg, args)
-    if err:
-        return spec[1], err
-    double_rows, err = render(spec, "double", cfg, args)
-    if err:
-        return spec[1], err
-    return spec[1], analyse(rows, double_rows, args)
+    return suites.long(spec, args, render=lambda s, precision, a: render(s, precision, cfg, a))
 
 
 def main():

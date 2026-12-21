@@ -84,7 +84,8 @@ import time
 
 import numpy as np
 
-from faustcheck import ROOT, baseline, specs
+from checkout import ROOT
+from faustcheck import baseline, specs
 from faustcheck import build as aot
 
 BASELINE = os.path.join(ROOT, "tests", "sr-baseline.json")

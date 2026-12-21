@@ -52,6 +52,7 @@ from pathlib import Path
 
 import numpy as np
 
+import checkout  # noqa: F401  (configures faustcheck for this checkout)
 from faustcheck import baseline, metrics, probe, tools
 
 REPO = Path(__file__).resolve().parent.parent

@@ -95,6 +95,7 @@ from pathlib import Path
 
 import numpy as np
 
+import checkout  # noqa: F401  (configures faustcheck for this checkout)
 from faustcheck import baseline, metrics, probe, specs, tools
 from faustcheck.metrics import alias_db
 

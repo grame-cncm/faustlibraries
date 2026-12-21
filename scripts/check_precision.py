@@ -52,7 +52,7 @@ other compilations:
   --faust-options=-vec or --cxx-options="-O3 -ffast-math" (with "=", since the
   value starts with a dash);
 - --matrix runs several named configurations in turn (see CONFIGS in
-  faustcheck/build.py, --matrix all for every one), each against the same
+  faustcheck.build, --matrix all for every one), each against the same
   baseline, and fails if any of them fails.
 
 Each configuration builds in its own subdirectory of the build directory
@@ -71,7 +71,7 @@ import time
 
 import numpy as np
 
-from faustcheck import ROOT
+from checkout import ROOT
 # The build and the test list are shared with the other checks; they stay
 # reachable as check_precision.X for the scripts that import this one.
 from faustcheck.build import (ARCH, CONFIGS, DEFAULT_CXX_OPTIONS, Config,  # noqa: F401

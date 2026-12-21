@@ -17,7 +17,7 @@ frames, one second at each rate R of the pairs below:
   initialized again at R.
 
 The C++ port of faustprobe renders both and compares them (`--check
-reinit=R0`, faustcheck/harness.py); with `--aot`, the test is built with
+reinit=R0`, faustcheck.harness); with `--aot`, the test is built with
 `arch/precision_arch.cpp` (`block=512` and `block=512,reinit=R0`), as
 before December 2026, and the script compares the renders.
 
@@ -48,14 +48,12 @@ import time
 
 import numpy as np
 
-from faustcheck import ROOT, build, harness, runner
+from checkout import ROOT
+from faustcheck import build, harness, runner, suites
 
 BASELINE = os.path.join(ROOT, "tests", "reinit-baseline.json")
-PAIRS = [(48000, 48000), (44100, 192000), (192000, 44100)]
-
-
-def pair_key(first, then):
-    return f"{then}after{first}"
+PAIRS = suites.REINIT_PAIRS
+pair_key = suites.reinit_key
 
 
 def difference(fresh, again):
@@ -76,50 +74,9 @@ def difference(fresh, again):
             f"{int(diff.any(axis=1).sum())} frames differ")
 
 
-def check_test_probe(spec, args):
-    """The pairs of SPEC rendered by the faustprobe port, which compares them."""
-    dsp, name = spec
-    res = {"test": name, "file": os.path.relpath(dsp, ROOT), "runs": {}}
-    try:
-        ctrls = harness.controls(spec, args)
-    except (RuntimeError, subprocess.TimeoutExpired) as e:
-        res["error"] = str(e)
-        return res
-    for first, then in PAIRS:
-        key = pair_key(first, then)
-        frames = int(round(then * args.seconds))
-        try:
-            doc, r = harness.run_json(args.probe, spec, [
-                "--in", "zero", "--block", str(args.block), "-n", str(frames), "--sr", str(then),
-                "--check", f"reinit={first}", *harness.switches(ctrls, frames)], args.precision)
-        except subprocess.TimeoutExpired as e:
-            res["runs"][key] = {"error": str(e)}
-            continue
-        if doc is None:
-            why = harness.error_of(r)
-            if "non-finite" in why:
-                # a render that is not finite is not compared: check_precision.py judges it
-                res["runs"][key] = {"skip": why}
-            else:
-                res["runs"][key] = {"error": why}
-            continue
-        check = doc["runs"][0]["checks"][0]
-        if check["agrees"]:
-            res["runs"][key] = {}
-            continue
-        d = next(c for c in check["channels"] if c["first_beyond"])
-        fb = d["first_beyond"]
-        num = lambda v, f: "nan" if v is None else format(v, f)  # JSON null: not finite
-        res["runs"][key] = {"fail": (
-            f"differs from frame {fb['frame']} (channel {d['output']}): {num(fb['value'], '.9g')} fresh, "
-            f"{num(fb['reference'], '.9g')} after init again; largest difference "
-            f"{num(d['max_abs'], '.3g')}, {num(d['max_rel'], '.1e')} of the peak after init again")}
-    return res
-
-
 def check_test(spec, args):
     if not args.aot:
-        return check_test_probe(spec, args)
+        return suites.reinit(spec, args)
     dsp, name = spec
     res = {"test": name, "file": os.path.relpath(dsp, ROOT), "runs": {}}
     exe, err = build.build(dsp, name, args.precision, args.cfg, args)
