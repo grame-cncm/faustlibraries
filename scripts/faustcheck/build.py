@@ -33,19 +33,21 @@ CONFIGS = {
 }
 
 
-def newest_source(dsp):
+def newest_source(dsp, arch=ARCH):
     libs = glob.glob(os.path.join(ROOT, "*.lib")) + glob.glob(os.path.join(ROOT, "dx7", "*.lib"))
-    return max(os.path.getmtime(p) for p in libs + [dsp, ARCH])
+    return max(os.path.getmtime(p) for p in libs + [dsp, arch])
 
 
 class Config:
-    """One way of compiling the tests: its Faust and C++ options, its build dir."""
+    """One way of compiling the tests: its Faust and C++ options, its build dir, and
+    the architecture file (arch/precision_arch.cpp, or check_long.py's long_arch.cpp)."""
 
-    def __init__(self, name, faust_options, cxx_options, build_dir):
+    def __init__(self, name, faust_options, cxx_options, build_dir, arch=ARCH):
         self.name = name
         self.faust_options = shlex.split(faust_options)
         self.cxx_options = shlex.split(cxx_options)
         self.build_dir = build_dir
+        self.arch = arch
 
     def describe(self):
         return (f"faust {' '.join(self.faust_options) or '(no option)'}, "
@@ -73,7 +75,7 @@ def build(dsp, name, precision, cfg, args):
     exe = os.path.join(cfg.build_dir, f"{name}.{precision}")
     cpp = exe + ".cpp"
     faust_cmd = [args.faust, *cfg.faust_options, f"-{precision}", "-t", "0", "-I", ROOT,
-                 "-I", os.path.join(ROOT, "dx7"), "-a", ARCH, "-pn", name, dsp, "-o", cpp]
+                 "-I", os.path.join(ROOT, "dx7"), "-a", cfg.arch, "-pn", name, dsp, "-o", cpp]
     cxx_cmd = [args.cxx, *cfg.cxx_options, "-std=c++17", cpp, "-o", exe]
     # The commands and the compiler versions are stored next to the build: a
     # build made with other options, or by another faust or C++ compiler, is
@@ -81,7 +83,7 @@ def build(dsp, name, precision, cfg, args):
     stamp = exe + ".cmd"
     stamp_text = json.dumps([faust_cmd, cxx_cmd,
                              compiler_version(args.faust), compiler_version(args.cxx)])
-    if (os.path.exists(exe) and os.path.getmtime(exe) >= newest_source(dsp)
+    if (os.path.exists(exe) and os.path.getmtime(exe) >= newest_source(dsp, cfg.arch)
             and os.path.exists(stamp) and open(stamp).read() == stamp_text):
         return exe, None
     # faust looks for libraries in the current directory before the -I ones:

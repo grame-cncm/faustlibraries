@@ -108,6 +108,8 @@ def render(spec, precision, cfg, args):
         f = line.split()
         if len(f) == 6:
             rows.append((int(f[0]), float(f[1]), float(f[2]), int(f[3]), int(f[4]), int(f[5])))
+    if not rows:  # not long_arch.cpp's output: nothing would be judged
+        return None, {"run": "no per-second line in the output (built with another architecture?)"}
     return rows, None
 
 
@@ -147,9 +149,8 @@ def main():
     p.add_argument("--json", help="write every result to this file")
     args = p.parse_args()
 
-    cp.ARCH = LONG_ARCH  # cp.build reads it at each call
     os.makedirs(args.build_dir, exist_ok=True)
-    cfg = cp.Config("long", "", args.cxx_options, args.build_dir)
+    cfg = cp.Config("long", "", args.cxx_options, args.build_dir, LONG_ARCH)
     files = [os.path.abspath(f) for f in args.dsp] or cp.default_dsp_files()
     specs = [s for s in cp.test_specs(files) if not args.filter or re.search(args.filter, s[1])]
     print(f"[long] {len(specs)} tests, -single and -double, {args.seconds} s at {args.rate} Hz",
