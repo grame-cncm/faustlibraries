@@ -59,6 +59,15 @@ from faustcheck import ROOT, baseline, build, harness, specs
 LONG_ARCH = os.path.join(ROOT, "arch", "long_arch.cpp")
 
 
+# No contraction of a multiplication and an addition into a fused one, which
+# clang does at -O2 on arm64 (-ffp-contract=on): the fused single render moves
+# away from the double one in the first seconds when a decision follows a
+# rounding (a sample and hold), which raises the gap the later seconds are
+# compared with and hides their drift (no.lfnoise0, December 2026). Unfused,
+# the -single render is the program's own float arithmetic on every target.
+CXX_OPTIONS = build.DEFAULT_CXX_OPTIONS + " -ffp-contract=off"
+
+
 def analyse(rows, double_rows, args):
     """{kind: description} of the failures of one render (rows: per-second tuples
     (second, peak, rms, nonfinite, first nonfinite frame, subnormal)), double_rows those
@@ -178,7 +187,8 @@ def main():
     p.add_argument("--build-dir", default=os.path.join(ROOT, "tests", "build-long"))
     p.add_argument("--faust", default=os.environ.get("FAUST", "faust"))
     p.add_argument("--cxx", default=os.environ.get("CXX", "c++"))
-    p.add_argument("--cxx-options", default=build.DEFAULT_CXX_OPTIONS)
+    p.add_argument("--cxx-options", default=CXX_OPTIONS,
+                   help="C++ compiler options of the builds (default: %(default)s)")
     p.add_argument("--json", help="write every result to this file")
     harness.add_options(p, probe_default=False)
     args = p.parse_args()

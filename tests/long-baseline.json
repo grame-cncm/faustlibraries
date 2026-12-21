@@ -263,6 +263,24 @@
   ],
   "reason": "drift: one impulse moves one frame earlier, across a second boundary, at 109.66 s (3 Hz divides 192 kHz)"
  },
+ "lfnoise0_test": {
+  "kinds": [
+   "drift"
+  ],
+  "reason": "drift: no.lfnoise0 latches a new noise value on the rising edges of os.oscrs, a float sine whose zero crossing moves by one sample in single precision, so another value is held from the tenth second; hidden while the builds fused multiply-adds (check_long.py builds with -ffp-contract=off since December 2026); fixed by #339, which triggers on the phase"
+ },
+ "lfnoiseN_test": {
+  "kinds": [
+   "drift"
+  ],
+  "reason": "drift: no.lfnoise0 latches a new noise value on the rising edges of os.oscrs, a float sine whose zero crossing moves by one sample in single precision, so another value is held from the tenth second; hidden while the builds fused multiply-adds (check_long.py builds with -ffp-contract=off since December 2026); fixed by #339, which triggers on the phase"
+ },
+ "lfnoise_test": {
+  "kinds": [
+   "drift"
+  ],
+  "reason": "drift: no.lfnoise0 latches a new noise value on the rising edges of os.oscrs, a float sine whose zero crossing moves by one sample in single precision, so another value is held from the tenth second; hidden while the builds fused multiply-adds (check_long.py builds with -ffp-contract=off since December 2026); fixed by #339, which triggers on the phase"
+ },
  "logsweep_test": {
   "kinds": [
    "drift"

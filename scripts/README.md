@@ -491,10 +491,12 @@ make check-long [LONG_ARGS="tests/xx_tests.dsp"]
 
 Renders every test for minutes, without references: what `make check` (one
 second) never reaches. Each test is compiled in `-single` and `-double` with
-`arch/long_arch.cpp`, which writes no samples (two minutes at 192 kHz would be
-92 MB per channel) but prints, per second, the peak, the RMS, the non-finite
-samples and the subnormal ones, with the control schedule of the other
-harnesses (buttons pressed for the first half, blocks of 1024 frames).
+`arch/long_arch.cpp` and `-O2 -ffp-contract=off` (`--cxx-options`; no
+fused multiply-add, see below), which writes no samples (two minutes at
+192 kHz would be 92 MB per channel) but prints, per second, the peak, the
+RMS, the non-finite samples and the subnormal ones, with the control schedule
+of the other harnesses (buttons pressed for the first half, blocks of 1024
+frames).
 `--probe` renders with the C++ port of faustprobe instead (`--segment 1`),
 in 9 minutes instead of 25 for the whole suite; it is not the default, for its
 `-single` is not that of the C++ generator (see below). The single-precision render
@@ -552,11 +554,12 @@ the same in `-double` (2e-9 apart, December 2026):
   sensitive to rounding (a sample and hold, a delay read at a computed
   position) then renders differently, its peak up to 15% away at the
   extremes (`doppler_shift_slider_test`; built with `-ffp-contract=off`, it
-  equals the port's render to the bit). The fusion also hides drifts from
+  equals the port's render to the bit). The fusion also hid drifts from
   `check_long.py`: it moves the single render of `lfnoise0`, `lfnoise` and
   `lfnoiseN` away from the double one in the first seconds, which raises the
   gap the later seconds are compared with, and their drift from the tenth
-  second goes unseen; built with `-ffp-contract=off`, they fail.
+  second went unseen. `check_long.py` has built with `-ffp-contract=off`
+  since, and reports them.
 
 Over the 26132 runs of `check_extremes.py` the verdicts were the same, and
 20250 peaks equal to the bit (21616 with the builds compiled with
