@@ -317,18 +317,6 @@
   ],
   "reason": "drift: os.oscrs (fi.nlf2) keeps no unit amplitude in single precision"
  },
- "loudness_integrated_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
- },
- "loudness_momentary_test": {
-  "kinds": [
-   "drift"
-  ],
-  "reason": "drift: a sliding or cumulative sum accumulates its rounding in single precision"
- },
  "marimbaBarModel_test": {
   "kinds": [
    "subnormal"
