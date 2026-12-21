@@ -1,7 +1,7 @@
-"""The baselines: accepted debt, in a common format, under a common rule.
+"""The baselines: accepted debt, in two formats, under a common rule.
 
-Format (tests/extremes-, jumps-, reinit-, filter-claims-, tuning- and
-osc-claims-baseline.json):
+Format of tests/extremes-, jumps-, reinit-, sr-, filter-claims-, tuning- and
+osc-claims-baseline.json:
 
     {"comment": "what is accepted, and which script reads it",
      "accepted": {CASE: {KEY: "the reason"}},
@@ -11,14 +11,20 @@ CASE is a test or a library symbol, KEY what deviates (a control setting, a
 pair of rates, a claim). A script may store more next to `accepted` (the
 aliasing `levels` of check_osc_claims.py), which `write` keeps.
 
+Format of tests/long- and weak-baseline.json (`*_kinds` below), one reason
+per test for all the kinds it may show:
+
+    {TEST: {"kinds": [KIND, ...], "reason": "the reason"}}
+
 The rule (AGENTS.md, *Checks and references*):
 
 - a deviation that `accepted` does not list fails;
 - an entry that no longer deviates is listed, to be removed in the same
   commit as the fix that made it unnecessary;
-- `--write-baseline` needs a run over every case, keeps the reasons already
-  written and marks the new ones to be explained; it is for maintainers
-  recording a deliberate state, never for silencing a failure.
+- `--write-baseline` needs a run over every case (in the second format, it
+  keeps the entries of the tests the run did not scan instead), keeps the
+  reasons already written and marks the new ones to be explained; it is for
+  maintainers recording a deliberate state, never for silencing a failure.
 """
 
 import json
@@ -74,6 +80,49 @@ def merge(found, entries, reason=TODO.format):
     and keys sorted within a case."""
     return {c: {k: entries.get(c, {}).get(k) or reason(msg) for k, msg in sorted(keys.items())}
             for c, keys in sorted(found.items())}
+
+
+def dump(path, data):
+    """Write DATA as a baseline file, as `write` does, for a script whose file has another
+    layout (check_sr.py: `symbols` before `accepted`)."""
+    with open(path, "w") as f:
+        json.dump(data, f, indent=1)
+        f.write("\n")
+    print(f"[baseline] written to {os.path.relpath(path, ROOT)}")
+
+
+def write_kinds(path, results, old):
+    """Write a {test: {kinds, reason}} baseline: the tests of RESULTS ({test: {kind: ...}})
+    with a finding, their reason kept from OLD (else TODO), and the entries of OLD for the
+    tests the run did not scan. Returns the entries written."""
+    new = {t: e for t, e in old.items() if t not in results}
+    for t, found in results.items():
+        if found:
+            new[t] = {"kinds": sorted(found), "reason": old.get(t, {}).get("reason", "TODO")}
+    new = dict(sorted(new.items()))
+    with open(path, "w") as f:
+        json.dump(new, f, indent=1)
+        f.write("\n")
+    return new
+
+
+def judge_kinds(results, old, path):
+    """The findings of RESULTS ({test: {kind: description}}) that the {test: {kinds, reason}}
+    baseline OLD does not accept, and its kinds no longer found, as lines to print."""
+    problems, stale = [], []
+    for t, found in sorted(results.items()):
+        accepted = set(old.get(t, {}).get("kinds", []))
+        for kind, text in sorted(found.items()):
+            if kind not in accepted:
+                problems.append(f"{t}: {kind}: {text}")
+        for kind in sorted(accepted - set(found)):
+            stale.append(f"{t}: {kind} no longer happens: remove it from {os.path.basename(path)}")
+    return problems, stale
+
+
+def count_kinds(old):
+    """The number of accepted kinds of a {test: {kinds, reason}} baseline."""
+    return sum(len(e["kinds"]) for e in old.values())
 
 
 def judge(case, deviations, entries, found, detail=""):

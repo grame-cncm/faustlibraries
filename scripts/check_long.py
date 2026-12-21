@@ -41,14 +41,11 @@ import argparse
 import concurrent.futures as cf
 import json
 import os
-import re
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import check_precision as cp  # noqa: E402
+from faustcheck import ROOT, baseline, build, specs
 
-ROOT = cp.ROOT
 LONG_ARCH = os.path.join(ROOT, "arch", "long_arch.cpp")
 
 
@@ -96,7 +93,7 @@ def analyse(rows, double_rows, args):
 def render(spec, precision, cfg, args):
     """(rows, None) of a render in `precision`, or (None, {kind: error})."""
     dsp, name = spec
-    exe, err = cp.build(dsp, name, precision, cfg, args)
+    exe, err = build.build(dsp, name, precision, cfg, args)
     if err:
         return None, {"build": err}
     r = subprocess.run([exe, str(args.seconds), str(args.rate), precision],
@@ -145,58 +142,39 @@ def main():
     p.add_argument("--build-dir", default=os.path.join(ROOT, "tests", "build-long"))
     p.add_argument("--faust", default=os.environ.get("FAUST", "faust"))
     p.add_argument("--cxx", default=os.environ.get("CXX", "c++"))
-    p.add_argument("--cxx-options", default=cp.DEFAULT_CXX_OPTIONS)
+    p.add_argument("--cxx-options", default=build.DEFAULT_CXX_OPTIONS)
     p.add_argument("--json", help="write every result to this file")
     args = p.parse_args()
 
     os.makedirs(args.build_dir, exist_ok=True)
-    cfg = cp.Config("long", "", args.cxx_options, args.build_dir, LONG_ARCH)
-    files = [os.path.abspath(f) for f in args.dsp] or cp.default_dsp_files()
-    specs = [s for s in cp.test_specs(files) if not args.filter or re.search(args.filter, s[1])]
-    print(f"[long] {len(specs)} tests, -single and -double, {args.seconds} s at {args.rate} Hz",
+    cfg = build.Config("long", "", args.cxx_options, args.build_dir, LONG_ARCH)
+    tests = specs.select(args.dsp, args.filter)
+    print(f"[long] {len(tests)} tests, -single and -double, {args.seconds} s at {args.rate} Hz",
           flush=True)
 
     results = {}
     with cf.ThreadPoolExecutor(args.jobs) as pool:
-        for name, found in pool.map(lambda s: check_test(s, cfg, args), specs):
+        for name, found in pool.map(lambda s: check_test(s, cfg, args), tests):
             results[name] = found
     if args.json:
         with open(args.json, "w") as f:
             json.dump(results, f, indent=1, sort_keys=True)
 
-    baseline = {}
-    if os.path.exists(args.baseline):
-        with open(args.baseline) as f:
-            baseline = json.load(f)
+    old = baseline.load(args.baseline)
     if args.write_baseline:
-        scanned = set(results)
-        new = {t: e for t, e in baseline.items() if t not in scanned}
-        for t, found in results.items():
-            if found:
-                old = baseline.get(t, {})
-                new[t] = {"kinds": sorted(found), "reason": old.get("reason", "TODO")}
-        with open(args.baseline, "w") as f:
-            json.dump(dict(sorted(new.items())), f, indent=1)
-            f.write("\n")
+        new = baseline.write_kinds(args.baseline, results, old)
         print(f"[long] baseline written: {len(new)} entries ({args.baseline})")
         return 0
 
-    problems, stale = [], []
-    for t, found in sorted(results.items()):
-        accepted = set(baseline.get(t, {}).get("kinds", []))
-        for kind, text in sorted(found.items()):
-            if kind not in accepted:
-                problems.append(f"{t}: {kind}: {text}")
-        for kind in sorted(accepted - set(found)):
-            stale.append(f"{t}: {kind} no longer happens: remove it from {os.path.basename(args.baseline)}")
+    problems, stale = baseline.judge_kinds(results, old, args.baseline)
     for line in problems + stale:
         print(f"[long] {line}")
     failed = sum(1 for f in results.values() if f)
     if problems or stale:
-        print(f"[long] FAILED ({len(problems)} new, {len(stale)} stale; {len(specs)} tests,"
-              f" {failed} with a failure, accepted {sum(len(e['kinds']) for e in baseline.values())})")
+        print(f"[long] FAILED ({len(problems)} new, {len(stale)} stale; {len(tests)} tests,"
+              f" {failed} with a failure, accepted {baseline.count_kinds(old)})")
         return 1
-    print(f"[long] OK ({len(specs)} tests, {failed} accepted failures)")
+    print(f"[long] OK ({len(tests)} tests, {failed} accepted failures)")
     return 0
 
 

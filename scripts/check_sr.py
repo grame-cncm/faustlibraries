@@ -78,19 +78,18 @@ import json
 import math
 import os
 import re
-import shlex
 import subprocess
 import sys
 import time
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import check_precision as cp  # noqa: E402
+from faustcheck import ROOT, baseline, specs
+from faustcheck import build as aot
 
-BASELINE = os.path.join(cp.ROOT, "tests", "sr-baseline.json")
-BUILD_DIR = os.path.join(cp.ROOT, "tests", "build-sr")
-EXPORT = os.path.join(cp.ROOT, "tests", "faust-doc")
+BASELINE = os.path.join(ROOT, "tests", "sr-baseline.json")
+BUILD_DIR = os.path.join(ROOT, "tests", "build-sr")
+EXPORT = os.path.join(ROOT, "tests", "faust-doc")
 # A parameter that ties a function to the rate: a number of samples or values, a coefficient,
 # a location in the z-plane, an integer delay. A maximum size does not (MAXIMUM).
 IN_SAMPLES = re.compile(r"\bin samples\b|\bnumber of (samples|values)\b|\bper sample\b|comb-filter delay|"
@@ -138,7 +137,7 @@ def noise_code():
 def noise_libs(lib_dir):
     """Copy the libraries into lib_dir, noises.lib's noise and multinoise replaced by _sr_noise."""
     os.makedirs(lib_dir, exist_ok=True)
-    for path in glob.glob(os.path.join(cp.ROOT, "*.lib")):
+    for path in glob.glob(os.path.join(ROOT, "*.lib")):
         with open(path) as f:
             text = f.read()
         if os.path.basename(path) == "noises.lib":
@@ -156,29 +155,11 @@ def noise_libs(lib_dir):
 
 
 def build(dsp, name, args):
-    """The -double build of a test against the libraries of args.lib_dir (check_precision.build,
+    """The -double build of a test against the libraries of args.lib_dir (faustcheck's build,
     compiled from that directory: faust looks there before the -I ones)."""
-    exe = os.path.join(args.build_dir, f"{name}.double")
-    cpp = exe + ".cpp"
-    faust_cmd = [args.faust, "-double", "-t", "0", "-I", args.lib_dir, "-I", os.path.join(cp.ROOT, "dx7"),
-                 "-a", cp.ARCH, "-pn", name, dsp, "-o", cpp]
-    cxx_cmd = [args.cxx, *shlex.split(cp.DEFAULT_CXX_OPTIONS), "-std=c++17", cpp, "-o", exe]
-    stamp = exe + ".cmd"
-    stamp_text = json.dumps([faust_cmd, cxx_cmd, cp.compiler_version(args.faust), cp.compiler_version(args.cxx)])
     # noise_libs rewrites the copy of noises.lib only when the multisine changes
-    newest = max(cp.newest_source(dsp), os.path.getmtime(os.path.join(args.lib_dir, "noises.lib")))
-    if (os.path.exists(exe) and os.path.getmtime(exe) >= newest
-            and os.path.exists(stamp) and open(stamp).read() == stamp_text):
-        return exe, None
-    r = subprocess.run(faust_cmd, capture_output=True, text=True, cwd=args.lib_dir)
-    if r.returncode != 0:
-        return None, "faust: " + (r.stderr.strip().splitlines() or ["?"])[-1]
-    r = subprocess.run(cxx_cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        return None, "c++: " + (r.stderr.strip().splitlines() or ["?"])[0]
-    with open(stamp, "w") as f:
-        f.write(stamp_text)
-    return exe, None
+    newest = max(aot.newest_source(dsp), os.path.getmtime(os.path.join(args.lib_dir, "noises.lib")))
+    return aot.build(dsp, name, "double", args.cfg, args, newest)
 
 
 def symbols_of(export):
@@ -316,7 +297,7 @@ def compare(desc):
 
 def check_test(spec, args):
     dsp, name = spec
-    res = {"test": name, "file": os.path.relpath(dsp, cp.ROOT)}
+    res = {"test": name, "file": os.path.relpath(dsp, ROOT)}
     exe, err = build(dsp, name, args)
     if err:
         res["skip"] = err
@@ -324,7 +305,7 @@ def check_test(spec, args):
     desc = {}
     for sr in args.rates:
         try:
-            out = cp.render(exe, sr, int(round(sr * args.seconds)), exe + f".{sr}.sr.raw")
+            out = aot.render(exe, sr, int(round(sr * args.seconds)), exe + f".{sr}.sr.raw")
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             res["skip"] = str(e)
             return res
@@ -363,26 +344,22 @@ def main():
     args.rates = [int(r) for r in args.rates.split(",")]
     if args.write_baseline and (args.dsp or args.filter):
         p.error("--write-baseline needs a run over all tests")
-    baseline = {}
-    if os.path.exists(args.baseline):
-        with open(args.baseline) as f:
-            baseline = json.load(f)
-    accepted = baseline.get("accepted", {})
+    base = baseline.load(args.baseline)
+    accepted = base.get("accepted", {})
     if not os.path.isdir(os.path.join(args.export, "modules")):
         print(f"check_sr: no export in {args.export} (make doc-index-split)", file=sys.stderr)
         return 2
     owners = symbols_of(args.export)
-    bound_symbols = baseline.get("symbols", {})
+    bound_symbols = base.get("symbols", {})
     args.lib_dir = os.path.join(args.build_dir, "lib")
     noise_libs(args.lib_dir)
+    args.cfg = aot.Config("sr", "", aot.DEFAULT_CXX_OPTIONS, args.build_dir, lib_dir=args.lib_dir)
 
-    specs = cp.test_specs([os.path.abspath(f) for f in args.dsp] or cp.default_dsp_files())
-    if args.filter:
-        specs = [s for s in specs if re.search(args.filter, s[1])]
+    tests = specs.select(args.dsp, args.filter)
     t0 = time.time()
     results, failures, stale = [], [], []
     with cf.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for res in pool.map(lambda s: check_test(s, args), specs):
+        for res in pool.map(lambda s: check_test(s, args), tests):
             results.append(res)
             name = res["test"]
             ok_here = accepted.get(name, {})
@@ -422,26 +399,24 @@ def main():
             for key, why in res["found"].items():
                 old = accepted.get(res["test"], {}).get(key)
                 new.setdefault(res["test"], {})[key] = old or f"TODO: why is this accepted? ({why})"
-        with open(args.baseline, "w") as f:
-            json.dump({"comment": "Rate dependence of the tests at 44.1, 96 and 192 kHz, see "
+        baseline.dump(args.baseline,
+                      {"comment": "Rate dependence of the tests at 44.1, 96 and 192 kHz, see "
                                   "scripts/check_sr.py. `symbols`: functions tied to the rate by a parameter "
                                   "in samples or a coefficient, their tests not judged; `accepted`: other "
                                   "tests, by key. Each entry gives the reason.",
                        "symbols": dict(sorted(syms.items())),
-                       "accepted": dict(sorted(new.items()))}, f, indent=1)
-            f.write("\n")
-        print(f"[baseline] written to {os.path.relpath(args.baseline, cp.ROOT)}")
+                       "accepted": dict(sorted(new.items()))})
     elif stale or set(bound_symbols) - moving_symbols:
         stale += [f"{q}: none of its tests moves" for q in bound_symbols
                   if q not in moving_symbols and not (args.dsp or args.filter)]
         print(f"\nBaseline entries no longer needed (remove them from "
-              f"{os.path.relpath(args.baseline, cp.ROOT)}):")
+              f"{os.path.relpath(args.baseline, ROOT)}):")
         for line in sorted(stale):
             print("  " + line)
     skipped = sum(1 for r in results if "skip" in r)
     nbound = sum(1 for r in results if "bound" in r)
     njump = sum(1 for r in results if "jump" in r)
-    print(f"\n[sr] {len(specs)} tests at {', '.join(map(str, args.rates))} Hz ({skipped} skipped: no build, "
+    print(f"\n[sr] {len(tests)} tests at {', '.join(map(str, args.rates))} Hz ({skipped} skipped: no build, "
           f"silent or not finite; not judged: {nbound} with a parameter in samples, --list-bound, "
           f"{njump} _jump tests) in "
           f"{time.time() - t0:.0f} s: {len(set(failures))} failed")

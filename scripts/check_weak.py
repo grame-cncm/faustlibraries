@@ -56,10 +56,8 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import check_precision as cp  # noqa: E402
+from faustcheck import ROOT, baseline, build, specs
 
-ROOT = cp.ROOT
 REFERENCE_DIR = os.path.join(ROOT, "tests", "reference")
 BASELINE = os.path.join(ROOT, "tests", "weak-baseline.json")
 # the state of a program: its delay lines and recursions, members of the mydsp
@@ -74,16 +72,11 @@ def float_tol():
     return float(m.group(1)) if m else 1e-5
 
 
-def newest_source(dsp):
-    libs = glob.glob(os.path.join(ROOT, "*.lib")) + glob.glob(os.path.join(ROOT, "dx7", "*.lib"))
-    return max(os.path.getmtime(p) for p in libs + [dsp])
-
-
 def program(spec, args):
     """(number of inputs, has state), or an error string."""
     dsp, name = spec
     cpp = os.path.join(args.build_dir, name + ".cpp")
-    if not (os.path.exists(cpp) and os.path.getmtime(cpp) >= newest_source(dsp)):
+    if not (os.path.exists(cpp) and os.path.getmtime(cpp) >= build.newest_source(dsp, None)):
         # faust looks for libraries in the current directory before the -I ones:
         # compile from ROOT so that the libraries are this checkout's
         r = subprocess.run([args.faust, "-double", "-t", "0", "-I", ROOT, "-I", os.path.join(ROOT, "dx7"),
@@ -210,14 +203,13 @@ def main():
         print(f"[weak] {args.faust} not found")
         return 2
     os.makedirs(args.build_dir, exist_ok=True)
-    files = [os.path.abspath(f) for f in args.dsp] or cp.default_dsp_files()
-    specs = [s for s in cp.test_specs(files) if not args.filter or re.search(args.filter, s[1])]
-    print(f"[weak] {len(specs)} tests, tolerance {args.tol:g}", flush=True)
+    tests = specs.select(args.dsp, args.filter)
+    print(f"[weak] {len(tests)} tests, tolerance {args.tol:g}", flush=True)
 
     results, missing = {}, []
     # processes, not threads: reading the references is Python work (1.4 GB of text)
     with cf.ProcessPoolExecutor(args.jobs) as pool:
-        for name, found in pool.map(functools.partial(check_test, args=args), specs, chunksize=8):
+        for name, found in pool.map(functools.partial(check_test, args=args), tests, chunksize=8):
             if found is None:
                 missing.append(name)
             else:
@@ -226,31 +218,13 @@ def main():
         with open(args.json, "w") as f:
             json.dump(results, f, indent=1, sort_keys=True)
 
-    baseline = {}
-    if os.path.exists(args.baseline):
-        with open(args.baseline) as f:
-            baseline = json.load(f)
+    old = baseline.load(args.baseline)
     if args.write_baseline:
-        scanned = set(results)
-        new = {t: e for t, e in baseline.items() if t not in scanned}
-        for t, found in results.items():
-            if found:
-                old = baseline.get(t, {})
-                new[t] = {"kinds": sorted(found), "reason": old.get("reason", "TODO")}
-        with open(args.baseline, "w") as f:
-            json.dump(dict(sorted(new.items())), f, indent=1)
-            f.write("\n")
+        new = baseline.write_kinds(args.baseline, results, old)
         print(f"[weak] baseline written: {len(new)} entries ({args.baseline})")
         return 0
 
-    problems, stale = [], []
-    for t, found in sorted(results.items()):
-        accepted = set(baseline.get(t, {}).get("kinds", []))
-        for kind, text in sorted(found.items()):
-            if kind not in accepted:
-                problems.append(f"{t}: {kind}: {text}")
-        for kind in sorted(accepted - set(found)):
-            stale.append(f"{t}: {kind} no longer happens: remove it from {os.path.basename(args.baseline)}")
+    problems, stale = baseline.judge_kinds(results, old, args.baseline)
     for line in problems + stale:
         print(f"[weak] {line}")
     if missing and not args.skip_missing:
@@ -258,7 +232,7 @@ def main():
         for t in missing:
             print(f"[weak] {t}: no reference: run make reference")
     if not args.dsp and not args.filter:
-        tested = {name for _, name in specs}
+        tested = {name for _, name in tests}
         orphans = sorted(os.path.basename(r)[:-4]
                          for r in glob.glob(os.path.join(args.reference_dir, "*.ref"))
                          if os.path.basename(r)[:-4] not in tested)
@@ -268,10 +242,10 @@ def main():
     note = f", {len(missing)} without reference not checked" if missing and args.skip_missing else ""
     flagged = sum(1 for f in results.values() if f)
     if problems or stale:
-        print(f"[weak] FAILED ({len(problems)} new, {len(stale)} stale; {len(specs)} tests,"
-              f" {flagged} flagged, accepted {sum(len(e['kinds']) for e in baseline.values())}{note})")
+        print(f"[weak] FAILED ({len(problems)} new, {len(stale)} stale; {len(tests)} tests,"
+              f" {flagged} flagged, accepted {baseline.count_kinds(old)}{note})")
         return 1
-    print(f"[weak] OK ({len(specs)} tests, {flagged} accepted{note})")
+    print(f"[weak] OK ({len(tests)} tests, {flagged} accepted{note})")
     return 0
 
 

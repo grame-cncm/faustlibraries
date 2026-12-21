@@ -34,20 +34,24 @@ CONFIGS = {
 
 
 def newest_source(dsp, arch=ARCH):
+    """The time of the newest of the libraries, the test file and ARCH (None: no
+    architecture, for a script that only runs faust)."""
     libs = glob.glob(os.path.join(ROOT, "*.lib")) + glob.glob(os.path.join(ROOT, "dx7", "*.lib"))
-    return max(os.path.getmtime(p) for p in libs + [dsp, arch])
+    return max(os.path.getmtime(p) for p in libs + [dsp] + ([arch] if arch else []))
 
 
 class Config:
-    """One way of compiling the tests: its Faust and C++ options, its build dir, and
-    the architecture file (arch/precision_arch.cpp, or check_long.py's long_arch.cpp)."""
+    """One way of compiling the tests: its Faust and C++ options, its build dir, the
+    architecture file (arch/precision_arch.cpp, or check_long.py's long_arch.cpp) and the
+    directory of the libraries (the checkout, or check_sr.py's copy with other noises)."""
 
-    def __init__(self, name, faust_options, cxx_options, build_dir, arch=ARCH):
+    def __init__(self, name, faust_options, cxx_options, build_dir, arch=ARCH, lib_dir=ROOT):
         self.name = name
         self.faust_options = shlex.split(faust_options)
         self.cxx_options = shlex.split(cxx_options)
         self.build_dir = build_dir
         self.arch = arch
+        self.lib_dir = lib_dir
 
     def describe(self):
         return (f"faust {' '.join(self.faust_options) or '(no option)'}, "
@@ -69,12 +73,13 @@ def compiler_version(compiler):
         return ""
 
 
-def build(dsp, name, precision, cfg, args):
+def build(dsp, name, precision, cfg, args, newest=None):
     """Build test NAME of DSP in PRECISION (`single`, `double`) with CFG; ARGS gives
-    `faust` and `cxx`. Returns (executable, None), or (None, the error)."""
+    `faust` and `cxx`. A build older than NEWEST (default: newest_source) is redone.
+    Returns (executable, None), or (None, the error)."""
     exe = os.path.join(cfg.build_dir, f"{name}.{precision}")
     cpp = exe + ".cpp"
-    faust_cmd = [args.faust, *cfg.faust_options, f"-{precision}", "-t", "0", "-I", ROOT,
+    faust_cmd = [args.faust, *cfg.faust_options, f"-{precision}", "-t", "0", "-I", cfg.lib_dir,
                  "-I", os.path.join(ROOT, "dx7"), "-a", cfg.arch, "-pn", name, dsp, "-o", cpp]
     cxx_cmd = [args.cxx, *cfg.cxx_options, "-std=c++17", cpp, "-o", exe]
     # The commands and the compiler versions are stored next to the build: a
@@ -83,12 +88,14 @@ def build(dsp, name, precision, cfg, args):
     stamp = exe + ".cmd"
     stamp_text = json.dumps([faust_cmd, cxx_cmd,
                              compiler_version(args.faust), compiler_version(args.cxx)])
-    if (os.path.exists(exe) and os.path.getmtime(exe) >= newest_source(dsp, cfg.arch)
+    if newest is None:
+        newest = newest_source(dsp, cfg.arch)
+    if (os.path.exists(exe) and os.path.getmtime(exe) >= newest
             and os.path.exists(stamp) and open(stamp).read() == stamp_text):
         return exe, None
     # faust looks for libraries in the current directory before the -I ones:
-    # compile from ROOT so that the libraries under test are the ones used.
-    r = subprocess.run(faust_cmd, capture_output=True, text=True, cwd=ROOT)
+    # compile from the library directory so that the libraries under test are the ones used.
+    r = subprocess.run(faust_cmd, capture_output=True, text=True, cwd=cfg.lib_dir)
     if r.returncode != 0:
         return None, "faust: " + (r.stderr.strip().splitlines() or ["?"])[-1]
     r = subprocess.run(cxx_cmd, capture_output=True, text=True)
