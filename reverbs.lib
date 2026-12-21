@@ -34,7 +34,7 @@ sp = library("spats.lib");
 aa = library("aanl.lib");
 
 declare name "Faust Reverb Library";
-declare version "1.6.6";
+declare version "1.6.7";
 
 //########################################################################################
 /************************************************************************
@@ -990,11 +990,12 @@ released under LGPL, STK-4.3, MIT, BSD, or a similar FOSS license.
 // not use modulated delay lengths (excursion). The delay lengths are those of
 // Dattorro's Figure 1, given at 29761 Hz (the paper's Table 1), scaled to the
 // sample rate and rounded to the sample: the reverberation lasts and sounds the
-// same at every rate. `pre_delay` stays in samples, and `bw` and `damping` are
-// the coefficients of one-pole filters, per sample (negligible at the paper's
-// 0.9995 and 0.0005). The two outputs are the signals entering the two
-// halves of the tank (the diffused input plus the output of the other half), not
-// the output taps of the paper's Table 2.
+// same at every rate. `bw` and `damping` are the coefficients of two one-pole
+// lowpass filters, also given at 29761 Hz: their poles `1-bw` and `damping` are
+// raised to the power 29761/SR, which keeps their time constants at every rate.
+// Only `pre_delay` stays in samples. The two outputs are the signals entering
+// the two halves of the tank (the diffused input plus the output of the other
+// half), not the output taps of the paper's Table 2.
 //
 // #### Usage
 //
@@ -1005,13 +1006,13 @@ released under LGPL, STK-4.3, MIT, BSD, or a similar FOSS license.
 // Where:
 //
 // * `pre_delay`: pre-delay in samples (fixed at compile time)
-// * `bw`: band-width filter (pre filtering); (0 - 1)
+// * `bw`: band-width filter (pre filtering), its coefficient at 29761 Hz; (0 - 1)
 // * `i_diff1`: input diffusion factor 1; (0 - 1)
 // * `i_diff2`: input diffusion factor 2;
 // * `decay`: decay rate; (0 - 1); infinite decay = 1.0
 // * `d_diff1`: decay diffusion factor 1; (0 - 1)
 // * `d_diff2`: decay diffusion factor 2;
-// * `damping`: high-frequency damping; no damping = 0.0
+// * `damping`: high-frequency damping, the pole at 29761 Hz; no damping = 0.0; (0 - 1)
 //
 // #### Test
 // ```
@@ -1039,13 +1040,16 @@ dattorro_rev(pre_delay, bw, i_diff1, i_diff2, decay, d_diff1, d_diff2, damping) 
 with {
     // a delay length of Dattorro's Table 1, given at 29761 Hz, at the sample rate
     sr_len(t) = int(t*ma.SR/29761 + 0.5);
+    // a one-pole filter's pole p of Dattorro's Table 1, at 29761 Hz, at the sample rate
+    sr_pole(p) = max(0, p)^(29761/ma.SR);
 
     // allpass using a delay of sr_len(t) samples
     allpass_f(t, a) = (+ <: @(sr_len(t)),*(a)) ~ *(-a) : mem,_ : +;
 
     // input pre-delay and diffusion
     predelay = @(pre_delay);
-    bw_filter = *(bw) : +~*(1-bw);
+    bw_pole = sr_pole(1-bw);
+    bw_filter = *(1-bw_pole) : +~*(bw_pole);
     diffusion_network = allpass_f(142, i_diff1) : allpass_f(107, i_diff1) : allpass_f(379, i_diff2) : allpass_f(277, i_diff2);
 
     // reverb loop
@@ -1054,7 +1058,8 @@ with {
         block(i) = allpass_f(ba.take(i+1, d),-d_diff1) : @(sr_len(ba.take(i+3, d))) : damp : 
             allpass_f(ba.take(i+5, d), d_diff2) : @(sr_len(ba.take(i+7, d))) : *(decay)
         with {
-            damp = *(1-damping) : +~*(damping) : *(decay);
+            damp_pole = sr_pole(damping);
+            damp = *(1-damp_pole) : +~*(damp_pole) : *(decay);
         };
     };
 };

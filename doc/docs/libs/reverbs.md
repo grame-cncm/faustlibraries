@@ -572,11 +572,12 @@ Reverberator based on the Dattorro reverb topology. This implementation does
 not use modulated delay lengths (excursion). The delay lengths are those of
 Dattorro's Figure 1, given at 29761 Hz (the paper's Table 1), scaled to the
 sample rate and rounded to the sample: the reverberation lasts and sounds the
-same at every rate. `pre_delay` stays in samples, and `bw` and `damping` are
-the coefficients of one-pole filters, per sample (negligible at the paper's
-0.9995 and 0.0005). The two outputs are the signals entering the two
-halves of the tank (the diffused input plus the output of the other half), not
-the output taps of the paper's Table 2.
+same at every rate. `bw` and `damping` are the coefficients of two one-pole
+lowpass filters, also given at 29761 Hz: their poles `1-bw` and `damping` are
+raised to the power 29761/SR, which keeps their time constants at every rate.
+Only `pre_delay` stays in samples. The two outputs are the signals entering
+the two halves of the tank (the diffused input plus the output of the other
+half), not the output taps of the paper's Table 2.
 
 #### Usage
 
@@ -587,13 +588,13 @@ _,_ : dattorro_rev(pre_delay, bw, i_diff1, i_diff2, decay, d_diff1, d_diff2, dam
 Where:
 
 * `pre_delay`: pre-delay in samples (fixed at compile time)
-* `bw`: band-width filter (pre filtering); (0 - 1)
+* `bw`: band-width filter (pre filtering), its coefficient at 29761 Hz; (0 - 1)
 * `i_diff1`: input diffusion factor 1; (0 - 1)
 * `i_diff2`: input diffusion factor 2;
 * `decay`: decay rate; (0 - 1); infinite decay = 1.0
 * `d_diff1`: decay diffusion factor 1; (0 - 1)
 * `d_diff2`: decay diffusion factor 2;
-* `damping`: high-frequency damping; no damping = 0.0
+* `damping`: high-frequency damping, the pole at 29761 Hz; no damping = 0.0; (0 - 1)
 
 #### Test
 ```
