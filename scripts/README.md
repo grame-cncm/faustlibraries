@@ -403,7 +403,7 @@ reads as samples or a coefficient: proposals to check against the doc (the
 About two minutes for all tests once built, five the first time.
 
 The baseline comes from the triage of 2026-10-29, when 471 of the 2352 tests
-moved, updated since: 77 symbols, and 160 tests accepted. A reason starting
+moved, updated since: 83 symbols, and 156 tests accepted. A reason starting
 with `fault:` marks a defect of the library to fix: 17 tests, 9 causes, listed
 below. One test is still marked `not explained yet:`: the spectrum of
 `pm.violinModel`, a harmonic next to the notch of the bow position, whose regime
