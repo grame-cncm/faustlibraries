@@ -31,8 +31,9 @@ regression, without requiring the historical debt to be paid first:
      tolerance of make check, constant, settled before the second half,
      inputs unused) beyond tests/weak-baseline.json (scripts/check_weak.py
      --changed --skip-missing, 3 s, 15 s after a library change); a test
-     without reference is not checked (make reference); skipped when faust
-     is not installed or there is no reference;
+     without reference is not checked (make reference); skipped when faust,
+     numpy or faustcheck (python3 -m pip install faustcheck) is not
+     installed, or there is no reference;
   9. when a library, tests/lean/, formalisation/ or the generator differs
      from HEAD, the verdicts of the Lean certification still are those of
      tests/lean/certified.lean (scripts/check_certify.py --changed, about
@@ -219,6 +220,20 @@ def untracked_tests():
     return [f for f in out.splitlines() if f.count("/") == 1]
 
 
+def weak_missing(stderr):
+    """What check_weak.py lacked to start, from its error output, or None.
+
+    The first two are the messages of scripts/checkout.py. Any other error
+    is one of the check, to report.
+    """
+    m = re.match(r"faustcheck is not installed|faustcheck \S+ is too old", stderr)
+    if m:
+        return m.group(0)
+    if stderr.rstrip().endswith("No module named 'numpy'"):
+        return "numpy is not installed"
+    return None
+
+
 def main():
     update = "--update-baseline" in sys.argv
     audit = run_audit()
@@ -313,7 +328,11 @@ def main():
     if shutil.which("faust"):
         r = subprocess.run([PYTHON, "scripts/check_weak.py", "--changed", "--skip-missing"],
                            capture_output=True, text=True)
-        if r.returncode != 0:
+        missing = weak_missing(r.stderr) if r.returncode != 0 else None
+        if missing:
+            usage_note += (" References not read: %s (python3 -m pip install -U faustcheck)."
+                           % missing)
+        elif r.returncode != 0:
             usage_errors += [line for line in r.stdout.strip().splitlines()
                              if line.startswith("[weak] ") and not line.startswith(
                                  ("[weak] FAILED", "[weak] note", "[weak] skipped"))

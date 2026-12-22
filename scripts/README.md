@@ -1148,7 +1148,8 @@ The gate to pass before every commit. It fails on:
    library or a test file differs from `HEAD` (`check_backends.py --changed
    --lang wasm`, when `faust` is installed);
 8. a weak reference, when a library, a test file or the weak baseline differs
-   from `HEAD` (`check_weak.py --changed --skip-missing`);
+   from `HEAD` (`check_weak.py --changed --skip-missing`, when `faust`, `numpy`
+   and `faustcheck` are installed);
 9. a certified verdict that moved, when a library, `tests/lean/`,
    `formalisation/` or the generator differs from `HEAD`
    (`check_certify.py --changed`, when `lean` 4.31 and `faust-rs` are
