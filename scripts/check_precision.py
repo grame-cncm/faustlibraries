@@ -65,11 +65,8 @@ import concurrent.futures as cf
 import json
 import os
 import re
-import subprocess
 import sys
 import time
-
-import numpy as np
 
 from checkout import ROOT
 # The build and the test list are shared with the other checks; they stay
@@ -77,116 +74,22 @@ from checkout import ROOT
 from faustcheck.build import (ARCH, CONFIGS, DEFAULT_CXX_OPTIONS, Config,  # noqa: F401
                               build, compiler_version, config_dir, newest_source, render)
 from faustcheck.specs import TEST_RE, default_dsp_files, test_specs  # noqa: F401
+from faustcheck import harness, suites
+# The measure and the verdict are faustcheck's (faustcheck.suites, `python -m faustcheck
+# precision` for the ports), under the names check_backends.py and check_identical.py use.
+from faustcheck.suites import error_profile  # noqa: F401
+measure = suites.precision_measure
+worst = suites.precision_worst
+verdict = suites.precision_verdict
+stale_baseline = suites.precision_stale
+COMMENT = "Accepted single/double precision debt, see scripts/check_precision.py."
 
-DEFAULT_RATES = [44100, 48000, 88200, 96000, 176400, 192000]
-
-
-def measure(s, d, sr):
-    finite_s = bool(np.isfinite(s).all())
-    finite_d = bool(np.isfinite(d).all())
-    m = {"finite_single": finite_s, "finite_double": finite_d}
-    if not (finite_s and finite_d) or d.shape[1] == 0:
-        m.update(peak=None, gap=None, level=None)
-        return m
-    peak = float(np.abs(d).max())
-    diff = float(np.abs(s - d).max())
-    m["peak"] = peak
-    m["gap"] = diff / peak if peak > 1e-12 else (0.0 if diff <= 1e-12 else float("inf"))
-    # Scaled by each channel's larger peak of the two builds, so that neither a
-    # large signal nor a residue over a silent channel overflows.
-    scale = np.maximum(np.maximum(np.abs(d).max(axis=0), np.abs(s).max(axis=0)), 1e-300)
-    rms_s = scale * np.sqrt(((s / scale) ** 2).mean(axis=0))
-    rms_d = scale * np.sqrt(((d / scale) ** 2).mean(axis=0))
-    # A channel more than 120 dB below the loudest one is judged at the scale
-    # of the loudest: relative to itself, a rounding residue reads as a huge or
-    # infinite gap (ifft_test's imaginary parts are 1e-18 in double and 3e-10
-    # in single, beside real parts at 0.7). Only when every channel is silent
-    # in double does a residue count as an infinite gap.
-    loudest = float(rms_d.max())
-    level = 0.0
-    for a, b in zip(rms_s, rms_d):
-        ref = b if b >= 1e-6 * loudest else loudest
-        if ref > 1e-12:
-            level = max(level, abs(a - b) / ref)
-        elif a > 1e-12:
-            level = float("inf")
-    m["level"] = float(level)
-    # The profile squares the samples: for outputs near the largest finite
-    # number (MAX_test is ma.MAX, 1.8e308 in double) that overflows. Its figures
-    # are diagnostics only, the verdict rests on the scaled level above.
-    with np.errstate(over="ignore", invalid="ignore"):
-        m.update(error_profile(s, d, sr))
-    # onset_bits[k] : the first sample where |s - d| reaches 2^-k (any channel), None if
-    # never -- the precision in bits along time : k bits hold until onset_bits[k]
-    ea = np.maximum.accumulate(np.abs(s - d).max(axis=1)) if d.shape[0] else np.zeros(0)
-    m["onset_bits"] = [None if (i := int(np.searchsorted(ea, 2.0 ** -k, side="left"))) >= ea.size else i
-                       for k in range(16)]
-    return m
-
-
-def error_profile(s, d, sr, env_window=0.010, trend_window=0.050, floor=1e-6, abs_floor=2.0 ** -15):
-    """The error relative to the local level of the double render, and its trend.
-
-    A pointwise relative error (s - d) / d explodes at every zero crossing of d ;
-    the error is divided instead by the RMS of d over env_window around each
-    sample, floored at floor x the channel's peak and at abs_floor, the step of a
-    16-bit sample : where d is quieter than a 16-bit step (a silence, a decaying
-    tail), the error is counted in 16-bit steps rather than relative to a level no
-    16-bit output could represent. Meaningful only when the single and double
-    renders are in phase (an input without phase drift).
-
-    - rel_max    : the largest relative error, any channel, any sample ;
-    - onset_1e-4, onset_1e-3 : the first time (seconds) it exceeds the threshold ;
-    - growth_exp : p such that the error grows like t^p, fitted on the relative
-                   RMS error of trend_window windows (the first one skipped) ;
-    - error_class: exact (no error) ; flat (p < 0.25 : a rounding that does not
-                   accumulate, or a fixed gain error) ; random-walk (0.25 <= p < 0.75 :
-                   unbiased roundings accumulated by a recurrence, which grow like
-                   sqrt(t)) ; linear (0.75 <= p < 1.5 : a bias, a frequency or a rate
-                   off, whose phase or amplitude error grows like t) ; fast (p >= 1.5 :
-                   an instability, a chaotic system) ; saturated (the windowed error
-                   reaches 0.1 : diverged).
-    """
-    n, ch = d.shape
-    err = np.abs(s - d)
-    peak = np.abs(d).max(axis=0)
-    rel = np.zeros(n)
-    w = max(1, int(round(env_window * sr)))
-    c2 = np.concatenate([np.zeros((1, ch)), np.cumsum(d * d, axis=0)])
-    lo = np.clip(np.arange(n) - w // 2, 0, n)
-    hi = np.clip(np.arange(n) + w - w // 2, 0, n)
-    env = np.sqrt((c2[hi] - c2[lo]) / np.maximum(hi - lo, 1)[:, None])
-    for c in range(ch):
-        if peak[c] <= 1e-12:
-            continue
-        rel = np.maximum(rel, err[:, c] / np.maximum(env[:, c], max(floor * peak[c], abs_floor)))
-    out = {"rel_max": float(rel.max()) if n else 0.0}
-    for thr in (1e-4, 1e-3):
-        idx = np.flatnonzero(rel > thr)
-        out[f"onset_{thr:g}"] = float(idx[0] / sr) if idx.size else None
-    tw = max(1, int(round(trend_window * sr)))
-    k = n // tw
-    if k < 3:
-        out.update(growth_exp=None, error_class=None)
-        return out
-    e2 = (err[: k * tw] ** 2).reshape(k, tw, ch).sum(axis=1)
-    d2 = (d[: k * tw] ** 2).reshape(k, tw, ch).sum(axis=1)
-    d2 = np.maximum(d2, np.maximum(floor * peak, abs_floor) ** 2 * tw)
-    ew = np.where(peak > 1e-12, np.sqrt(e2 / d2), 0.0).max(axis=1)
-    if not ew.any():
-        out.update(growth_exp=0.0, error_class="exact")
-        return out
-    t = (np.arange(k) + 0.5) * tw / sr
-    y = np.log(np.maximum(ew[1:], 1e-15))
-    x = np.log(t[1:])
-    p = float(np.polyfit(x, y, 1)[0])
-    out["growth_exp"] = p
-    out["error_class"] = ("saturated" if ew.max() >= 0.1 else "flat" if p < 0.25 else
-                          "random-walk" if p < 0.75 else "linear" if p < 1.5 else "fast")
-    return out
+DEFAULT_RATES = list(suites.PRECISION_RATES)
 
 
 def check_test(spec, cfg, args):
+    if not args.aot:
+        return suites.precision(spec, args)
     dsp, name = spec
     res = {"test": name, "file": os.path.relpath(dsp, ROOT), "config": cfg.name, "rates": {}}
     exes = {}
@@ -196,102 +99,12 @@ def check_test(spec, cfg, args):
             res["error"] = f"{precision} build: {err}"
             return res
         exes[precision] = exe
-    base_peak = None
-    for sr in args.rates:
+
+    def both(sr):
         frames = int(round(sr * args.seconds))
-        try:
-            s = render(exes["single"], sr, frames, exes["single"] + f".{sr}.raw")
-            d = render(exes["double"], sr, frames, exes["double"] + f".{sr}.raw")
-        except (RuntimeError, subprocess.TimeoutExpired) as e:
-            res["rates"][sr] = {"error": str(e)}
-            continue
-        m = measure(s, d, sr)
-        if m["peak"] is not None:
-            if base_peak is None:
-                base_peak = m["peak"]
-            m["growth"] = m["peak"] / base_peak if base_peak > 1e-12 else None
-        res["rates"][sr] = m
-    return res
-
-
-def worst(res, key):
-    vals = [m.get(key) for m in res["rates"].values() if m.get(key) is not None]
-    return max(vals) if vals else None
-
-
-def verdict(res, args, baseline):
-    """Return (verdict, reason); a verdict other than ok or expected fails."""
-    name = res["test"]
-    if name in baseline.get("expected", {}):
-        return "expected", baseline["expected"][name]
-    if "error" in res:
-        return "build-error", res["error"]
-    rates = res["rates"]
-    errors = [sr for sr, m in rates.items() if "error" in m]
-    if errors:
-        return "run-error", rates[errors[0]]["error"]
-    bad = [str(sr) for sr, m in rates.items() if not m["finite_double"]]
-    if bad:
-        return "nonfinite-double", "at " + ", ".join(bad) + " Hz"
-    bad = [str(sr) for sr, m in rates.items() if not m["finite_single"]]
-    allowed = set(map(str, baseline.get("nonfinite", {}).get(name, [])))
-    if set(bad) - allowed:
-        return "nonfinite-single", "at " + ", ".join(sorted(set(bad) - allowed, key=int)) + " Hz"
-    level = worst(res, "level")
-    if level is not None and level > args.threshold:
-        limit = baseline.get("level", {}).get(name)
-        if limit is None:
-            return "level", f"level gap {level:.1e} > {args.threshold:g}"
-        if level > limit * baseline.get("margin", 2.0):
-            return "level", f"level gap {level:.1e} > baseline {limit:.1e} x {baseline.get('margin', 2.0):g}"
-    return "ok", ""
-
-
-def stale_baseline(res, baseline):
-    """Baseline entries of this test that it no longer needs."""
-    name, stale = res["test"], []
-    if "error" in res or any("error" in m for m in res["rates"].values()):
-        return stale
-    allowed = set(map(str, baseline.get("nonfinite", {}).get(name, [])))
-    bad = {str(sr) for sr, m in res["rates"].items() if not m["finite_single"]}
-    if allowed - bad:
-        stale.append("nonfinite at " + ", ".join(sorted(allowed - bad, key=int)))
-    # A level entry is reported only once the gap is below the threshold by the
-    # same margin that the baseline allows above its entries: a gap just under
-    # the threshold on this platform may still be just over it on another one.
-    limit = baseline.get("level", {}).get(name)
-    level = worst(res, "level")
-    below = baseline.get("threshold", 1e-3) / baseline.get("margin", 2.0)
-    if limit is not None and level is not None and level <= below:
-        stale.append(f"level (now {level:.1e}, below {below:g})")
-    return stale
-
-
-def make_baseline(results, old, args):
-    """The accepted debt, as measured now; `expected` is kept from the old file."""
-    nonfinite, level = {}, {}
-    for r in results:
-        if r["test"] in old.get("expected", {}) or "error" in r:
-            continue
-        bad = [sr for sr, m in r["rates"].items() if not m.get("finite_single", True)]
-        if bad:
-            nonfinite[r["test"]] = sorted(int(sr) for sr in bad)
-        lv = worst(r, "level")
-        # An infinite gap (a residue where every channel of the double build is
-        # silent) is never recorded: `inf x margin` would accept any gap, and
-        # stop checking the test at all.
-        if lv is not None and args.threshold < lv < float("inf"):
-            level[r["test"]] = float(f"{lv:.2e}")
-    return {
-        "comment": "Accepted single/double precision debt, see scripts/check_precision.py.",
-        "threshold": args.threshold,
-        "margin": old.get("margin", 2.0),
-        "rates": args.rates,
-        "seconds": args.seconds,
-        "expected": old.get("expected", {}),
-        "nonfinite": dict(sorted(nonfinite.items())),
-        "level": dict(sorted(level.items())),
-    }
+        return (render(exes["single"], sr, frames, exes["single"] + f".{sr}.raw"),
+                render(exes["double"], sr, frames, exes["double"] + f".{sr}.raw"))
+    return suites.precision_rates(res, both, args.rates)
 
 
 def main():
@@ -329,7 +142,10 @@ def main():
                    help="run the named configurations in turn, comma-separated, or all: "
                         + "; ".join(f"{n} = faust {f or '(no option)'}, c++ {c}"
                                     for n, (f, c) in CONFIGS.items()))
+    harness.add_options(p, probe_default=False)
     args = p.parse_args()
+    if not harness.require(args, "check_precision.py"):
+        return 2
     args.rates = [int(r) for r in args.rates.split(",")]
     baseline = {}
     if os.path.exists(args.baseline):
@@ -339,6 +155,8 @@ def main():
         p.error("--write-baseline needs a run over all tests")
 
     custom = args.faust_options or args.cxx_options != DEFAULT_CXX_OPTIONS
+    if not args.aot and (custom or args.matrix):
+        p.error("--probe renders with faustprobe: --matrix, --faust-options and --cxx-options are for builds")
     if args.matrix:
         if custom:
             p.error("--matrix and --faust-options/--cxx-options are exclusive")
@@ -396,13 +214,13 @@ def main():
     if args.json:
         with open(args.json, "w") as f:
             json.dump({"rates": args.rates, "seconds": args.seconds,
-                       "threshold": args.threshold,
+                       "threshold": args.threshold, "renderer": harness.describe(args),
                        "configs": {c.name: {"faust_options": c.faust_options,
                                             "cxx_options": c.cxx_options} for c in configs},
                        "results": results}, f, indent=1)
     if args.write_baseline:
         with open(args.baseline, "w") as f:
-            json.dump(make_baseline(results, baseline, args), f, indent=1)
+            json.dump(suites.precision_baseline(results, baseline, args, COMMENT), f, indent=1)
             f.write("\n")
         print(f"[baseline] written to {os.path.relpath(args.baseline, ROOT)}")
     if stale:
@@ -412,7 +230,7 @@ def main():
             print("  " + line)
     runs = f" x {len(configs)} configurations ({', '.join(summary)})" if several else ""
     print(f"\n[precision] {len(specs)} tests{runs} at {', '.join(str(r) for r in args.rates)} Hz "
-          f"in {time.time() - t0:.0f} s: {len(failures)} failed")
+          f"by {harness.describe(args)} in {time.time() - t0:.0f} s: {len(failures)} failed")
     return 1 if failures and not args.write_baseline else 0
 
 
