@@ -269,9 +269,11 @@ def main():
                                   "tests, by key. Each entry gives the reason.",
                        "symbols": dict(sorted(syms.items())),
                        "accepted": dict(sorted(new.items()))})
-    elif stale or set(bound_symbols) - moving_symbols:
+    else:
+        # a partial run cannot tell that a symbol has no test that moves
         stale += [f"{q}: none of its tests moves" for q in bound_symbols
                   if q not in moving_symbols and not (args.dsp or args.filter)]
+    if stale and not args.write_baseline:
         print(f"\nBaseline entries no longer needed (remove them from "
               f"{os.path.relpath(args.baseline, ROOT)}):")
         for line in sorted(stale):
