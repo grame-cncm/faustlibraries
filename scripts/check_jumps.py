@@ -9,9 +9,12 @@ blow up when the setting moves: the state left by one setting is a wrong
 starting point for the other.
 
 For every test of `tests/*.dsp` that has sliders or number entries, this
-script renders with `arch/precision_arch.cpp` (`jump`, in blocks of 512
-frames), one second at each rate, the controls moving at the eighths of the
-run: default, max, min, max, min, max, min, default:
+script renders with `arch/precision_arch.cpp` (`jump`), or with `--probe`
+with the C++ port of faustprobe (faustcheck.suites.jumps: `--at` at the
+eighths of the run, one run per setting, and one `--points` run for the held
+bounds), in blocks of 512 frames, one second at each rate, the controls
+moving at the eighths of the run: default, max, min, max, min, max, min,
+default:
 
 - all of them together (`jump`);
 - each one alone, the others at their default (`jump:I`; skipped when the
@@ -28,11 +31,16 @@ stored. `tests/jumps-baseline.json` lists the accepted cases, per test and
 setting, with the reason; an entry that no longer fails is reported, to be
 removed.
 
-    scripts/check_jumps.py [-k REGEX] [--rates 44100,192000] [FILE.dsp ...]
+    scripts/check_jumps.py [-k REGEX] [--rates 44100,192000] [--probe] [FILE.dsp ...]
     make check-jumps [JUMPS_ARGS="tests/filters_resonator_tests.dsp"]
 
 The builds are those of check_precision.py (`-single` by default, in
-tests/build-precision), so a run after check-precision rebuilds nothing.
+tests/build-precision), so a run after check-precision rebuilds nothing. The
+port gives the same verdicts (December 2026: the 13066 runs, 0 failed, the
+same 18 not judged; 24 peaks more than 1 % apart, noises and chaotic models
+in -single), but compiles once per run: 1949 s against 795 s. With it, the I
+of `jump:I` is the index of the control in the user interface from `faust
+-json`, as precision_arch.cpp lists them.
 Exit status: 0, or 1 on a failure.
 """
 
@@ -45,21 +53,14 @@ import time
 import numpy as np
 
 from checkout import ROOT
-from faustcheck import build, runner
+from faustcheck import build, harness, runner, suites
 
 BASELINE = os.path.join(ROOT, "tests", "jumps-baseline.json")
 
 
-def settings(ctrls):
-    """(jump setting, the held settings of the same bounds, readable name)."""
-    s = [("jump", ("min", "max"), "all jumping")]
-    if len(ctrls) > 1:
-        for i, lo, hi, _, label in ctrls:
-            s.append((f"jump:{i}", (f"min:{i}", f"max:{i}"), f"{label} jumping {lo:g} .. {hi:g}"))
-    return s
-
-
 def check_test(spec, args):
+    if not args.aot:
+        return suites.jumps(spec, args)
     dsp, name = spec
     res = {"test": name, "file": os.path.relpath(dsp, ROOT), "runs": {}}
     exe, err = build.build(dsp, name, args.precision, args.cfg, args)
@@ -93,7 +94,7 @@ def check_test(spec, args):
             return res
         if default is None:
             continue  # check_precision.py judges the default render
-        for key, held, what in settings(ctrls):
+        for key, held, what in suites.jumps_settings(ctrls):
             run = {"what": what}
             try:
                 bounds = [peak(h) for h in held]
@@ -143,14 +144,17 @@ def main():
                    help="largest peak accepted, as a multiple of max(1, default peak, held "
                         "bounds' peaks) (default: %(default)g)")
     runner.add_output(p, BASELINE)
+    harness.add_options(p, probe_default=False)
     args = p.parse_args()
     args.rates = [int(r) for r in args.rates.split(",")]
+    if not harness.require(args, "check_jumps.py"):
+        return 2
     tests, accepted = runner.prepare(p, args)
     t0 = time.time()
     results, failures, stale = runner.run(tests, check_test, args, accepted, setting, where)
     runner.finish(args, results, failures, stale, accepted,
                   {"rates": args.rates, "seconds": args.seconds, "growth": args.growth,
-                   "block": args.block, "precision": args.precision},
+                   "block": args.block, "precision": args.precision, "renderer": harness.describe(args)},
                   "Accepted results of controls jumping between their bounds, "
                   "see scripts/check_jumps.py; each entry gives the reason.",
                   setting, lambda run, why: f"{run['what']}: {why}")
@@ -158,7 +162,8 @@ def main():
     runs = sum(len(r.get("runs", {})) for r in results)
     skipped = sum(1 for r in results for run in r.get("runs", {}).values() if "skip" in run)
     print(f"\n[jumps] {len(tests)} tests, {tested} with controls, {runs} runs at "
-          f"{', '.join(map(str, args.rates))} Hz ({skipped} not judged: a held bound not finite) "
+          f"{', '.join(map(str, args.rates))} Hz by {harness.describe(args)} "
+          f"({skipped} not judged: a held bound not finite) "
           f"in {time.time() - t0:.0f} s: {len(set(failures))} failed")
     return runner.exit_status(failures, args)
 
