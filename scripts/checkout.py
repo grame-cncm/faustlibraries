@@ -29,6 +29,12 @@ except ImportError:
     sys.exit("faustcheck is not installed: python3 -m pip install faustcheck "
              "(--user with the Python 3.9 of Xcode; scripts/README.md, *faustcheck*)")
 
+# the oldest faustcheck the scripts run with: 0.3 has the sr suite check_sr.py judges with
+MINIMUM = (0, 3, 0)
+if tuple(int(n) for n in faustcheck.__version__.split(".")[:3]) < MINIMUM:
+    sys.exit(f"faustcheck {faustcheck.__version__} is too old for these scripts: "
+             f"python3 -m pip install -U faustcheck ({'.'.join(map(str, MINIMUM))} or later)")
+
 faustcheck.configure(
     root=ROOT,
     includes=[ROOT, os.path.join(ROOT, "dx7")],

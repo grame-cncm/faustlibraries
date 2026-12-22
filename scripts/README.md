@@ -171,7 +171,7 @@ ports of instruments to Faust. Install it once:
 python3 -m pip install faustcheck
 ```
 
-(with the Python 3.9 of Xcode, `/usr/bin/python3`, add `--user`; to change
+(0.3 or later, which `scripts/checkout.py` checks; with the Python 3.9 of Xcode, `/usr/bin/python3`, add `--user`; to change
 faustcheck itself, install a clone of it in editable mode, `python3 -m pip
 install --user --no-build-isolation -e faustcheck` with that Python, and
 follow its `AGENTS.md`). The scripts import
@@ -187,7 +187,7 @@ script to the next:
 |---|---|---|
 | `baseline` | the two formats of `tests/*-baseline.json`: `{"comment", "accepted": {case: {key: reason}}}`, plus what a script stores next to it (the `levels` of `check_osc_claims.py`, the `symbols` of `check_sr.py`), and `{test: {"kinds", "reason"}}` (`check_long.py`, `check_weak.py`); and their rule: a deviation not accepted fails, an entry no longer needed is listed, `--write-baseline` keeps the reasons already written and marks the new ones `TODO` | the scripts below but `check_precision.py` |
 | `runner` | the options, the thread pool, the verdict loop, the `--json` report and the exit status of the scripts that check every test of `tests/*.dsp`, each giving only its `check_test` | `check_extremes.py`, `check_jumps.py`, `check_reinit.py` |
-| `suites` | the checks any Faust program can be asked, rendered by faustprobe: `extremes`, `jumps`, `reinit`, `long` (`long_rows`, `long_analyse`); `python -m faustcheck` runs them over a port's case file | `check_extremes.py`, `check_reinit.py`, `check_jumps.py` and `check_long.py` (their renders with `--probe`; the judgement of `check_long.py`) |
+| `suites` | the checks any Faust program can be asked, rendered by faustprobe: `extremes`, `jumps`, `reinit`, `long` (`long_rows`, `long_analyse`), `sr` (`sr_judge`, `sr_compare`, the multisine `noise_lib`); `python -m faustcheck` runs them over a port's case file | `check_extremes.py`, `check_reinit.py`, `check_jumps.py`, `check_long.py` and `check_sr.py` (their renders with `--probe`; the judgement of `check_long.py` and `check_sr.py`) |
 | `harness` | a test rendered by the C++ port of faustprobe (`check_long.py` with `--probe`) with the schedule of `precision_arch.cpp` and `long_arch.cpp` (inputs at zero, buttons and checkboxes pressed until half the run, blocks of 512 or 1024 frames); finding the port (`--faustprobe`, `$FAUSTPROBE_CPP`, `faustprobe-cpp`, then `faustprobe` if it is the port) and checking its libfaust on `ma.isnan`/`ma.isinf` in `-single`; the order of the controls in the user interface, from `faust -json`; `--aot`, `--probe` | `check_extremes.py`, `check_reinit.py`, `check_jumps.py`, `check_long.py` |
 | `specs` | the `*_test` definitions of the tracked `tests/*.dsp`, the `-k` filter; the symbols of the split export and the values their Test section gives | the same, `check_precision.py`, `check_sr.py`, `check_long.py`, `check_weak.py`, the claims scripts |
 | `build` | the AOT build of a test, stamped with its commands and compiler versions: `arch/precision_arch.cpp` and the checkout's libraries by default, another architecture (`check_long.py`) or library directory (`check_sr.py`) in its `Config`; its renders and its list of controls | `check_precision.py` (which re-exports it to `check_backends.py` and `check_identical.py`), `check_jumps.py`, `check_sr.py`, `check_long.py`, `check_weak.py` (the freshness of a faust output); `check_extremes.py` and `check_reinit.py` with `--aot` |
@@ -387,7 +387,8 @@ compare a render that is not finite, which is then counted as not judged
 
 ```
 scripts/check_sr.py [-k REGEX] [--rates 44100,96000,192000] [--seconds 2] [--export DIR]
-                    [--list-bound] [--write-baseline] [--json FILE] [FILE.dsp ...]
+                    [--list-bound] [--write-baseline] [--json FILE] [--probe] [--faustprobe PATH]
+                    [FILE.dsp ...]
 make check-sr [SR_ARGS="tests/xx_tests.dsp"]
 ```
 
@@ -438,7 +439,15 @@ not judged (`--list-bound`). Other tests are accepted by test and key
 (`accepted`). `--write-baseline` proposes the symbols whose Usage parameter
 reads as samples or a coefficient: proposals to check against the doc (the
 `fi.tf*s` coefficients are those of the s-plane, independent of the rate).
-About two minutes for all tests once built, five the first time.
+About two and a half minutes for all tests once built, nineteen when every
+build is made anew (December 2026, a change of `noises.lib`).
+
+The measurements and the multisine are faustcheck's (`faustcheck.suites`:
+`sr_describe`, `sr_compare`, `noise_lib`), which `python -m faustcheck sr`
+runs for the ports. `--probe` renders with the C++ port of faustprobe, the
+copy of the libraries as its last `-I`: the same verdicts in December 2026
+(2661 tests; the judged bands 0.03 dB apart at most; `BS_test`, not judged,
+reads the block size), in six minutes.
 
 The baseline comes from the triage of 2026-10-29, when 471 of the 2352 tests
 moved, updated since: 82 symbols, and 155 tests accepted. A reason starting
@@ -550,7 +559,7 @@ Since December 2026, `check_extremes.py` and `check_reinit.py` render with
 the C++ port of faustprobe, `tools/faustprobe` in the Faust repository:
 libfaust and its LLVM JIT, with no C++ compiler and no build directory (the
 whole suite in 1.5 and 2 minutes; `check_extremes.py` took 13 minutes with
-its builds). `check_long.py` and `check_jumps.py` do with `--probe`. Build the port with
+its builds). `check_long.py`, `check_jumps.py` and `check_sr.py` do with `--probe`. Build the port with
 `make -C tools/faustprobe` there; the scripts take it from `--faustprobe
 PATH`, `$FAUSTPROBE_CPP`, `faustprobe-cpp` on the `PATH`, or `faustprobe` on
 the `PATH` when that is the port (they read its provenance: the faustprobe of
