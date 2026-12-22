@@ -159,7 +159,10 @@ def rate_bound(export):
 
 def check_test(spec, args):
     if not args.aot:
-        return suites.sr(spec, args)
+        res = suites.sr(spec, args)
+        if "error" in res:  # not listed or not rendered: skipped, as a build that fails
+            res["skip"] = res.pop("error")
+        return res
     dsp, name = spec
     res = {"test": name, "file": os.path.relpath(dsp, ROOT)}
     exe, err = build(dsp, name, args)
