@@ -1750,7 +1750,8 @@ _,_,_,_ : selectn(4,2) : _ // selects the 3rd input among 4
 Where:
 
 * `N`: number of inputs (int, known at compile time, N > 0)
-* `i`: input to select (int, numbered from 0)
+* `i`: input to select (int, numbered from 0). With `_`, or without this
+argument, the index is the first input, before the N signals
 
 #### Example test program
 
@@ -1763,6 +1764,7 @@ process = par(n, N, (par(i,N,i) : selectn(N,n)));
 ```
 ba = library("basics.lib");
 selectn_test = (1,2,3,4) : ba.selectn(4, 2);
+selectn_input_index_test = (ba.period(4),1,2,3,4) : ba.selectn(4, _);
 ```
 
 ----

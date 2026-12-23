@@ -74,6 +74,7 @@ selector_test = (0.1, 0.2, 0.3, 0.4) : ba.selector(2, 4);
 cselector_test = (0.1, 0.2, 0.3, 0.4) : ba.cselector(1, 2);
 select2stereo_test = ba.select2stereo(1, (0.1,0.2, 0.3,0.4));
 selectn_test = (1,2,3,4) : ba.selectn(4, 2);
+selectn_input_index_test = (ba.period(4),1,2,3,4) : ba.selectn(4, _);
 selectnX_test = (1,2,3,4) : ba.selectnX(4, 2, \(i,j,x,y).(select2((i >= j), x, y)));
 selectbus_test = (1,2,3,4) : ba.selectbus(2, 2, 1);
 selectxbus_test = (1,2,3,4) : ba.selectxbus(2, 2, 16, checkbox("bus"));

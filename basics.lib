@@ -66,7 +66,7 @@ it = library("interpolators.lib");
 si = library("signals.lib");
 
 declare name "Faust Basic Element Library";
-declare version "1.23.13";
+declare version "1.23.14";
 
 //=============================Conversion Tools===========================================
 //========================================================================================
@@ -2279,7 +2279,8 @@ select2stereo(bpc) = ro.cross2 : select2(bpc), select2(bpc) : _,_;
 // Where:
 //
 // * `N`: number of inputs (int, known at compile time, N > 0)
-// * `i`: input to select (int, numbered from 0)
+// * `i`: input to select (int, numbered from 0). With `_`, or without this
+// argument, the index is the first input, before the N signals
 //
 // #### Example test program
 //
@@ -2292,10 +2293,14 @@ select2stereo(bpc) = ro.cross2 : select2(bpc), select2(bpc) : _,_;
 // ```
 // ba = library("basics.lib");
 // selectn_test = (1,2,3,4) : ba.selectn(4, 2);
+// selectn_input_index_test = (ba.period(4),1,2,3,4) : ba.selectn(4, _);
 // ```
 //----------------------------
-selectn(N,i) = selectnX(N,i,selector)
+selectn(N,i) = i, par(j,N,_) : \(k).(selectnX(N,k,selector))
 with {
+    // `i` enters once, by a wire: selectnX copies its index in each of its
+    // N-1 nodes, and copies of a selectn used as an index multiply with the
+    // nesting (compilation time).
     selector(i,j,x,y) = select2((i >= j), x, y);
 };
 
