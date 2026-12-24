@@ -988,6 +988,50 @@ def build_all(out_dir: Path, wanted: set[str]) -> None:
                       checks=[(0, 10000.0, -30.0, None)],
                       amp=0.001, ylim=(-80, 25))
 
+    # Ivantsov's decramped filters at 10 kHz, against the analog magnitudes
+    def follows_analog(analog, tol_db):
+        """Curve i within tol_db of analog[i](z), z = j*f/10 kHz, from 20 Hz
+        to 20 kHz, and within 0.02 dB of it at 10 kHz."""
+        def custom(stem, freq, curves):
+            sel = (freq >= 20.0) & (freq <= 20000.0)
+            z = 1j * freq / 10000.0
+            for i, h in analog.items():
+                gap = np.abs(curves[i] - 20 * np.log10(np.abs(h(z)) + 1e-12))
+                worst = gap[sel].max()
+                check(worst <= tol_db, f"{stem}: variant {i} is {worst:.2f} dB "
+                      f"off the analog magnitude, expected <= {tol_db} dB")
+                at_fc = db_at(freq, gap, 10000.0)
+                check(at_fc <= 0.02, f"{stem}: variant {i} is {at_fc:.3f} dB "
+                      "off the analog magnitude at its cutoff")
+        return custom
+
+    if go("ve_onePoleDecramped"):
+        a = 10 ** (12 / 40)  # square root of the 12 dB gain
+        freq_response(out_dir / "ve_onePoleDecramped.svg", "ve_onePoleDecramped",
+                      "ve.onePoleDecramped — lp, hp, ls and hs at 10 kHz",
+                      [("lp", "ve.onePoleDecramped.lp(10000)"),
+                       ("hp", "ve.onePoleDecramped.hp(10000)"),
+                       ("ls, 12 dB", "ve.onePoleDecramped.ls(10000, 12)"),
+                       ("hs, 12 dB", "ve.onePoleDecramped.hs(10000, 12)")],
+                      custom=follows_analog({
+                          0: lambda z: 1 / (1 + z),
+                          1: lambda z: z / (1 + z),
+                          2: lambda z: a * (a + z) / (1 + a * z),
+                          3: lambda z: a * (1 + a * z) / (a + z)}, 0.5),
+                      ylim=(-30, 15))
+    if go("ve_svfDecramped"):
+        a = 10 ** (12 / 40)
+        freq_response(out_dir / "ve_svfDecramped.svg", "ve_svfDecramped",
+                      "ve.svfDecramped and fi.svf at 10 kHz (bilinear cramping)",
+                      [("ve.svfDecramped.lp, Q=0.707", "ve.svfDecramped.lp(10000, 0.707)"),
+                       ("fi.svf.lp, Q=0.707", "fi.svf.lp(10000, 0.707)"),
+                       ("ve.svfDecramped.bell, Q=1, 12 dB", "ve.svfDecramped.bell(10000, 1, 12)"),
+                       ("fi.svf.bell, Q=1, 12 dB", "fi.svf.bell(10000, 1, 12)")],
+                      custom=follows_analog({
+                          0: lambda z: 1 / (z * z + z / 0.707 + 1),
+                          2: lambda z: (z * z + a * z + 1) / (z * z + z / a + 1)}, 1.0),
+                      ylim=(-40, 15))
+
     # ---- webaudio.lib: the eight biquads --------------------------------
     wa_figs = [
         ("wa_lowpass2", "wa.lowpass2(1000, Q, 0)",

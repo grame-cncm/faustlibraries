@@ -4,13 +4,14 @@
 // This library provides virtual analog (VA) audio effects modeled after classic
 // analog circuitry. It includes nonlinear filters and effects.
 //
-// The virtual analog filter library is organized into 6 sections:
+// The virtual analog filter library is organized into 7 sections:
 //
 // * [Moog Filters](#moog-filters)
 // * [Korg 35 Filters](#korg-35-filters)
 // * [Oberheim Filters](#oberheim-filters)
 // * [Sallen Key Filters](#sallen-key-filters)
 // * [Vicanek's Matched (Decramped) Second-Order Filters](#vicaneks-matched-decramped-second-order-filters)
+// * [Ivantsov's Decramped First- and Second-Order Filters](#ivantsovs-decramped-first-and-second-order-filters)
 // * [Effects](#effects)
 //
 // #### References
@@ -29,7 +30,7 @@ it = library("interpolators.lib");
 os = library("oscillators.lib");
 
 declare name "Faust Virtual Analog Filter Effect Library";
-declare version "1.7.3";
+declare version "1.8.0";
 
 //########################################################################################
 /************************************************************************
@@ -1258,6 +1259,10 @@ sallenKey2ndOrderHPF(normFreq,Q) = sallenKey2ndOrder(normFreq,Q) : !,!,_;
 // at every sample rate: a low `CF` or a high `Q` stays within about 1e-5 of the
 // double-precision output (1e-4 for `bandpass2Matched`).
 //
+// They are for fixed or slowly moving parameters: their recurrence is a direct
+// form, which diverges when `CF` is modulated at audio rate from `Q` = 6 on. To
+// modulate a filter, use `svfDecramped` (next section).
+//
 // #### References
 //
 // * Vicanek, M. (2016) *Matched Second Order Digital Filters*
@@ -1872,6 +1877,263 @@ lowshelf2Matched(G, CF, x) = G * _matched2Filter(_shelf2Matched(1.0 / G, G, CF),
 declare highshelf2Matched author "Dario Sanfilippo";
 declare highshelf2Matched license "MIT";
 highshelf2Matched(G, CF, x) = _matched2Filter(_shelf2Matched(G, 1.0 / G, CF), x);
+
+//====================Ivantsov's Decramped First- and Second-Order Filters========
+// First- and second-order filters whose magnitude response follows the analog one up to
+// the Nyquist frequency, after Yuriy Ivantsov, for cutoffs that are modulated.
+//
+// The bilinear transform maps the whole analog frequency axis onto the band
+// below Nyquist: at `SR` = 44.1 kHz, a second-order lowpass at 10 kHz is 24 dB too
+// low at 20 kHz, and a bell gets narrower ("cramped"). These filters correct it like the
+// `*2Matched` ones above, but they are realized as trapezoidal integrators
+// (the structure of `fi.svf`), whose state cannot grow by itself whatever the
+// motion of the coefficients: they can be modulated at audio rate and at a
+// high `Q`, where the direct form of the `*2Matched` filters diverges.
+//
+// #### Method
+//
+// With t = tan(PI*f/SR), the bilinear transform replaces the analog frequency by t. Here
+// the squared magnitude of the analog filter is taken at
+// W(f) = t/sqrt(1 + sigma^2*t^2), which stays close to PI*f/SR up to Nyquist when
+// sigma is close to 2/PI. The result is a ratio of two polynomials in t^2, that
+// is, the squared magnitude of a digital filter of the same order, whose
+// stable poles and minimum-phase zeros have a closed form. The analog cutoff is
+// placed at W(freq), so that the gain at `freq` is exact (`omega` correction,
+// sigma = 2/PI); the highpass filters have it at PI*freq/SR and adjust sigma
+// instead (`sigma` correction), which keeps their slope exact at low frequencies.
+//
+// The magnitude is the one that is matched. The phase is that of a
+// minimum-phase filter, and an allpass gains nothing from the method: use
+// `fi.svf.ap`.
+//
+// #### References
+//
+// * Yuriy Ivantsov, *On the ideal bilinear and biquadratic digital filter*:
+//   <https://ivantsovy.com/research/paper1.pdf>
+// * Yuriy Ivantsov, *On the state space of a linear digital filter*:
+//   <https://ivantsovy.com/research/paper2.pdf>
+// * <https://github.com/yIvantsov/ivantsov-filters>, the C++ code this section is ported from
+//================================================================================
+
+// Internal helpers of onePoleDecramped and svfDecramped: the placement of the cutoff,
+// H = W(freq)^2, sigma^2 (s2), u = sigma^2*H and q = 1 - u, each computed
+// without cancellation. freq is clamped to [0, SR/2], where everything is finite.
+//
+// _decrampedOmega: sigma = 2/PI and H = 1/(sigma^2 + cot(h)^2), h = PI*freq/SR.
+_decrampedOmega(freq) = environment {
+    h = ma.PI * max(0, min(freq / ma.SR, 0.5));
+    s2 = 4.0 / (ma.PI * ma.PI);
+    ss = sin(h) * sin(h);
+    cc = cos(h) * cos(h);
+    id = 1.0 / (cc + s2 * ss) : min(ma.MAX);
+    H = ss * id;
+    u = s2 * H;
+    q = cc * id;
+};
+// _decrampedSigma: H = h^2 and sigma^2 = 1/h^2 - cot(h)^2, so that q = (h*cot(h))^2.
+// h is at least EPSILON, for the quotient h/sin(h). u is not accurate at a low h, in relative
+// terms, but it is then added to numbers of order 1.
+_decrampedSigma(freq) = environment {
+    h = ma.PI * max(0, min(freq / ma.SR, 0.5)) : max(ma.EPSILON);
+    H = h * h;
+    q = (cos(h) * h / sin(h)) ^ 2;
+    u = 1.0 - q;
+};
+
+//----------`(ve.)onePoleDecramped`---------------------------------------------
+// An environment with `lp`, `hp`, `ls` and `hs` first-order filters, whose magnitude
+// response follows the analog one up to the Nyquist frequency.
+//
+// From 20 Hz to 20 kHz at `SR` = 44.1 kHz, their magnitude stays within
+// 1 dB (`lp`) or 0.3 dB (`hp`, `ls` and `hs`, for gains of -12 to 12 dB) of the analog
+// filter, for `freq` between 1 and 16 kHz. The gain at `freq` is exact. The
+// parameters can be modulated at audio rate.
+//
+// #### Usage
+//
+// ```
+// _ : onePoleDecramped.lp(freq) : _
+// _ : onePoleDecramped.hp(freq) : _
+// _ : onePoleDecramped.ls(freq, gain) : _
+// _ : onePoleDecramped.hs(freq, gain) : _
+// ```
+//
+// Where:
+//
+// * `freq`: cutoff frequency in Hz (-3 dB; half the gain in dB for `ls` and `hs`), clamped to [0, SR/2]
+// * `gain`: gain of the shelf in dB (`ls` and `hs` only)
+//
+// #### Test
+// ```
+// ve = library("vaeffects.lib");
+// os = library("oscillators.lib");
+// no = library("noises.lib");
+// ba = library("basics.lib");
+// ma = library("maths.lib");
+// onePoleDecramped_test = no.noise <: ve.onePoleDecramped.lp(5000), ve.onePoleDecramped.hp(5000), ve.onePoleDecramped.ls(5000, 12), ve.onePoleDecramped.hs(5000, 12);
+// onePoleDecramped_low_test = no.noise <: ve.onePoleDecramped.lp(20), ve.onePoleDecramped.hp(20), ve.onePoleDecramped.ls(20, -12), ve.onePoleDecramped.hs(20, -12);
+// onePoleDecramped_dc_test = no.noise <: ve.onePoleDecramped.hp(0), ve.onePoleDecramped.ls(0, 12), ve.onePoleDecramped.hs(0, 12);
+// onePoleDecramped_nyquist_test = no.noise <: ve.onePoleDecramped.lp(0.6*ma.SR), ve.onePoleDecramped.hp(0.6*ma.SR), ve.onePoleDecramped.ls(0.6*ma.SR, 12), ve.onePoleDecramped.hs(0.6*ma.SR, 12);
+// onePoleDecramped_slider_test = no.noise <: ve.onePoleDecramped.lp(fc), ve.onePoleDecramped.hp(fc), ve.onePoleDecramped.ls(fc, gain), ve.onePoleDecramped.hs(fc, gain) with { fc = hslider("onePoleDecramped:freq", 5000, 20, 20000, 1); gain = hslider("onePoleDecramped:gain", 6, -24, 24, 0.1); };
+// onePoleDecramped_modulated_test = no.noise <: ve.onePoleDecramped.lp(fc), ve.onePoleDecramped.hp(fc), ve.onePoleDecramped.ls(fc, gain), ve.onePoleDecramped.hs(fc, gain) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); fc = 20*pow(1000, tri); gain = 24*tri - 12; };
+// onePoleDecramped_jump_test = no.noise <: ve.onePoleDecramped.lp(fc), ve.onePoleDecramped.hp(fc), ve.onePoleDecramped.ls(fc, gain), ve.onePoleDecramped.hs(fc, gain) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; fc = 20*pow(1000, sq); gain = 24*sq - 12; };
+// onePoleDecramped_audio_modulated_test = 0.1*no.noise <: ve.onePoleDecramped.lp(fc), ve.onePoleDecramped.hp(fc), ve.onePoleDecramped.ls(fc, 12), ve.onePoleDecramped.hs(fc, 12) with { fc = max(20, 1000*(1 + 0.9*os.tosc(500))); };
+// ```
+//
+// #### References
+//
+// * <https://github.com/yIvantsov/ivantsov-filters>
+//---------------------------------------------------------------------
+declare onePoleDecramped author "Yuriy Ivantsov";
+declare onePoleDecramped copyright "Copyright (c) 2025-2026 Yuriy Ivantsov";
+declare onePoleDecramped license "MIT";
+onePoleDecramped = environment {
+    // (c0 + c1*s)/(1 + s), s = z/g with z the bilinear variable: a trapezoidal integrator
+    // whose highpass output is computed first.
+    section(g, c1, c0) = tick ~ _ : !, _
+    with {
+        i1g = 1.0 / (1.0 + g) : min(ma.MAX);
+        tick(ic, x) = lp + g * hp, c1 * hp + c0 * lp
+        with {
+            hp = (x - ic) * i1g;
+            lp = ic + g * hp;
+        };
+    };
+    // The corner of 1/(1 + Omega^2/(w0^2*a)), w0 being the cutoff
+    corner(p, a) = sqrt(p.H * a / (1.0 + p.u * a));
+
+    lp(f) = section(g, sqrt(p.s2) * g, 1.0) with { p = _decrampedOmega(f); g = corner(p, 1.0); };
+    hp(f) = section(corner(p, 1.0), 1.0 / sqrt(1.0 + p.u), 0.0) with { p = _decrampedSigma(f); };
+    // c1 = corner(p, A)/corner(p, 1/A), where p.H, 0 at 0 Hz, cancels out
+    hs(f, G) = section(corner(p, A), A * sqrt((1.0 + p.u / A) / (1.0 + p.u * A)), 1.0)
+    with { p = _decrampedOmega(f); A = pow(10.0, G / 20.0); };
+    ls(f, G) = hs(f, 0.0 - G) : *(pow(10.0, G / 20.0));
+};
+
+//----------`(ve.)svfDecramped`-------------------------------------------------
+// An environment with `lp`, `bp`, `hp`, `notch`, `peak`, `bell`, `ls` and `hs` second-order
+// filters, whose magnitude response follows the analog one up to the
+// Nyquist frequency. They have the names, the parameters and the analog prototypes
+// of `fi.svf`, which they can replace: `fi.svf.lp(freq, Q)` becomes
+// `ve.svfDecramped.lp(freq, Q)`.
+//
+// The gain at `freq` is exact. From 20 Hz to 20 kHz at `SR` = 44.1 kHz with
+// `Q` = 0.707, the largest deviation from the analog magnitude, in dB, is:
+//
+// | `freq` | 1 kHz | 5 kHz | 10 kHz | 16 kHz |
+// |---|---|---|---|---|
+// | `lp` | 1.9 | 1.6 | 0.8 | 0.5 |
+// | `bp` | 1.0 | 0.8 | 0.5 | 1.0 |
+// | `hp` | 0.0 | 0.0 | 0.2 | 0.5 |
+// | `bell`, 12 dB | 0.0 | 0.4 | 0.5 | 0.6 |
+// | `ls`, `hs`, 12 dB | 0.0 | 0.1 | 0.3 | 0.4 |
+// | `fi.svf.lp` | 27 | 26 | 24 | 14 |
+//
+// The parameters can be modulated at audio rate, at any `Q`.
+//
+// #### Usage
+//
+// ```
+// _ : svfDecramped.lp(freq, Q) : _
+// _ : svfDecramped.bp(freq, Q) : _
+// _ : svfDecramped.hp(freq, Q) : _
+// _ : svfDecramped.notch(freq, Q) : _
+// _ : svfDecramped.peak(freq, Q) : _
+// _ : svfDecramped.bell(freq, Q, gain) : _
+// _ : svfDecramped.ls(freq, Q, gain) : _
+// _ : svfDecramped.hs(freq, Q, gain) : _
+// ```
+//
+// Where:
+//
+// * `freq`: cutoff or center frequency in Hz, clamped to [0, SR/2]
+// * `Q`: quality factor, positive. The gain at `freq` is `Q` for `lp`, `bp` and `hp`, as with `fi.svf`
+// * `gain`: gain in dB (`bell`, `ls` and `hs` only)
+//
+// #### Test
+// ```
+// ve = library("vaeffects.lib");
+// os = library("oscillators.lib");
+// no = library("noises.lib");
+// ba = library("basics.lib");
+// ma = library("maths.lib");
+// svfDecramped_lp_test = no.noise : ve.svfDecramped.lp(5000, 0.707);
+// svfDecramped_bp_test = no.noise : ve.svfDecramped.bp(5000, 0.707);
+// svfDecramped_hp_test = no.noise : ve.svfDecramped.hp(5000, 0.707);
+// svfDecramped_notch_test = no.noise : ve.svfDecramped.notch(5000, 0.707);
+// svfDecramped_peak_test = no.noise : ve.svfDecramped.peak(5000, 0.707);
+// svfDecramped_bell_test = no.noise : ve.svfDecramped.bell(5000, 0.707, 12);
+// svfDecramped_ls_test = no.noise : ve.svfDecramped.ls(5000, 0.707, 12);
+// svfDecramped_hs_test = no.noise : ve.svfDecramped.hs(5000, 0.707, 12);
+// svfDecramped_low_test = no.noise <: ve.svfDecramped.lp(20, 10), ve.svfDecramped.bp(20, 10), ve.svfDecramped.hp(20, 10), ve.svfDecramped.bell(20, 10, 12), ve.svfDecramped.ls(20, 0.707, 12), ve.svfDecramped.hs(20, 0.707, -12);
+// svfDecramped_dc_test = no.noise <: ve.svfDecramped.hp(0, 2), ve.svfDecramped.notch(0, 2), ve.svfDecramped.bell(0, 2, 12), ve.svfDecramped.ls(0, 2, 12), ve.svfDecramped.hs(0, 2, 12);
+// svfDecramped_nyquist_test = no.noise <: ve.svfDecramped.lp(0.6*ma.SR, 5), ve.svfDecramped.bp(0.6*ma.SR, 5), ve.svfDecramped.hp(0.6*ma.SR, 5), ve.svfDecramped.bell(0.6*ma.SR, 5, 12), ve.svfDecramped.ls(0.6*ma.SR, 5, 12), ve.svfDecramped.hs(0.6*ma.SR, 5, 12);
+// svfDecramped_slider_test = no.noise <: ve.svfDecramped.lp(fc, Q), ve.svfDecramped.hp(fc, Q), ve.svfDecramped.bell(fc, Q, gain), ve.svfDecramped.hs(fc, Q, gain) with { fc = hslider("svfDecramped:freq", 5000, 20, 20000, 1); Q = hslider("svfDecramped:Q", 0.707, 0.5, 20, 0.01); gain = hslider("svfDecramped:gain", 6, -24, 24, 0.1); };
+// svfDecramped_modulated_test = no.noise <: ve.svfDecramped.lp(fc, 5), ve.svfDecramped.hp(fc, 5), ve.svfDecramped.bell(fc, 5, gain), ve.svfDecramped.hs(fc, 5, gain) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); fc = 20*pow(1000, tri); gain = 24*tri - 12; };
+// svfDecramped_jump_test = no.noise <: ve.svfDecramped.lp(fc, 5), ve.svfDecramped.hp(fc, 5), ve.svfDecramped.bell(fc, 5, gain), ve.svfDecramped.hs(fc, 5, gain) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; fc = 20*pow(1000, sq); gain = 24*sq - 12; };
+// svfDecramped_audio_modulated_test = 0.1*no.noise <: ve.svfDecramped.lp(fc, 10), ve.svfDecramped.bp(fc, 10), ve.svfDecramped.hp(fc, 10) with { fc = max(20, 1000*(1 + 0.9*os.tosc(500))); };
+// ```
+//
+// #### References
+//
+// * <https://github.com/yIvantsov/ivantsov-filters>
+//---------------------------------------------------------------------
+declare svfDecramped author "Yuriy Ivantsov";
+declare svfDecramped copyright "Copyright (c) 2025-2026 Yuriy Ivantsov";
+declare svfDecramped license "MIT";
+svfDecramped = environment {
+    // (c2*s^2 + c1*s + c0)/(s^2 + k*s + 1), s = z/g with z the bilinear variable: the trapezoidal
+    // state-variable filter of fi.svf, whose highpass is computed first (see there).
+    // Ivantsov's own state space is this one, his second state being -ic1. With no input, each
+    // sample changes ic1^2 + ic2^2 by -4*g*k*v1^2, whatever g and k are at that sample: the
+    // state cannot grow when they are modulated.
+    section(g, k, c2, c1, c0) = tick ~ (_, _) : !, !, _
+    with {
+        d = 1.0 / (1.0 + g * (g + k)) : min(ma.MAX);
+        tick(ic1, ic2, x) = v1 + g * hp, v2 + g * v1, c2 * hp + c1 * v1 + c0 * v2
+        with {
+            hp = (x - (g + k) * ic1 - ic2) * d;
+            v1 = ic1 + g * hp;
+            v2 = ic2 + g * v1;
+        };
+    };
+
+    // The quadratic s^2 + k*s + 1, s = z/g, whose squared magnitude is the analog one
+    // (1 - X)^2 + X*iq2, X = (Omega/w0)^2/a, times (1 + sigma^2*t^2)^2, with w0 the cutoff placed
+    // by p, iq2 = 1/Q^2 and a = 1 except in the shelves: H = p.H*a, u = p.u*a and
+    // q = 1 - u. Ivantsov's coefficients contain v + k, which cancels at a high Q; with
+    // r = v*H, they are sums of positive terms:
+    //   r^2 = (1 - u)^2 + iq2*u, g^2 = H/r, k^2 = (iq2 + 2*(r - (1 - u)))/r,
+    //   r - (1 - u) = iq2*u/(r + 1 - u) when u < 1.
+    quad(H, u, q, iq2) = environment {
+        r = sqrt(q * q + iq2 * u);
+        m = r + abs(q);
+        ir = 1.0 / r : min(ma.MAX);
+        g = sqrt(H * ir);
+        k = sqrt((iq2 + 2.0 * ba.if(q > 0.0, iq2 * u / m, m)) * ir);
+    };
+    // The section with the quadratic n over the quadratic d, a = sqrt(d.H/n.H): d.g/n.g is
+    // written without H, which is 0 at 0 Hz
+    ratio(a, n, d) = section(d.g, d.k, R * R, n.k * R, 1.0) with { R = a * sqrt(n.r * d.ir); };
+    prototype(p, Q) = quad(p.H, p.u, p.q, 1.0 / (Q * Q));
+    scaled(p, a, Q) = quad(p.H * a, p.u * a, 1.0 - p.u * a, 1.0 / (Q * Q));
+
+    lp(f, Q) = section(e.g, e.k, sg * sg, 2.0 * sg, 1.0)
+    with { p = _decrampedOmega(f); e = prototype(p, Q); sg = sqrt(p.s2) * e.g; };
+    bp(f, Q) = section(e.g, e.k, sqrt(p.u) * e.ir, sqrt(e.ir), 0.0)
+    with { p = _decrampedOmega(f); e = prototype(p, Q); };
+    hp(f, Q) = section(e.g, e.k, e.ir, 0.0, 0.0)
+    with { e = prototype(_decrampedSigma(f), Q); };
+    notch(f, Q) = section(e.g, e.k, p.q * e.ir, 0.0, 1.0)
+    with { p = _decrampedOmega(f); e = prototype(p, Q); };
+    peak(f, Q) = section(e.g, e.k, (1.0 + p.u) * e.ir, 0.0, -1.0)
+    with { p = _decrampedOmega(f); e = prototype(p, Q); };
+    bell(f, Q, G) = ratio(1.0, prototype(p, Q / A), prototype(p, Q * A))
+    with { p = _decrampedOmega(f); A = pow(10.0, G / 40.0); };
+    hs(f, Q, G) = ratio(A, scaled(p, 1.0 / A, Q), scaled(p, A, Q))
+    with { p = _decrampedOmega(f); A = pow(10.0, G / 40.0); };
+    ls(f, Q, G) = hs(f, Q, 0.0 - G) : *(pow(10.0, G / 20.0));
+};
 
 //=========================================Effects========================================
 //========================================================================================

@@ -248,6 +248,31 @@ highshelf2Matched_modulated_test = no.noise : ve.highshelf2Matched(0.25*pow(16, 
 highshelf2Matched_low_test = no.noise : ve.highshelf2Matched(0.25, 20);
 highshelf2Matched_unity_test = no.noise : ve.highshelf2Matched(1, 500);
 
+onePoleDecramped_test = no.noise <: ve.onePoleDecramped.lp(5000), ve.onePoleDecramped.hp(5000), ve.onePoleDecramped.ls(5000, 12), ve.onePoleDecramped.hs(5000, 12);
+onePoleDecramped_low_test = no.noise <: ve.onePoleDecramped.lp(20), ve.onePoleDecramped.hp(20), ve.onePoleDecramped.ls(20, -12), ve.onePoleDecramped.hs(20, -12);
+onePoleDecramped_dc_test = no.noise <: ve.onePoleDecramped.hp(0), ve.onePoleDecramped.ls(0, 12), ve.onePoleDecramped.hs(0, 12);
+onePoleDecramped_nyquist_test = no.noise <: ve.onePoleDecramped.lp(0.6*ma.SR), ve.onePoleDecramped.hp(0.6*ma.SR), ve.onePoleDecramped.ls(0.6*ma.SR, 12), ve.onePoleDecramped.hs(0.6*ma.SR, 12);
+onePoleDecramped_slider_test = no.noise <: ve.onePoleDecramped.lp(fc), ve.onePoleDecramped.hp(fc), ve.onePoleDecramped.ls(fc, gain), ve.onePoleDecramped.hs(fc, gain) with { fc = hslider("onePoleDecramped:freq", 5000, 20, 20000, 1); gain = hslider("onePoleDecramped:gain", 6, -24, 24, 0.1); };
+onePoleDecramped_modulated_test = no.noise <: ve.onePoleDecramped.lp(fc), ve.onePoleDecramped.hp(fc), ve.onePoleDecramped.ls(fc, gain), ve.onePoleDecramped.hs(fc, gain) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); fc = 20*pow(1000, tri); gain = 24*tri - 12; };
+onePoleDecramped_jump_test = no.noise <: ve.onePoleDecramped.lp(fc), ve.onePoleDecramped.hp(fc), ve.onePoleDecramped.ls(fc, gain), ve.onePoleDecramped.hs(fc, gain) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; fc = 20*pow(1000, sq); gain = 24*sq - 12; };
+onePoleDecramped_audio_modulated_test = 0.1*no.noise <: ve.onePoleDecramped.lp(fc), ve.onePoleDecramped.hp(fc), ve.onePoleDecramped.ls(fc, 12), ve.onePoleDecramped.hs(fc, 12) with { fc = max(20, 1000*(1 + 0.9*os.tosc(500))); };
+
+svfDecramped_lp_test = no.noise : ve.svfDecramped.lp(5000, 0.707);
+svfDecramped_bp_test = no.noise : ve.svfDecramped.bp(5000, 0.707);
+svfDecramped_hp_test = no.noise : ve.svfDecramped.hp(5000, 0.707);
+svfDecramped_notch_test = no.noise : ve.svfDecramped.notch(5000, 0.707);
+svfDecramped_peak_test = no.noise : ve.svfDecramped.peak(5000, 0.707);
+svfDecramped_bell_test = no.noise : ve.svfDecramped.bell(5000, 0.707, 12);
+svfDecramped_ls_test = no.noise : ve.svfDecramped.ls(5000, 0.707, 12);
+svfDecramped_hs_test = no.noise : ve.svfDecramped.hs(5000, 0.707, 12);
+svfDecramped_low_test = no.noise <: ve.svfDecramped.lp(20, 10), ve.svfDecramped.bp(20, 10), ve.svfDecramped.hp(20, 10), ve.svfDecramped.bell(20, 10, 12), ve.svfDecramped.ls(20, 0.707, 12), ve.svfDecramped.hs(20, 0.707, -12);
+svfDecramped_dc_test = no.noise <: ve.svfDecramped.hp(0, 2), ve.svfDecramped.notch(0, 2), ve.svfDecramped.bell(0, 2, 12), ve.svfDecramped.ls(0, 2, 12), ve.svfDecramped.hs(0, 2, 12);
+svfDecramped_nyquist_test = no.noise <: ve.svfDecramped.lp(0.6*ma.SR, 5), ve.svfDecramped.bp(0.6*ma.SR, 5), ve.svfDecramped.hp(0.6*ma.SR, 5), ve.svfDecramped.bell(0.6*ma.SR, 5, 12), ve.svfDecramped.ls(0.6*ma.SR, 5, 12), ve.svfDecramped.hs(0.6*ma.SR, 5, 12);
+svfDecramped_slider_test = no.noise <: ve.svfDecramped.lp(fc, Q), ve.svfDecramped.hp(fc, Q), ve.svfDecramped.bell(fc, Q, gain), ve.svfDecramped.hs(fc, Q, gain) with { fc = hslider("svfDecramped:freq", 5000, 20, 20000, 1); Q = hslider("svfDecramped:Q", 0.707, 0.5, 20, 0.01); gain = hslider("svfDecramped:gain", 6, -24, 24, 0.1); };
+svfDecramped_modulated_test = no.noise <: ve.svfDecramped.lp(fc, 5), ve.svfDecramped.hp(fc, 5), ve.svfDecramped.bell(fc, 5, gain), ve.svfDecramped.hs(fc, 5, gain) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); fc = 20*pow(1000, tri); gain = 24*tri - 12; };
+svfDecramped_jump_test = no.noise <: ve.svfDecramped.lp(fc, 5), ve.svfDecramped.hp(fc, 5), ve.svfDecramped.bell(fc, 5, gain), ve.svfDecramped.hs(fc, 5, gain) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; fc = 20*pow(1000, sq); gain = 24*sq - 12; };
+svfDecramped_audio_modulated_test = 0.1*no.noise <: ve.svfDecramped.lp(fc, 10), ve.svfDecramped.bp(fc, 10), ve.svfDecramped.hp(fc, 10) with { fc = max(20, 1000*(1 + 0.9*os.tosc(500))); };
+
 wah4_test = os.tosc(220) : ve.wah4(800);
 wah4_slider_test = os.tosc(220)
   : ve.wah4(
