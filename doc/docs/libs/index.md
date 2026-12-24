@@ -1254,6 +1254,7 @@
 [(ve.)highshelf2Matched](vaeffects.md#vehighshelf2matched)
 [(ve.)onePoleDecramped](vaeffects.md#veonepoledecramped)
 [(ve.)svfDecramped](vaeffects.md#vesvfdecramped)
+[(ve.)butterworthDecramped](vaeffects.md#vebutterworthdecramped)
 [(ve.)wah4](vaeffects.md#vewah4)
 [(ve.)autowah](vaeffects.md#veautowah)
 [(ve.)crybaby](vaeffects.md#vecrybaby)

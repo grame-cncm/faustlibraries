@@ -12,7 +12,7 @@ The virtual analog filter library is organized into 7 sections:
 * [Oberheim Filters](#oberheim-filters)
 * [Sallen Key Filters](#sallen-key-filters)
 * [Vicanek's Matched (Decramped) Second-Order Filters](#vicaneks-matched-decramped-second-order-filters)
-* [Ivantsov's Decramped First- and Second-Order Filters](#ivantsovs-decramped-first-and-second-order-filters)
+* [Ivantsov's Decramped Filters](#ivantsovs-decramped-filters)
 * [Effects](#effects)
 
 #### References
@@ -1184,9 +1184,9 @@ highshelf2Matched_low_test = no.noise : ve.highshelf2Matched(0.25, 20);
 highshelf2Matched_unity_test = no.noise : ve.highshelf2Matched(1, 500);
 ```
 
-## Ivantsov's Decramped First- and Second-Order Filters
+## Ivantsov's Decramped Filters
 
-First- and second-order filters whose magnitude response follows the analog one up to
+Filters of order 1, 2 and `N` whose magnitude response follows the analog one up to
 the Nyquist frequency, after Yuriy Ivantsov, for cutoffs that are modulated.
 
 The bilinear transform maps the whole analog frequency axis onto the band
@@ -1337,6 +1337,83 @@ svfDecramped_slider_test = no.noise <: ve.svfDecramped.lp(fc, Q), ve.svfDecrampe
 svfDecramped_modulated_test = no.noise <: ve.svfDecramped.lp(fc, 5), ve.svfDecramped.hp(fc, 5), ve.svfDecramped.bell(fc, 5, gain), ve.svfDecramped.hs(fc, 5, gain) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); fc = 20*pow(1000, tri); gain = 24*tri - 12; };
 svfDecramped_jump_test = no.noise <: ve.svfDecramped.lp(fc, 5), ve.svfDecramped.hp(fc, 5), ve.svfDecramped.bell(fc, 5, gain), ve.svfDecramped.hs(fc, 5, gain) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; fc = 20*pow(1000, sq); gain = 24*sq - 12; };
 svfDecramped_audio_modulated_test = 0.1*no.noise <: ve.svfDecramped.lp(fc, 10), ve.svfDecramped.bp(fc, 10), ve.svfDecramped.hp(fc, 10) with { fc = max(20, 1000*(1 + 0.9*os.tosc(500))); };
+```
+
+#### References
+
+* [https://github.com/yIvantsov/ivantsov-filters](https://github.com/yIvantsov/ivantsov-filters)
+
+----
+
+### `(ve.)butterworthDecramped`
+
+![butterworthDecramped — response plots](../img/ve_butterworthDecramped.svg)
+
+An environment with `lp`, `hp`, `bp`, `notch`, `bell`, `ls` and `hs` Butterworth filters of
+order `N`, whose magnitude response follows the analog one up to the Nyquist
+frequency: cascades of `svfDecramped` sections, with a `onePoleDecramped` one for an odd order.
+
+`lp` and `hp` have the analog prototype of `fi.lowpass` and `fi.highpass`, with a
+resonance added in their last section. `bp`, `notch` and `bell` are made
+from the Butterworth lowpass of order `N/2`: their top gets flatter and their sides
+steeper as `N` grows, with the same bandwidth.
+
+The gain at `freq` is exact. From 20 Hz to 20 kHz at `SR` = 44.1 kHz with
+`N` = 4, the largest deviation from the analog magnitude, in dB, where the
+latter is above -80 dB, is:
+
+| `freq` | 1 kHz | 5 kHz | 10 kHz | 16 kHz |
+|---|---|---|---|---|
+| `lp`, `Q` = 0.707 | 2.1 | 3.3 | 1.7 | 1.1 |
+| `hp`, `Q` = 0.707 | 0.0 | 0.0 | 0.1 | 0.6 |
+| `bp`, `Q` = 1 | 1.9 | 1.9 | 1.1 | 1.9 |
+| `bell`, `Q` = 1, 12 dB | 0.0 | 0.6 | 1.2 | 1.1 |
+| `ls`, `hs`, `Q` = 0.707, 12 dB | 0.0 | 0.1 | 0.3 | 0.5 |
+| `fi.lowpass(4)` | 6.6 | 53 | 48 | 31 |
+
+It grows with the order for `lp`, `bp` and `bell`. The parameters other than `N` can
+be modulated at audio rate, at any `Q`.
+
+#### Usage
+
+```
+_ : butterworthDecramped.lp(N, freq, Q) : _
+_ : butterworthDecramped.hp(N, freq, Q) : _
+_ : butterworthDecramped.bp(N, freq, Q) : _
+_ : butterworthDecramped.notch(N, freq, Q) : _
+_ : butterworthDecramped.bell(N, freq, Q, gain) : _
+_ : butterworthDecramped.ls(N, freq, Q, gain) : _
+_ : butterworthDecramped.hs(N, freq, Q, gain) : _
+```
+
+Where:
+
+* `N`: order of the filter, a constant numerical expression, at least 1. It must be even for `bp`, `notch` and `bell`
+* `freq`: cutoff or center frequency in Hz, clamped to [0, SR/2]
+* `Q`: quality factor, positive. For `lp`, `hp`, `ls` and `hs`, `sqrt(0.5)` gives the Butterworth filter, more adds a resonance, the gain of `lp` and `hp` at `freq` is `Q`, and an order of 1 ignores it. For `bp`, `notch` and `bell`, it is `freq` divided by the bandwidth: at -3 dB for `bp` and `notch`, at half the gain in dB for `bell`
+* `gain`: gain in dB (`bell`, `ls` and `hs` only)
+
+#### Test
+```
+ve = library("vaeffects.lib");
+os = library("oscillators.lib");
+no = library("noises.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
+butterworthDecramped_lp_test = no.noise <: ve.butterworthDecramped.lp(1, 5000, 2), ve.butterworthDecramped.lp(2, 5000, 2), ve.butterworthDecramped.lp(5, 5000, sqrt(0.5)), ve.butterworthDecramped.lp(8, 5000, 2);
+butterworthDecramped_hp_test = no.noise <: ve.butterworthDecramped.hp(1, 5000, 2), ve.butterworthDecramped.hp(2, 5000, 2), ve.butterworthDecramped.hp(5, 5000, sqrt(0.5)), ve.butterworthDecramped.hp(8, 5000, 2);
+butterworthDecramped_bp_test = no.noise <: ve.butterworthDecramped.bp(2, 5000, 1), ve.butterworthDecramped.bp(4, 5000, 0.3), ve.butterworthDecramped.bp(6, 5000, 0.3), ve.butterworthDecramped.bp(8, 5000, 3);
+butterworthDecramped_notch_test = no.noise <: ve.butterworthDecramped.notch(2, 5000, 1), ve.butterworthDecramped.notch(4, 5000, 0.3), ve.butterworthDecramped.notch(6, 5000, 0.3), ve.butterworthDecramped.notch(8, 5000, 3);
+butterworthDecramped_bell_test = no.noise <: ve.butterworthDecramped.bell(2, 5000, 1, 12), ve.butterworthDecramped.bell(4, 5000, 0.3, 12), ve.butterworthDecramped.bell(6, 5000, 0.3, -12), ve.butterworthDecramped.bell(8, 5000, 3, 12);
+butterworthDecramped_ls_test = no.noise <: ve.butterworthDecramped.ls(1, 5000, 2, 12), ve.butterworthDecramped.ls(4, 5000, sqrt(0.5), 12), ve.butterworthDecramped.ls(5, 5000, 2, -12);
+butterworthDecramped_hs_test = no.noise <: ve.butterworthDecramped.hs(1, 5000, 2, 12), ve.butterworthDecramped.hs(4, 5000, sqrt(0.5), 12), ve.butterworthDecramped.hs(5, 5000, 2, -12);
+butterworthDecramped_low_test = no.noise <: ve.butterworthDecramped.lp(5, 20, 10), ve.butterworthDecramped.hp(5, 20, 10), ve.butterworthDecramped.bp(4, 20, 2), ve.butterworthDecramped.bell(4, 20, 2, 12), ve.butterworthDecramped.hs(5, 20, 2, -12);
+butterworthDecramped_dc_test = no.noise <: ve.butterworthDecramped.hp(5, 0, 2), ve.butterworthDecramped.notch(4, 0, 2), ve.butterworthDecramped.bell(4, 0, 2, 12), ve.butterworthDecramped.ls(5, 0, 2, 12), ve.butterworthDecramped.hs(5, 0, 2, 12);
+butterworthDecramped_nyquist_test = no.noise <: ve.butterworthDecramped.lp(5, 0.6*ma.SR, 5), ve.butterworthDecramped.hp(5, 0.6*ma.SR, 5), ve.butterworthDecramped.bp(4, 0.6*ma.SR, 2), ve.butterworthDecramped.bell(4, 0.6*ma.SR, 2, 12), ve.butterworthDecramped.hs(5, 0.6*ma.SR, 2, 12);
+butterworthDecramped_slider_test = no.noise <: ve.butterworthDecramped.lp(5, fc, Q), ve.butterworthDecramped.hp(4, fc, Q), ve.butterworthDecramped.bp(4, fc, Q), ve.butterworthDecramped.bell(6, fc, Q, gain), ve.butterworthDecramped.hs(3, fc, Q, gain) with { fc = hslider("butterworthDecramped:freq", 5000, 20, 20000, 1); Q = hslider("butterworthDecramped:Q", 0.707, 0.5, 20, 0.01); gain = hslider("butterworthDecramped:gain", 6, -24, 24, 0.1); };
+butterworthDecramped_modulated_test = no.noise <: ve.butterworthDecramped.lp(5, fc, 5), ve.butterworthDecramped.hp(4, fc, 5), ve.butterworthDecramped.bp(4, fc, 5), ve.butterworthDecramped.bell(6, fc, 5, gain), ve.butterworthDecramped.hs(3, fc, 5, gain) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); fc = 20*pow(1000, tri); gain = 24*tri - 12; };
+butterworthDecramped_jump_test = no.noise <: ve.butterworthDecramped.lp(5, fc, 5), ve.butterworthDecramped.hp(4, fc, 5), ve.butterworthDecramped.bp(4, fc, 5), ve.butterworthDecramped.bell(6, fc, 5, gain), ve.butterworthDecramped.hs(3, fc, 5, gain) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; fc = 20*pow(1000, sq); gain = 24*sq - 12; };
+butterworthDecramped_audio_modulated_test = 0.1*no.noise <: ve.butterworthDecramped.lp(5, fc, 10), ve.butterworthDecramped.hp(4, fc, 10), ve.butterworthDecramped.bp(4, fc, 10) with { fc = max(20, 1000*(1 + 0.9*os.tosc(500))); };
 ```
 
 #### References

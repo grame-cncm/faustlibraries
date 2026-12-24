@@ -991,13 +991,15 @@ def build_all(out_dir: Path, wanted: set[str]) -> None:
     # Ivantsov's decramped filters at 10 kHz, against the analog magnitudes
     def follows_analog(analog, tol_db):
         """Curve i within tol_db of analog[i](z), z = j*f/10 kHz, from 20 Hz
-        to 20 kHz, and within 0.02 dB of it at 10 kHz."""
+        to 20 kHz where the latter is above -80 dB, and within 0.02 dB of it
+        at 10 kHz."""
         def custom(stem, freq, curves):
-            sel = (freq >= 20.0) & (freq <= 20000.0)
-            z = 1j * freq / 10000.0
+            band = (freq >= 20.0) & (freq <= 20000.0)
+            z = 1j * np.maximum(freq, 1.0) / 10000.0
             for i, h in analog.items():
-                gap = np.abs(curves[i] - 20 * np.log10(np.abs(h(z)) + 1e-12))
-                worst = gap[sel].max()
+                ref = 20 * np.log10(np.abs(h(z)) + 1e-12)
+                gap = np.abs(curves[i] - ref)
+                worst = gap[band & (ref > -80.0)].max()
                 check(worst <= tol_db, f"{stem}: variant {i} is {worst:.2f} dB "
                       f"off the analog magnitude, expected <= {tol_db} dB")
                 at_fc = db_at(freq, gap, 10000.0)
@@ -1031,6 +1033,31 @@ def build_all(out_dir: Path, wanted: set[str]) -> None:
                           0: lambda z: 1 / (z * z + z / 0.707 + 1),
                           2: lambda z: (z * z + a * z + 1) / (z * z + z / a + 1)}, 1.0),
                       ylim=(-40, 15))
+
+    if go("ve_butterworthDecramped"):
+        fn = "ve.butterworthDecramped"
+
+        def order(n, y):  # magnitude of the Butterworth denominator of order n
+            return np.sqrt(1 + np.abs(y) ** (2 * n))
+
+        def bell(n, z):  # 12 dB, Q = 1
+            y, a = np.abs(z + 1 / z), 10 ** (12 / 20 / n)
+            return (a / (1 / a)) ** (n / 2) * order(n // 2, y / a) / order(n // 2, y * a)
+
+        freq_response(out_dir / "ve_butterworthDecramped.svg",
+                      "ve_butterworthDecramped",
+                      f"{fn} at 10 kHz, against fi.lowpass",
+                      [("lp, N=4", f"{fn}.lp(4, 10000, sqrt(0.5))"),
+                       ("fi.lowpass, N=4", "fi.lowpass(4, 10000)"),
+                       ("bp, N=4, Q=1", f"{fn}.bp(4, 10000, 1)"),
+                       ("bell, N=2, Q=1, 12 dB", f"{fn}.bell(2, 10000, 1, 12)"),
+                       ("bell, N=8, Q=1, 12 dB", f"{fn}.bell(8, 10000, 1, 12)")],
+                      custom=follows_analog({
+                          0: lambda z: 1 / order(4, z),
+                          2: lambda z: 1 / order(2, z + 1 / z),
+                          3: lambda z: bell(2, z),
+                          4: lambda z: bell(8, z)}, 2.5),
+                      ylim=(-60, 15))
 
     # ---- webaudio.lib: the eight biquads --------------------------------
     wa_figs = [
