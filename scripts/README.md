@@ -268,9 +268,9 @@ Exit status 0 when every test passes, 1 otherwise. See
 
 ```
 scripts/check_extremes.py [-k REGEX] [--rates 44100,192000] [--precision single|double]
-                          [--growth 100] [--aot] [--faustprobe PATH] [--write-baseline]
-                          [--json FILE] [FILE.dsp ...]
-make check-extremes [EXTREMES_ARGS="tests/xx_tests.dsp"]
+                          [--growth 100] [--random N] [--aot] [--faustprobe PATH]
+                          [--write-baseline] [--json FILE] [FILE.dsp ...]
+make check-extremes [EXTREMES_ARGS="--random 60 tests/xx_tests.dsp"]
 ```
 
 Renders every test that has sliders or number entries with them at their
@@ -281,6 +281,17 @@ the controls). A run fails when its output is not finite or when its peak
 exceeds `--growth` (100) times the larger of 1 and the default render's peak,
 unless `tests/extremes-baseline.json` accepts that test and setting, with a
 reason; an entry that no longer fails is reported.
+
+`--random N` (none by default) adds N settings where every control is at one
+of its bounds, drawn at random: what two or three controls do together, a
+resonance at its maximum with a cutoff at its minimum, which neither all of
+them nor each one alone show. The draws are the same at each run, and the
+first ones the same whatever N; a test with few controls gets all the
+combinations, once each. Such a setting is `bounds:` and a sign per control
+in the report and in the baseline (`bounds:+--+`, `+` the maximum), and the
+`--json` report gives its values (`set`). A run that does not render an
+accepted one keeps its entry. It needs faustcheck 0.7 or later, and
+faustprobe: the builds of `--aot` have no such setting.
 
 The renders come from the C++ port of faustprobe (see *Rendering with the
 faustprobe port* below): one `--points` run per test and rate, a row per
