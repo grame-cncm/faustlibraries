@@ -9,12 +9,12 @@ blow up when the setting moves: the state left by one setting is a wrong
 starting point for the other.
 
 For every test of `tests/*.dsp` that has sliders or number entries, this
-script renders with `arch/precision_arch.cpp` (`jump`), or with `--probe`
-with the C++ port of faustprobe (faustcheck.suites.jumps: `--at` at the
-eighths of the run, one run per setting, and one `--points` run for the held
-bounds), in blocks of 512 frames, one second at each rate, the controls
-moving at the eighths of the run: default, max, min, max, min, max, min,
-default:
+script renders with the C++ port of faustprobe (faustcheck.suites.jumps:
+`--at` at the eighths of the run, one run per setting, and one `--points` run
+for the held bounds), or with `--aot` with `arch/precision_arch.cpp`
+(`jump`), as before 27 December 2026, in blocks of 512 frames, one second at
+each rate, the controls moving at the eighths of the run: default, max, min,
+max, min, max, min, default:
 
 - all of them together (`jump`);
 - each one alone, the others at their default (`jump:I`; skipped when the
@@ -31,16 +31,19 @@ stored. `tests/jumps-baseline.json` lists the accepted cases, per test and
 setting, with the reason; an entry that no longer fails is reported, to be
 removed.
 
-    scripts/check_jumps.py [-k REGEX] [--rates 44100,192000] [--probe] [FILE.dsp ...]
+    scripts/check_jumps.py [-k REGEX] [--rates 44100,192000] [--aot] [FILE.dsp ...]
     make check-jumps [JUMPS_ARGS="tests/filters_resonator_tests.dsp"]
 
-The builds are those of check_precision.py (`-single` by default, in
-tests/build-precision), so a run after check-precision rebuilds nothing. The
-port gives the same verdicts (December 2026: the 13066 runs, 0 failed, the
-same 18 not judged; 24 peaks more than 1 % apart, noises and chaotic models
-in -single), but compiles once per run: 1949 s against 795 s. With it, the I
-of `jump:I` is the index of the control in the user interface from `faust
--json`, as precision_arch.cpp lists them.
+The I of `jump:I` is the index of the control in the user interface, as
+precision_arch.cpp lists them: with the port, the order comes from `faust
+-json`. The builds of --aot are those of check_precision.py (`-single` by
+default, in tests/build-precision), so a run after check-precision rebuilds
+nothing. Both give the same verdicts (27 December 2026: 13088 runs, 0 failed,
+the same 18 not judged; 25 peaks more than 1 % apart, noises and chaotic
+models in -single). The port takes 188 s, against 280 s for the builds once
+they are made and 1082 s for those made anew, with a faustprobe that has
+`--cache` (Faust 2.98.5) and faustcheck 0.8, which compile each test once: it
+is compiled again for each run otherwise (1949 s).
 Exit status: 0, or 1 on a failure.
 """
 
@@ -144,7 +147,7 @@ def main():
                    help="largest peak accepted, as a multiple of max(1, default peak, held "
                         "bounds' peaks) (default: %(default)g)")
     runner.add_output(p, BASELINE)
-    harness.add_options(p, probe_default=False)
+    harness.add_options(p)
     args = p.parse_args()
     args.rates = [int(r) for r in args.rates.split(",")]
     if not harness.require(args, "check_jumps.py"):

@@ -31,8 +31,8 @@
 # `make check-reinit` - render every test after a second init() (the same rate, and a
 #                     rate change both ways): it must equal a fresh instance, against
 #                     tests/reinit-baseline.json.
-#                     check-reinit and check-extremes render with the C++ port of
-#                     faustprobe (tools/faustprobe in the Faust repository,
+#                     check-reinit, check-extremes and check-jumps render with the C++ port
+#                     of faustprobe (tools/faustprobe in the Faust repository,
 #                     $FAUSTPROBE_CPP or faustprobe-cpp on the PATH); --aot in their
 #                     *_ARGS builds every test with faust and $(CXX) instead.
 #                     check-long builds, --probe in LONG_ARGS renders with the port.
@@ -283,7 +283,7 @@ check-mutation: ## Inject small faults in the libraries (a sample, fixed seed) a
 check-reinit: ## Render every test after a second init() at the same rate and after a rate change: it must equal a fresh instance (baseline: tests/reinit-baseline.json); REINIT_ARGS="tests/xx_tests.dsp" (--aot: build instead of the faustprobe port)
 	@FAUST="$(FAUST)" CXX="$(CXX)" $(PYTHON) scripts/check_reinit.py --build-dir $(PRECISION_BUILD_DIR) $(REINIT_ARGS)
 
-check-jumps: ## Render every test with its sliders jumping between their bounds, all and one by one (baseline: tests/jumps-baseline.json); JUMPS_ARGS="tests/xx_tests.dsp"
+check-jumps: ## Render every test with its sliders jumping between their bounds, all and one by one (baseline: tests/jumps-baseline.json); JUMPS_ARGS="tests/xx_tests.dsp" (--aot: build instead of the faustprobe port)
 	@FAUST="$(FAUST)" CXX="$(CXX)" $(PYTHON) scripts/check_jumps.py --build-dir $(PRECISION_BUILD_DIR) $(JUMPS_ARGS)
 
 check-sr: doc-index-split ## Render every test at 44.1, 96 and 192 kHz with rate-independent noises: spectrum shape, level, onset and decay must not move (baseline: tests/sr-baseline.json); SR_ARGS="tests/xx_tests.dsp"

@@ -187,10 +187,10 @@ script to the next:
 |---|---|---|
 | `baseline` | the two formats of `tests/*-baseline.json`: `{"comment", "accepted": {case: {key: reason}}}`, plus what a script stores next to it (the `levels` of `check_osc_claims.py`, the `symbols` of `check_sr.py`), and `{test: {"kinds", "reason"}}` (`check_long.py`, `check_weak.py`); and their rule: a deviation not accepted fails, an entry no longer needed is listed, `--write-baseline` keeps the reasons already written and marks the new ones `TODO` | the scripts below but `check_precision.py` |
 | `runner` | the options, the thread pool, the verdict loop, the `--json` report and the exit status of the scripts that check every test of `tests/*.dsp`, each giving only its `check_test` | `check_extremes.py`, `check_jumps.py`, `check_reinit.py` |
-| `suites` | the checks any Faust program can be asked, rendered by faustprobe: `extremes`, `jumps`, `reinit`, `long` (`long_rows`, `long_analyse`), `sr` (`sr_judge`, `sr_compare`, the multisine `noise_lib`), `precision` (`precision_measure`, `precision_verdict`, `precision_baseline`); `python -m faustcheck` runs them over a port's case file | `check_extremes.py`, `check_reinit.py`, `check_jumps.py`, `check_long.py`, `check_sr.py` and `check_precision.py` (their renders with `--probe`; the judgement of `check_long.py`, `check_sr.py` and `check_precision.py`) |
+| `suites` | the checks any Faust program can be asked, rendered by faustprobe: `extremes`, `jumps`, `reinit`, `long` (`long_rows`, `long_analyse`), `sr` (`sr_judge`, `sr_compare`, the multisine `noise_lib`), `precision` (`precision_measure`, `precision_verdict`, `precision_baseline`); `python -m faustcheck` runs them over a port's case file | `check_extremes.py`, `check_reinit.py`, `check_jumps.py`; `check_long.py`, `check_sr.py` and `check_precision.py` (their renders with `--probe`, and their judgement) |
 | `harness` | a test rendered by the C++ port of faustprobe (`check_long.py` with `--probe`) with the schedule of `precision_arch.cpp` and `long_arch.cpp` (inputs at zero, buttons and checkboxes pressed until half the run, blocks of 512 or 1024 frames); finding the port (`--faustprobe`, `$FAUSTPROBE_CPP`, `faustprobe-cpp`, then `faustprobe` if it is the port) and checking its libfaust on `ma.isnan`/`ma.isinf` in `-single`; the order of the controls in the user interface, from `faust -json`; `--aot`, `--probe` | `check_extremes.py`, `check_reinit.py`, `check_jumps.py`, `check_long.py` |
 | `specs` | the `*_test` definitions of the tracked `tests/*.dsp`, the `-k` filter; the symbols of the split export and the values their Test section gives | the same, `check_precision.py`, `check_sr.py`, `check_long.py`, `check_weak.py`, the claims scripts |
-| `build` | the AOT build of a test, stamped with its commands and compiler versions: `arch/precision_arch.cpp` and the checkout's libraries by default, another architecture (`check_long.py`) or library directory (`check_sr.py`) in its `Config`; its renders and its list of controls | `check_precision.py` (which re-exports it to `check_backends.py` and `check_identical.py`), `check_jumps.py`, `check_sr.py`, `check_long.py`, `check_weak.py` (the freshness of a faust output); `check_extremes.py` and `check_reinit.py` with `--aot` |
+| `build` | the AOT build of a test, stamped with its commands and compiler versions: `arch/precision_arch.cpp` and the checkout's libraries by default, another architecture (`check_long.py`) or library directory (`check_sr.py`) in its `Config`; its renders and its list of controls | `check_precision.py` (which re-exports it to `check_backends.py` and `check_identical.py`), `check_sr.py`, `check_long.py`, `check_weak.py` (the freshness of a faust output); `check_extremes.py`, `check_reinit.py` and `check_jumps.py` with `--aot` |
 | `tools` | finding faustprobe (faust-rs): `--faustprobe`, `$FAUSTPROBE`, then `PATH` | the claims scripts |
 | `probe` | faustprobe run from a directory without libraries, with `-I` the checkout (it imports from its current directory first); its JSON, `schema_version` checked; its `.npy` renders; its `--freqresp` table | the claims scripts |
 | `metrics` | the spectral peak of a band interpolated on the log magnitude, cents, RMS, the alias ratio (Blackman-Harris) | `check_tuning.py`, `check_osc_claims.py` |
@@ -317,7 +317,7 @@ default over the eighths of the run). Without them the schedule is that of
 
 ```
 scripts/check_jumps.py [-k REGEX] [--rates 44100,192000] [--precision single|double]
-                       [--growth 100] [--block 512] [--probe] [--faustprobe PATH]
+                       [--growth 100] [--block 512] [--aot] [--faustprobe PATH]
                        [--write-baseline] [--json FILE] [FILE.dsp ...]
 make check-jumps [JUMPS_ARGS="tests/xx_tests.dsp"]
 ```
@@ -337,15 +337,17 @@ maximum raises the level as much as the held maximum), unless
 run whose held bound is already not finite is not judged:
 `check_extremes.py` reports it.
 
-It renders with `precision_arch.cpp` (`jump`, `jump:I`) and the `-single`
-builds of `check_precision.py`. `--probe` renders with the C++ port of
-faustprobe instead (see *Rendering with the faustprobe port* below,
-`faustcheck.suites.jumps`, which `python -m faustcheck jumps` runs for the
-ports): a run per setting and rate, the jumps as `--at` options at the
-eighths of the run, and one `--points` run per rate for the default and the
-held bounds. The verdicts are the same (December 2026: 13066 runs, 0 failed,
-the same 18 not judged), but the port compiles once per run, where the
-builds are shared with `check_precision.py`: 1949 s against 795 s.
+The renders come from the C++ port of faustprobe (see *Rendering with the
+faustprobe port* below, `faustcheck.suites.jumps`, which `python -m faustcheck
+jumps` runs for the ports): a run per setting and rate, the jumps as `--at`
+options at the eighths of the run, and one `--points` run per rate for the
+default and the held bounds. `--aot` renders with `precision_arch.cpp`
+(`jump`, `jump:I`) and the `-single` builds of `check_precision.py` instead,
+as before 27 December 2026. The verdicts are the same (13088 runs, 0 failed,
+the same 18 not judged). The port takes 188 s, against 280 s for the builds
+once they are made and 1082 s for those made anew: each test is compiled once
+with a faustprobe that has `--cache` (Faust 2.98.5) and faustcheck 0.8, and
+again for each run otherwise (1949 s).
 
 ### `check_mutation.py`
 
@@ -576,11 +578,11 @@ that no longer happens is reported stale. Its builds are its own, in
 
 #### Rendering with the faustprobe port
 
-Since December 2026, `check_extremes.py` and `check_reinit.py` render with
-the C++ port of faustprobe, `tools/faustprobe` in the Faust repository:
+Since December 2026, `check_extremes.py`, `check_reinit.py` and
+`check_jumps.py` render with the C++ port of faustprobe, `tools/faustprobe` in the Faust repository:
 libfaust and its LLVM JIT, with no C++ compiler and no build directory (the
-whole suite in 1.5 and 2 minutes; `check_extremes.py` took 13 minutes with
-its builds). `check_long.py`, `check_jumps.py`, `check_sr.py` and `check_precision.py` do with `--probe`. Build the port with
+whole suite in 1.5, 2 and 3 minutes; `check_extremes.py` took 13 minutes with
+its builds). `check_long.py`, `check_sr.py` and `check_precision.py` do with `--probe`. Build the port with
 `make -C tools/faustprobe` there; the scripts take it from `--faustprobe
 PATH`, `$FAUSTPROBE_CPP`, `faustprobe-cpp` on the `PATH`, or `faustprobe` on
 the `PATH` when that is the port (they read its provenance: the faustprobe of
