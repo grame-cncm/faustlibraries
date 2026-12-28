@@ -57,6 +57,7 @@ resonator_test = mono : an.resonator(2, 440);
 resonator_slider_test = os.tosc(220) : an.resonator(2, hslider("resonator:f", 440, 20, 5000, 1)) : _, !;
 resonator_modulated_test = no.noise : an.resonator(2, 20*pow(250, tri)) : _, ! with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 resonator_jump_test = no.noise : an.resonator(2, 20*pow(250, sq)) : _, ! with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+resonator_zero_test = os.tosc(220) : an.resonator(2, 440*(ba.period(2*P) < P)) : _, ! with { P = int(ma.SR/10); };
 
 fft_test = an.rtocv(8, mono) : an.fft(8);
 ifft_test = (an.rtocv(8, mono) : an.fft(8)) : an.ifft(8);
