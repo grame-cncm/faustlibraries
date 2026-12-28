@@ -36,7 +36,7 @@ os = library("oscillators.lib");
 an = library("analyzers.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Analyzer Library";
-declare version "1.7.4";
+declare version "1.7.5";
 
 /************************************************************************
 FAUST library file, jos section
@@ -2223,8 +2223,10 @@ meansquare2lufs = max(1e-10) : log10 : *(10.0);
 // #### Test
 // ```
 // an = library("analyzers.lib");
+// ba = library("basics.lib");
 // os = library("oscillators.lib");
 // loudness_integrated_test = os.tosc(997), os.tosc(997) : an.loudness_integrated(2);
+// loudness_integrated_quiet_test = 0.1*os.tosc(997) : an.loudness_integrated(1) : ba.db2linear;
 // ```
 //
 // #### References
@@ -2238,12 +2240,25 @@ with {
     gate(z) = sr / cr
     with {
         ga = z > 1e-7;               // absolute gate: -70 LUFS
-        ca = (ga : +~_) : max(1.0);
-        sa = (z*ga : +~_);
+        ca = total(ga) : max(1.0);
+        sa = total(z*ga);
         zthr = (sa/ca) * 0.1;        // relative gate: 10 LU below
         gr = ga & (z > zthr);
-        cr = (gr : +~_) : max(1.0);
-        sr = (z*gr : +~_);
+        cr = total(gr) : max(1.0);
+        sr = total(z*gr);
+    };
+    // running total: added one by one to the total of a long programme, the
+    // samples are lost in single precision, so they are summed by blocks of 128,
+    // and these by blocks of 128 again
+    total(x) = b1 + b2 + done
+    with {
+        k = ba.period(16384);
+        r1 = (k % 128) == 0;
+        r2 = k == 0;
+        b1 = float(x) : + ~ *(1-r1);
+        f1 = b1' * r1;
+        b2 = f1 * (1-r2) : + ~ *(1-r2);
+        done = (b2' + f1) * r2 : + ~ _;
     };
 };
 

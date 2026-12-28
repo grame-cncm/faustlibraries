@@ -1887,8 +1887,10 @@ Where:
 #### Test
 ```
 an = library("analyzers.lib");
+ba = library("basics.lib");
 os = library("oscillators.lib");
 loudness_integrated_test = os.tosc(997), os.tosc(997) : an.loudness_integrated(2);
+loudness_integrated_quiet_test = 0.1*os.tosc(997) : an.loudness_integrated(1) : ba.db2linear;
 ```
 
 #### References
