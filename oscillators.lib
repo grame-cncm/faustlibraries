@@ -66,7 +66,7 @@ fi = library("filters.lib");
 si = library("signals.lib");
 
 declare name "Faust Oscillator Library";
-declare version "1.9.8";
+declare version "1.9.9";
 
 // This library contains platform specific constants
 pl = library("platform.lib");
@@ -2617,7 +2617,7 @@ released under LGPL, STK-4.3, MIT, BSD, or a similar FOSS license.
 // ```
 //------------------------------------------------------------
 declare CZsaw author "Bart Brouns";
-declare CZsaw licence "LicenseRef-STK-4.3";
+declare CZsaw license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2652,7 +2652,7 @@ CZsaw(fund, index) = CZ.sawChooseP(fund, index, 0);
 // ```
 //------------------------------------------------------------
 declare CZsawP author "Bart Brouns";
-declare CZsawP licence "LicenseRef-STK-4.3";
+declare CZsawP license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2686,7 +2686,7 @@ CZsawP(fund, index) = CZ.sawChooseP(fund, index, 1);
 // ```
 //------------------------------------------------------------
 declare CZsquare author "Bart Brouns";
-declare CZsquare licence "LicenseRef-STK-4.3";
+declare CZsquare license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2721,7 +2721,7 @@ CZsquare(fund, index) = CZ.squareChooseP(fund, index, 0);
 // ```
 //------------------------------------------------------------
 declare CZsquareP author "Bart Brouns";
-declare CZsquareP licence "LicenseRef-STK-4.3";
+declare CZsquareP license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2755,7 +2755,7 @@ CZsquareP(fund, index) = CZ.squareChooseP(fund, index, 1);
 // ```
 //------------------------------------------------------------
 declare CZpulse author "Bart Brouns";
-declare CZpulse licence "LicenseRef-STK-4.3";
+declare CZpulse license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2790,7 +2790,7 @@ CZpulse(fund, index) = CZ.pulseChooseP(fund, index, 0);
 // ```
 //------------------------------------------------------------
 declare CZpulseP author "Bart Brouns";
-declare CZpulseP licence "LicenseRef-STK-4.3";
+declare CZpulseP license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2824,7 +2824,7 @@ CZpulseP(fund, index) = CZ.pulseChooseP(fund, index, 1);
 // ```
 //------------------------------------------------------------
 declare CZsinePulse author "Bart Brouns";
-declare CZsinePulse licence "LicenseRef-STK-4.3";
+declare CZsinePulse license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2859,7 +2859,7 @@ CZsinePulse(fund, index) = CZ.sinePulseChooseP(fund, index, 0);
 // ```
 //------------------------------------------------------------
 declare CZsinePulseP author "Bart Brouns";
-declare CZsinePulseP licence "LicenseRef-STK-4.3";
+declare CZsinePulseP license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2893,7 +2893,7 @@ CZsinePulseP(fund, index) = CZ.sinePulseChooseP(fund, index, 1);
 // ```
 //------------------------------------------------------------
 declare CZhalfSine author "Bart Brouns";
-declare CZhalfSine licence "LicenseRef-STK-4.3";
+declare CZhalfSine license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2928,7 +2928,7 @@ CZhalfSine(fund, index) = CZ.halfSineChooseP(fund, index, 0);
 // ```
 //------------------------------------------------------------
 declare CZhalfSineP author "Bart Brouns";
-declare CZhalfSineP licence "LicenseRef-STK-4.3";
+declare CZhalfSineP license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2962,7 +2962,7 @@ CZhalfSineP(fund, index) = CZ.halfSineChooseP(fund, index, 1);
 // ```
 //------------------------------------------------------------
 declare CZresSaw author "Bart Brouns";
-declare CZresSaw licence "LicenseRef-STK-4.3";
+declare CZresSaw license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -2996,7 +2996,7 @@ CZresSaw(fund,res) = CZ.resSaw(fund,res);
 // ```
 //------------------------------------------------------------
 declare CZresTriangle author "Bart Brouns";
-declare CZresTriangle licence "LicenseRef-STK-4.3";
+declare CZresTriangle license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -3030,7 +3030,7 @@ CZresTriangle(fund,res) = CZ.resTriangle(fund,res);
 // ```
 //------------------------------------------------------------
 declare CZresTrap author "Bart Brouns";
-declare CZresTrap licence "LicenseRef-STK-4.3";
+declare CZresTrap license "GPL-3.0-only";
 
 // CZ oscillators by Mike Moser-Booth:
 // <https://forum.pdpatchrepo.info/topic/5992/casio-cz-oscillators>
@@ -3038,6 +3038,9 @@ declare CZresTrap licence "LicenseRef-STK-4.3";
 
 CZresTrap(fund, res) = CZ.resTrap(fund, res);
 
+// The phase-shaping code shared by the CZ functions above, under their license.
+declare CZ author "Bart Brouns";
+declare CZ license "GPL-3.0-only";
 CZ = environment {
 
     saw(fund, index) = sawChooseP(fund, index, 0);
