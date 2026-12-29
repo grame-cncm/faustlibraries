@@ -66,7 +66,7 @@ it = library("interpolators.lib");
 si = library("signals.lib");
 
 declare name "Faust Basic Element Library";
-declare version "1.24.0";
+declare version "1.24.1";
 
 //=============================Conversion Tools===========================================
 //========================================================================================
@@ -3488,6 +3488,9 @@ with {
 // slidingReduce_modulated_test = no.noise : ba.slidingReduce(max, n, 128, 0 - ma.MAX) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
 // ```
 //----------------------------------------------------
+declare slidingReduce author "Bart Brouns";
+declare slidingReduce copyright "Copyright (C) 2018 Bart Brouns <bart@magnetophon.nl>";
+declare slidingReduce license "GPL-3.0-only";
 slidingReduce(op,n,0,disabledVal) = 0:!;
 slidingReduce(op,n,1,disabledVal) = _;
 slidingReduce(op,n,maxN,disabledVal) =
@@ -3547,6 +3550,9 @@ slidingReduce(op,n,maxN,disabledVal) =
 // slidingSum_modulated_test = no.noise : ba.slidingSum(n) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
 // ```
 //----------------------------------------------------
+declare slidingSum author "Bart Brouns";
+declare slidingSum copyright "Copyright (C) 2018 Bart Brouns <bart@magnetophon.nl>";
+declare slidingSum license "GPL-3.0-only";
 slidingSum(n) = fi.integrator <: _, _@int(max(0,n)) :> -;
 
 
@@ -3629,6 +3635,9 @@ with {
 // slidingSump_modulated_test = no.noise : ba.slidingSump(n, 128) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
 // ```
 //----------------------------------------------------
+declare slidingSump author "Bart Brouns";
+declare slidingSump copyright "Copyright (C) 2018 Bart Brouns <bart@magnetophon.nl>";
+declare slidingSump license "GPL-3.0-only";
 slidingSump(n,maxN) = slidingReduce(+,n,maxN,0);
 
 
@@ -3657,6 +3666,9 @@ slidingSump(n,maxN) = slidingReduce(+,n,maxN,0);
 // slidingMax_modulated_test = no.noise : ba.slidingMax(n, 128) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
 // ```
 //----------------------------------------------------
+declare slidingMax author "Bart Brouns";
+declare slidingMax copyright "Copyright (C) 2018 Bart Brouns <bart@magnetophon.nl>";
+declare slidingMax license "GPL-3.0-only";
 slidingMax(n,maxN) = slidingReduce(max,n,maxN,0-(ma.MAX));
 
 //----------------------------`(ba.)slidingMin`--------------------------------
@@ -3684,6 +3696,9 @@ slidingMax(n,maxN) = slidingReduce(max,n,maxN,0-(ma.MAX));
 // slidingMin_modulated_test = no.noise : ba.slidingMin(n, 128) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
 // ```
 //----------------------------------------------------
+declare slidingMin author "Bart Brouns";
+declare slidingMin copyright "Copyright (C) 2018 Bart Brouns <bart@magnetophon.nl>";
+declare slidingMin license "GPL-3.0-only";
 slidingMin(n,maxN) = slidingReduce(min,n,maxN,ma.MAX);
 
 
@@ -3715,6 +3730,9 @@ slidingMin(n,maxN) = slidingReduce(min,n,maxN,ma.MAX);
 // slidingMean_modulated_test = no.noise : ba.slidingMean(n) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
 // ```
 //----------------------------------------------------
+declare slidingMean author "Bart Brouns";
+declare slidingMean copyright "Copyright (C) 2018 Bart Brouns <bart@magnetophon.nl>";
+declare slidingMean license "GPL-3.0-only";
 slidingMean(n) = slidingSum(n)/n;
 
 
@@ -3745,6 +3763,9 @@ slidingMean(n) = slidingSum(n)/n;
 // slidingMeanp_modulated_test = no.noise : ba.slidingMeanp(n, 128) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
 // ```
 //----------------------------------------------------
+declare slidingMeanp author "Bart Brouns";
+declare slidingMeanp copyright "Copyright (C) 2018 Bart Brouns <bart@magnetophon.nl>";
+declare slidingMeanp license "GPL-3.0-only";
 slidingMeanp(n,maxN) = slidingSump(n,maxN)/n;
 
 
@@ -3777,6 +3798,9 @@ slidingMeanp(n,maxN) = slidingSump(n,maxN)/n;
 // slidingRMS_modulated_test = no.noise : ba.slidingRMS(n) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
 // ```
 //----------------------------------------------------
+declare slidingRMS author "Bart Brouns";
+declare slidingRMS copyright "Copyright (C) 2018 Bart Brouns <bart@magnetophon.nl>";
+declare slidingRMS license "GPL-3.0-only";
 slidingRMS(n) = pow(2) : slidingSumb(n)/n : sqrt;
 
 
@@ -3807,6 +3831,9 @@ slidingRMS(n) = pow(2) : slidingSumb(n)/n : sqrt;
 // slidingRMSp_modulated_test = no.noise : ba.slidingRMSp(n, 128) with { P = int(ma.SR/10); m = 112*(P - abs(2*ba.period(P) - P)); n = 16 + int((m - m % P)/P + 0.5) : max(16) : min(128); };
 // ```
 //----------------------------------------------------
+declare slidingRMSp author "Bart Brouns";
+declare slidingRMSp copyright "Copyright (C) 2018 Bart Brouns <bart@magnetophon.nl>";
+declare slidingRMSp license "GPL-3.0-only";
 slidingRMSp(n,maxn) = pow(2) : slidingMeanp(n,maxn) : sqrt;
 
 
