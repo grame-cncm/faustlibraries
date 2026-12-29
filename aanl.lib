@@ -50,12 +50,15 @@ ba = library("basics.lib");
 ma = library("maths.lib");
 
 declare name "Faust Antialiased Nonlinearities";
-declare version "1.6.3";
+declare version "1.6.4";
 
 //==============================Auxiliary Functions=======================================
 //========================================================================================
 
 // Internal utility function, not documented for users.
+declare _clip author "Dario Sanfilippo";
+declare _clip copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare _clip license "MIT";
 _clip(l, h, x) = max(l, min(h, x));
 
 //-------`(aa.)Rsqrt`----------
@@ -80,6 +83,9 @@ _clip(l, h, x) = max(l, min(h, x));
 // ```
 //
 //-----------------------------
+declare Rsqrt author "Dario Sanfilippo";
+declare Rsqrt copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare Rsqrt license "MIT";
 Rsqrt(x) = sqrt(max(0.0, x));
 
 
@@ -107,6 +113,9 @@ Rsqrt(x) = sqrt(max(0.0, x));
 // ```
 //
 //-----------------------------
+declare Rlog author "Dario Sanfilippo";
+declare Rlog copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare Rlog license "MIT";
 Rlog(x) = log(max(ma.EPSILON, x));
 
 
@@ -131,6 +140,9 @@ Rlog(x) = log(max(ma.EPSILON, x));
 // ```
 //
 //-----------------------------
+declare Rtan author "Dario Sanfilippo";
+declare Rtan copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare Rtan license "MIT";
 Rtan(x) = tan(_clip(0-ma.MAX, ma.MAX, x));
 
 
@@ -155,6 +167,9 @@ Rtan(x) = tan(_clip(0-ma.MAX, ma.MAX, x));
 // ```
 //
 //-----------------------------
+declare Racos author "Dario Sanfilippo";
+declare Racos copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare Racos license "MIT";
 Racos(x) = acos(_clip(-1.0, 1.0, x));
 
 
@@ -179,6 +194,9 @@ Racos(x) = acos(_clip(-1.0, 1.0, x));
 // ```
 //
 //-----------------------------
+declare Rasin author "Dario Sanfilippo";
+declare Rasin copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare Rasin license "MIT";
 Rasin(x) = asin(_clip(-1.0, 1.0, x));
 
 
@@ -203,6 +221,9 @@ Rasin(x) = asin(_clip(-1.0, 1.0, x));
 // ```
 //
 //------------------------------
+declare Racosh author "Dario Sanfilippo";
+declare Racosh copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare Racosh license "MIT";
 Racosh(x) = ma.acosh(_clip(1.0, ma.MAX, x));
 
 
@@ -229,6 +250,9 @@ Racosh(x) = ma.acosh(_clip(1.0, ma.MAX, x));
 // ```
 //
 //-----------------------------
+declare Rcosh author "Dario Sanfilippo";
+declare Rcosh copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare Rcosh license "MIT";
 Rcosh(x) = min(ma.MAX, ma.cosh(x));
 
 
@@ -255,6 +279,9 @@ Rcosh(x) = min(ma.MAX, ma.cosh(x));
 // ```
 //
 //------------------------------
+declare Rsinh author "Dario Sanfilippo";
+declare Rsinh copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare Rsinh license "MIT";
 Rsinh(x) = _clip(0-ma.MAX, ma.MAX, ma.sinh(x));
 
 
@@ -282,6 +309,9 @@ Rsinh(x) = _clip(0-ma.MAX, ma.MAX, ma.sinh(x));
 // ```
 //
 //------------------------------
+declare Ratanh author "Dario Sanfilippo";
+declare Ratanh copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare Ratanh license "MIT";
 Ratanh(x) = ma.atanh(_clip(-1.0 + ma.EPSILON, 1.0 - ma.EPSILON, x));
 
 
@@ -1937,5 +1967,8 @@ atanh2(x) = ADAA2(EPS, f, F1, F2, x)
 // Deprecated backward-compatibility alias, kept for one version and
 // scheduled for removal: the canonical name now carries the internal
 // underscore prefix (see doc/docs/contributing.md, "Variables and identifiers scoping").
+declare clip author "Dario Sanfilippo";
+declare clip copyright "Copyright (C) 2021 Dario Sanfilippo";
+declare clip license "MIT";
 declare clip deprecated "internal helper, renamed _clip";
 clip = _clip;
