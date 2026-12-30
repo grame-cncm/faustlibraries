@@ -36,7 +36,7 @@ os = library("oscillators.lib");
 an = library("analyzers.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Analyzer Library";
-declare version "1.7.5";
+declare version "1.7.6";
 
 /************************************************************************
 FAUST library file, jos section
