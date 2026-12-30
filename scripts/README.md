@@ -23,6 +23,7 @@ or later.
 | [`check_precision.py`](#check_precisionpy) | renders every test in float and double at 44.1 to 192 kHz | `make check-precision` |
 | [`check_extremes.py`](#check_extremespy) | renders every test with its sliders at their extremes, all and one by one | `make check-extremes` |
 | [`check_jumps.py`](#check_jumpspy) | renders every test with its sliders jumping between their bounds during the run, all and one by one | `make check-jumps` |
+| [`check_zero_freq.py`](#check_zero_freqpy) | brings every frequency slider of the tests to 0 Hz and back: is the output finite, does it recover? | `make check-zero-freq` |
 | [`check_mutation.py`](#check_mutationpy) | injects small faults in a copy of the libraries and reports which ones the tests detect; a measure, no baseline | `make check-mutation` |
 | [`check_reinit.py`](#check_reinitpy) | renders every test after a second `init()`, at the same rate and after a rate change: it must equal a fresh instance | `make check-reinit` |
 | [`check_sr.py`](#check_srpy) | renders every test at 44.1, 96 and 192 kHz, its noises replaced by a signal that is the same at every rate: the shape of its spectrum, its level, its onset and decay must not move | `make check-sr` |
@@ -348,6 +349,37 @@ the same 18 not judged). The port takes 188 s, against 280 s for the builds
 once they are made and 1082 s for those made anew: each test is compiled once
 with a faustprobe that has `--cache` (Faust 2.98.5) and faustcheck 0.8, and
 again for each run otherwise (1949 s).
+
+### `check_zero_freq.py`
+
+```
+scripts/check_zero_freq.py [-k REGEX] [--rates 48000] [--precision single|double|both]
+                           [--faustprobe PATH] [--write-baseline] [--json FILE] [FILE.dsp ...]
+make check-zero-freq [ZERO_FREQ_ARGS="tests/xx_tests.dsp"]
+```
+
+A host can send 0 Hz, and a function that divides by the frequency or takes
+its logarithm is then not finite; when the NaN enters a recursion it stays
+until the program is restarted. `check_extremes.py` and `check_jumps.py` stop
+at the bounds of the sliders, which seldom reach 0.
+
+The script takes the tests that write a slider or a number entry named as a
+frequency (`freq`, `fc`, `f0`, `cutoff`..., the regex `FREQUENCY`), puts the
+minimum of these sliders at 0 in a temporary copy of the test files, and
+renders each control alone with the C++ port of faustprobe, in `-single` and
+`-double` at 48 kHz: one second with the control at its default, at 0 in the
+second quarter, then at its default again, and a quarter of a second with it
+at 0 from the start. It does the same with the few functions of `FUNCTIONS`,
+common ones that no test gives a frequency slider.
+
+`zero:CONTROL:PRECISION` fails when the output is not finite at 0 Hz,
+`after:CONTROL:PRECISION` when it is still not finite in the last quarter,
+unless `tests/zero-freq-baseline.json` accepts that verdict, with a reason: a
+documentation that excludes 0, or a known defect. An entry that no longer
+fails is reported, to be removed with the fix. The level is not judged
+(`check_jumps.py` does it). It does not see a frequency under another name, a
+test whose frequencies are constant, nor the sliders written in the
+libraries (the demos).
 
 ### `check_mutation.py`
 

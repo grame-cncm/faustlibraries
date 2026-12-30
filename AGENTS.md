@@ -23,6 +23,7 @@ make check-precision  # every test in -single/-double at 44.1-192 kHz (no refere
 make check-precision-matrix # the same with -O3 -ffast-math, Faust -vec and -lang ocpp
 make check-extremes   # every test with its sliders at their extremes, all and one by one (about 2 min)
 make check-jumps      # every test with its sliders jumping between their bounds during the run
+make check-zero-freq  # every frequency slider of the tests brought to 0 Hz and back: NaN, and does it recover? (10 s)
 make check-reinit     # every test after a second init(), same rate and rate change: equal to a fresh instance
 make check-sr         # every test at 44.1, 96 and 192 kHz, noises made rate-independent: spectrum, level, decay must not move
 make check-long       # every test rendered 2 min at 192 kHz, -single and -double: non-finite, growth, subnormals, drift
