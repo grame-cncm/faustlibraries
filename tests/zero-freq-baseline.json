@@ -11,12 +11,6 @@
    "zero:f2:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0",
    "after:f2:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0"
   },
-  "combString_slider_test": {
-   "zero:freq:single": "known defect: the period N = SR/freq is infinite at 0, and the NaN stays in the comb",
-   "after:freq:single": "known defect: the period N = SR/freq is infinite at 0, and the NaN stays in the comb",
-   "zero:freq:double": "known defect: the period N = SR/freq is infinite at 0, and the NaN stays in the comb",
-   "after:freq:double": "known defect: the period N = SR/freq is infinite at 0, and the NaN stays in the comb"
-  },
   "doppler_shift_slider_test": {
    "zero:freq:single": "known defect: period_samples = SR/freq is infinite at 0; the output is finite again when freq is",
    "zero:freq:double": "known defect: period_samples = SR/freq is infinite at 0; the output is finite again when freq is"

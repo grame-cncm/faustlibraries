@@ -33,6 +33,7 @@ combString_slider_test = sy.combString(
 );
 combString_modulated_test = sy.combString(220*pow(4, tri), 4, button("combString:gate")) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 combString_jump_test = sy.combString(220*pow(4, sq), 4, button("combString:gate")) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+combString_zero_jump_test = sy.combString(220*(ba.period(2*P) < P), 4, ba.period(P) < P/2) with { P = int(ma.SR/10); };
 
 additiveDrum_test = sy.additiveDrum(180, (1, 1.3, 2.4, 3.2), (1, 0.8, 0.6, 0.4), 0.4, 0.01, 0.4, button("additiveDrum:gate"));
 additiveDrum_slider_test = sy.additiveDrum(
