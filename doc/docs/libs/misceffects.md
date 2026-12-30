@@ -1146,6 +1146,7 @@ ma = library("maths.lib");
 doppler_shift_test = os.sawtooth(220) : ef.doppler_shift(220, 1.5);
 doppler_shift_slider_test = os.sawtooth(220) : ef.doppler_shift(hslider("doppler_shift:freq", 220, 20, 2000, 1), hslider("doppler_shift:ratio", 1.5, 0.5, 2, 0.01));
 doppler_shift_modulated_test = os.tosc(220) : ef.doppler_shift(220, 0.5 + tri) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+doppler_shift_zero_jump_test = os.tosc(225) : ef.doppler_shift(225*(ba.period(2*P) < P), 1.5) with { P = int(ma.SR/10); };
 ```
 
 #### References

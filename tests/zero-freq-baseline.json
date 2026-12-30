@@ -11,10 +11,6 @@
    "zero:f2:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0",
    "after:f2:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0"
   },
-  "doppler_shift_slider_test": {
-   "zero:freq:single": "known defect: period_samples = SR/freq is infinite at 0; the output is finite again when freq is",
-   "zero:freq:double": "known defect: period_samples = SR/freq is infinite at 0; the output is finite again when freq is"
-  },
   "fi_filterbank": {
    "zero:f:double": "known defect in double precision: tpt_df_fmin is 0 there, so the bands are direct-form tf2s_df/tf1s_df sections, which divide by a cutoff of 0",
    "after:f:double": "known defect in double precision: tpt_df_fmin is 0 there, so the bands are direct-form tf2s_df/tf1s_df sections, which divide by a cutoff of 0"
