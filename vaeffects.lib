@@ -30,7 +30,7 @@ it = library("interpolators.lib");
 os = library("oscillators.lib");
 
 declare name "Faust Virtual Analog Filter Effect Library";
-declare version "1.9.1";
+declare version "1.9.2";
 
 //########################################################################################
 /************************************************************************
@@ -1343,7 +1343,7 @@ biquad(b0, b1, b2, a1, a2, x) = f ~ _
 // - K = (P - 4*rho*phi)/(4*rho) = a + b - phi, of order w^4;
 _matched2(CF, Q) = environment {
     q = 1.0 / (2.0 * Q);
-    w = 2.0 * ma.PI * CF * ma.T;
+    w = 2.0 * ma.PI * max(CF, .01) * ma.T; // the numerators divide by phi: see _matchedRun for CF = 0
     qw = q * w;
     rho = exp(-1.0 * qw);
     phi = sin(.5 * w) ^ 2.0;
@@ -1439,15 +1439,22 @@ _matched2(CF, Q) = environment {
 // A filter whose output keeps strong high frequencies (highpass, shelves) is
 // therefore written as a direct term plus a lowpass-like remainder given to
 // this recurrence.
-_matchedRun(P, fq, b0, b1, b2, x) = tick ~ (_, _) : _, !
+// When run is 0 (a cutoff of 0 Hz), y holds its value and v is cleared, as the
+// integrators of a trapezoidal section do at a cutoff of 0. At a very low
+// cutoff instead, v would keep the slope y had: after a fall of CF from 1 kHz
+// to 0.01 Hz, y drifted up to 1000 times above its level. The coefficients do
+// it, not a test on each sample: with the b at 0, fq = 1 and a P too small to
+// move y, vn = v - v.
+_matchedRun(run, P, fq, b0, b1, b2, x) = tick ~ (_, _) : _, !
 with {
-    qq = min(fq / P, ma.MAX);
-    g0 = min(b0 / P, ma.MAX);
-    g1 = min(b1 / P, ma.MAX);
-    g2 = min(b2 / P, ma.MAX);
+    Pr = select2(run, 1e-20, P);
+    qq = min(select2(run, 1.0, fq) / Pr, ma.MAX);
+    g0 = min(select2(run, .0, b0) / Pr, ma.MAX);
+    g1 = min(select2(run, .0, b1) / Pr, ma.MAX);
+    g2 = min(select2(run, .0, b2) / Pr, ma.MAX);
     tick(y, v) = y + vn, vn // y' and v' in, y and v out
     with {
-        vn = v + P * (g0 * x + g1 * x' + g2 * x'' - y - qq * v);
+        vn = v + Pr * (g0 * x + g1 * x' + g2 * x'' - y - qq * v);
     };
 };
 
@@ -1457,7 +1464,9 @@ with {
 // computes its environment in an internal helper (_lowpass2MatchedCoefs,
 // ..., _shelf2Matched), which scripts/verify_matched2.py reads to check the
 // coefficients against a high-precision evaluation of Vicanek's formulas.
-_matched2Filter(e, x) = e.k * x + _matchedRun(e.P, e.fq, e.n0, e.n1, e.n2, x);
+// The coefficients are those of a cutoff of at least 0.01 Hz; at CF = 0 the
+// recurrence is stopped.
+_matched2Filter(CF, e, x) = e.k * x + _matchedRun(CF > 0, e.P, e.fq, e.n0, e.n1, e.n2, x);
 
 // Internal helper shared by lowshelf2Matched and highshelf2Matched.
 // Vicanek's Butterworth shelf is a fit, not a mapping of analog poles: with
@@ -1480,7 +1489,7 @@ _matched2Filter(e, x) = e.k * x + _matchedRun(e.P, e.fq, e.n0, e.n1, e.n2, x);
 // normalized A, and B/A = k + (n0 + n1*z^-1 + n2*z^-2)/A (DC gain 1).
 _shelf2Matched(gn, Gd, CF) = environment {
     halfPi = ma.PI * .5;
-    f = CF / (ma.SR * .5);
+    f = max(CF, .01) / (ma.SR * .5); // k1 and k2 are 0/0 at 0: see _matchedRun
     f4 = f ^ 4.0;
     dg = gn - Gd;
     dny = f4 + Gd;
@@ -1550,7 +1559,7 @@ _shelf2Matched(gn, Gd, CF) = environment {
 //
 // Where:
 //
-// * `CF`: cutoff frequency in Hz
+// * `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 // * `Q`: resonance linear amplitude
 //
 // #### Test
@@ -1568,11 +1577,12 @@ _shelf2Matched(gn, Gd, CF) = environment {
 //     );
 // lowpass2Matched_modulated_test = no.noise : ve.lowpass2Matched(20*pow(250, tri), 5) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 // lowpass2Matched_low_test = no.noise : ve.lowpass2Matched(50, 10);
+// lowpass2Matched_zero_jump_test = no.noise : ve.lowpass2Matched(1000*(ba.period(2*P) < P), 1) with { P = int(ma.SR/10); };
 // ```
 //---------------------------------------------------------------------
 declare lowpass2Matched author "Dario Sanfilippo";
 declare lowpass2Matched license "MIT";
-lowpass2Matched(CF, Q, x) = _matched2Filter(_lowpass2MatchedCoefs(CF, Q), x);
+lowpass2Matched(CF, Q, x) = _matched2Filter(CF, _lowpass2MatchedCoefs(CF, Q), x);
 
 // Internal helper of lowpass2Matched: its coefficients, for _matched2Filter.
 _lowpass2MatchedCoefs(CF, Q) = environment {
@@ -1617,7 +1627,7 @@ _lowpass2MatchedCoefs(CF, Q) = environment {
 //
 // Where:
 //
-// * `CF`: cutoff frequency in Hz
+// * `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 // * `Q`: resonance linear amplitude
 //
 // #### Test
@@ -1635,11 +1645,12 @@ _lowpass2MatchedCoefs(CF, Q) = environment {
 //     );
 // highpass2Matched_modulated_test = no.noise : ve.highpass2Matched(20*pow(250, tri), 5) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 // highpass2Matched_low_test = no.noise : ve.highpass2Matched(50, 10);
+// highpass2Matched_zero_jump_test = no.noise : ve.highpass2Matched(1000*(ba.period(2*P) < P), 1) with { P = int(ma.SR/10); };
 // ```
 //---------------------------------------------------------------------
 declare highpass2Matched author "Dario Sanfilippo";
 declare highpass2Matched license "MIT";
-highpass2Matched(CF, Q, x) = _matched2Filter(_highpass2MatchedCoefs(CF, Q), x);
+highpass2Matched(CF, Q, x) = _matched2Filter(CF, _highpass2MatchedCoefs(CF, Q), x);
 
 // Internal helper of highpass2Matched: its coefficients, for _matched2Filter.
 _highpass2MatchedCoefs(CF, Q) = environment {
@@ -1672,7 +1683,7 @@ _highpass2MatchedCoefs(CF, Q) = environment {
 //
 // Where:
 //
-// * `CF`: cutoff frequency in Hz
+// * `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 // * `Q`: peak width
 //
 // #### Test
@@ -1690,11 +1701,12 @@ _highpass2MatchedCoefs(CF, Q) = environment {
 //     );
 // bandpass2Matched_modulated_test = no.noise : ve.bandpass2Matched(20*pow(250, tri), 5) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 // bandpass2Matched_low_test = no.noise : ve.bandpass2Matched(50, 10);
+// bandpass2Matched_zero_jump_test = no.noise : ve.bandpass2Matched(1000*(ba.period(2*P) < P), 1) with { P = int(ma.SR/10); };
 // ```
 //---------------------------------------------------------------------
 declare bandpass2Matched author "Dario Sanfilippo";
 declare bandpass2Matched license "MIT";
-bandpass2Matched(CF, Q, x) = _matched2Filter(_bandpass2MatchedCoefs(CF, Q), x);
+bandpass2Matched(CF, Q, x) = _matched2Filter(CF, _bandpass2MatchedCoefs(CF, Q), x);
 
 // Internal helper of bandpass2Matched: its coefficients, for _matched2Filter.
 _bandpass2MatchedCoefs(CF, Q) = environment {
@@ -1738,7 +1750,7 @@ _bandpass2MatchedCoefs(CF, Q) = environment {
 // Where:
 //
 // * `G`: peak linear amplitude
-// * `CF`: cutoff frequency in Hz
+// * `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 // * `Q`: peak width
 //
 // #### Test
@@ -1757,11 +1769,12 @@ _bandpass2MatchedCoefs(CF, Q) = environment {
 //     );
 // peaking2Matched_modulated_test = no.noise : ve.peaking2Matched(2, 20*pow(250, tri), 5) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 // peaking2Matched_low_test = no.noise : ve.peaking2Matched(4, 50, 10);
+// peaking2Matched_zero_jump_test = no.noise : ve.peaking2Matched(2, 1000*(ba.period(2*P) < P), 1) with { P = int(ma.SR/10); };
 // ```
 //---------------------------------------------------------------------
 declare peaking2Matched author "Dario Sanfilippo";
 declare peaking2Matched license "MIT";
-peaking2Matched(G, CF, Q, x) = _matched2Filter(_peaking2MatchedCoefs(G, CF, Q), x);
+peaking2Matched(G, CF, Q, x) = _matched2Filter(CF, _peaking2MatchedCoefs(G, CF, Q), x);
 
 // Internal helper of peaking2Matched: its coefficients, for _matched2Filter.
 _peaking2MatchedCoefs(G, CF, Q) = environment {
@@ -1814,7 +1827,7 @@ _peaking2MatchedCoefs(G, CF, Q) = environment {
 // Where:
 //
 // * `G`: shelf linear amplitude
-// * `CF`: cutoff frequency in Hz
+// * `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 //
 // #### Test
 // ```
@@ -1832,11 +1845,12 @@ _peaking2MatchedCoefs(G, CF, Q) = environment {
 // lowshelf2Matched_modulated_test = no.noise : ve.lowshelf2Matched(0.25*pow(16, tri), 1000) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 // lowshelf2Matched_low_test = no.noise : ve.lowshelf2Matched(4, 20);
 // lowshelf2Matched_unity_test = no.noise : ve.lowshelf2Matched(1, 500);
+// lowshelf2Matched_zero_jump_test = no.noise : ve.lowshelf2Matched(2, 1000*(ba.period(2*P) < P)) with { P = int(ma.SR/10); };
 // ```
 //---------------------------------------------------------------------
 declare lowshelf2Matched author "Dario Sanfilippo";
 declare lowshelf2Matched license "MIT";
-lowshelf2Matched(G, CF, x) = G * _matched2Filter(_shelf2Matched(1.0 / G, G, CF), x);
+lowshelf2Matched(G, CF, x) = G * _matched2Filter(CF, _shelf2Matched(1.0 / G, G, CF), x);
 
 //----------`(ve.)highshelf2Matched`--------------------------------------------
 // Vicanek's decramped second-order Butterworth highshelf filter.
@@ -1854,7 +1868,7 @@ lowshelf2Matched(G, CF, x) = G * _matched2Filter(_shelf2Matched(1.0 / G, G, CF),
 // Where:
 //
 // * `G`: shelf linear amplitude
-// * `CF`: cutoff frequency in Hz
+// * `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 //
 // #### Test
 // ```
@@ -1872,11 +1886,12 @@ lowshelf2Matched(G, CF, x) = G * _matched2Filter(_shelf2Matched(1.0 / G, G, CF),
 // highshelf2Matched_modulated_test = no.noise : ve.highshelf2Matched(0.25*pow(16, tri), 1000) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 // highshelf2Matched_low_test = no.noise : ve.highshelf2Matched(0.25, 20);
 // highshelf2Matched_unity_test = no.noise : ve.highshelf2Matched(1, 500);
+// highshelf2Matched_zero_jump_test = no.noise : ve.highshelf2Matched(2, 1000*(ba.period(2*P) < P)) with { P = int(ma.SR/10); };
 // ```
 //---------------------------------------------------------------------
 declare highshelf2Matched author "Dario Sanfilippo";
 declare highshelf2Matched license "MIT";
-highshelf2Matched(G, CF, x) = _matched2Filter(_shelf2Matched(G, 1.0 / G, CF), x);
+highshelf2Matched(G, CF, x) = _matched2Filter(CF, _shelf2Matched(G, 1.0 / G, CF), x);
 
 //====================Ivantsov's Decramped Filters================================
 // Filters of order 1, 2 and `N` whose magnitude response follows the analog one up to

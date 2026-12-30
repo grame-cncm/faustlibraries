@@ -11,12 +11,6 @@
    "zero:f2:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0",
    "after:f2:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0"
   },
-  "bandpass2Matched_slider_test": {
-   "zero:CF:single": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "after:CF:single": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "zero:CF:double": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "after:CF:double": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0"
-  },
   "combString_slider_test": {
    "zero:freq:single": "known defect: the period N = SR/freq is infinite at 0, and the NaN stays in the comb",
    "after:freq:single": "known defect: the period N = SR/freq is infinite at 0, and the NaN stays in the comb",
@@ -47,12 +41,6 @@
    "zero:f2:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0",
    "after:f2:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0"
   },
-  "highpass2Matched_slider_test": {
-   "zero:CF:single": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "after:CF:single": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "zero:CF:double": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "after:CF:double": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0"
-  },
   "highpass6e_tpt_df_slider_test": {
    "zero:fc:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0",
    "after:fc:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0"
@@ -69,18 +57,6 @@
    "zero:fc:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0",
    "after:fc:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0"
   },
-  "highshelf2Matched_slider_test": {
-   "zero:CF:single": "known defect: the coefficients of the matched shelves divide 0 by 0 at CF = 0 (k1 = f14/(f4 + f14*Gd))",
-   "after:CF:single": "known defect: the coefficients of the matched shelves divide 0 by 0 at CF = 0 (k1 = f14/(f4 + f14*Gd))",
-   "zero:CF:double": "known defect: the coefficients of the matched shelves divide 0 by 0 at CF = 0 (k1 = f14/(f4 + f14*Gd))",
-   "after:CF:double": "known defect: the coefficients of the matched shelves divide 0 by 0 at CF = 0 (k1 = f14/(f4 + f14*Gd))"
-  },
-  "lowpass2Matched_slider_test": {
-   "zero:CF:single": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "after:CF:single": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "zero:CF:double": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "after:CF:double": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0"
-  },
   "lowpass6e_tpt_df_slider_test": {
    "zero:fc:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0",
    "after:fc:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0"
@@ -88,18 +64,6 @@
   "lowpass_tpt_df_slider_test": {
    "zero:fc:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0",
    "after:fc:double": "same known defect as fi_filterbank: in double precision tpt_df_fmin, the limit the test passes, is 0, and the direct form divides by a cutoff of 0"
-  },
-  "lowshelf2Matched_slider_test": {
-   "zero:CF:single": "known defect: the coefficients of the matched shelves divide 0 by 0 at CF = 0 (k1 = f14/(f4 + f14*Gd))",
-   "after:CF:single": "known defect: the coefficients of the matched shelves divide 0 by 0 at CF = 0 (k1 = f14/(f4 + f14*Gd))",
-   "zero:CF:double": "known defect: the coefficients of the matched shelves divide 0 by 0 at CF = 0 (k1 = f14/(f4 + f14*Gd))",
-   "after:CF:double": "known defect: the coefficients of the matched shelves divide 0 by 0 at CF = 0 (k1 = f14/(f4 + f14*Gd))"
-  },
-  "peaking2Matched_slider_test": {
-   "zero:CF:single": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "after:CF:single": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "zero:CF:double": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0",
-   "after:CF:double": "known defect: the coefficients of Vicanek's matched filters divide by sin(w/2)^2, 0 at CF = 0"
   },
   "piano_dispersion_filter_slider_test": {
    "zero:f0:single": "known defect: Ikey takes log(f0) and polydel divides by 2*PI*f0/SR; 0 Hz is not a piano key",

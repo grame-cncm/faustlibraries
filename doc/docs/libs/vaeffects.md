@@ -970,7 +970,7 @@ _ : lowpass2Matched(CF, Q) : _
 
 Where:
 
-* `CF`: cutoff frequency in Hz
+* `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 * `Q`: resonance linear amplitude
 
 #### Test
@@ -988,6 +988,7 @@ lowpass2Matched_slider_test = os.tosc(440)
     );
 lowpass2Matched_modulated_test = no.noise : ve.lowpass2Matched(20*pow(250, tri), 5) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 lowpass2Matched_low_test = no.noise : ve.lowpass2Matched(50, 10);
+lowpass2Matched_zero_jump_test = no.noise : ve.lowpass2Matched(1000*(ba.period(2*P) < P), 1) with { P = int(ma.SR/10); };
 ```
 
 ----
@@ -1008,7 +1009,7 @@ _ : highpass2Matched(CF, Q) : _
 
 Where:
 
-* `CF`: cutoff frequency in Hz
+* `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 * `Q`: resonance linear amplitude
 
 #### Test
@@ -1026,6 +1027,7 @@ highpass2Matched_slider_test = os.tosc(440)
     );
 highpass2Matched_modulated_test = no.noise : ve.highpass2Matched(20*pow(250, tri), 5) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 highpass2Matched_low_test = no.noise : ve.highpass2Matched(50, 10);
+highpass2Matched_zero_jump_test = no.noise : ve.highpass2Matched(1000*(ba.period(2*P) < P), 1) with { P = int(ma.SR/10); };
 ```
 
 ----
@@ -1046,7 +1048,7 @@ _ : bandpass2Matched(CF, Q) : _
 
 Where:
 
-* `CF`: cutoff frequency in Hz
+* `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 * `Q`: peak width
 
 #### Test
@@ -1064,6 +1066,7 @@ bandpass2Matched_slider_test = os.tosc(440)
     );
 bandpass2Matched_modulated_test = no.noise : ve.bandpass2Matched(20*pow(250, tri), 5) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 bandpass2Matched_low_test = no.noise : ve.bandpass2Matched(50, 10);
+bandpass2Matched_zero_jump_test = no.noise : ve.bandpass2Matched(1000*(ba.period(2*P) < P), 1) with { P = int(ma.SR/10); };
 ```
 
 ----
@@ -1085,7 +1088,7 @@ _ : peaking2Matched(G, CF, Q) : _
 Where:
 
 * `G`: peak linear amplitude
-* `CF`: cutoff frequency in Hz
+* `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 * `Q`: peak width
 
 #### Test
@@ -1104,6 +1107,7 @@ peaking2Matched_slider_test = os.tosc(440)
     );
 peaking2Matched_modulated_test = no.noise : ve.peaking2Matched(2, 20*pow(250, tri), 5) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 peaking2Matched_low_test = no.noise : ve.peaking2Matched(4, 50, 10);
+peaking2Matched_zero_jump_test = no.noise : ve.peaking2Matched(2, 1000*(ba.period(2*P) < P), 1) with { P = int(ma.SR/10); };
 ```
 
 ----
@@ -1125,7 +1129,7 @@ _ : lowshelf2Matched(G, CF) : _
 Where:
 
 * `G`: shelf linear amplitude
-* `CF`: cutoff frequency in Hz
+* `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 
 #### Test
 ```
@@ -1143,6 +1147,7 @@ lowshelf2Matched_slider_test = os.tosc(330)
 lowshelf2Matched_modulated_test = no.noise : ve.lowshelf2Matched(0.25*pow(16, tri), 1000) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 lowshelf2Matched_low_test = no.noise : ve.lowshelf2Matched(4, 20);
 lowshelf2Matched_unity_test = no.noise : ve.lowshelf2Matched(1, 500);
+lowshelf2Matched_zero_jump_test = no.noise : ve.lowshelf2Matched(2, 1000*(ba.period(2*P) < P)) with { P = int(ma.SR/10); };
 ```
 
 ----
@@ -1164,7 +1169,7 @@ _ : highshelf2Matched(G, CF) : _
 Where:
 
 * `G`: shelf linear amplitude
-* `CF`: cutoff frequency in Hz
+* `CF`: cutoff frequency in Hz; at 0, the filter holds its state
 
 #### Test
 ```
@@ -1182,6 +1187,7 @@ highshelf2Matched_slider_test = os.tosc(330)
 highshelf2Matched_modulated_test = no.noise : ve.highshelf2Matched(0.25*pow(16, tri), 1000) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 highshelf2Matched_low_test = no.noise : ve.highshelf2Matched(0.25, 20);
 highshelf2Matched_unity_test = no.noise : ve.highshelf2Matched(1, 500);
+highshelf2Matched_zero_jump_test = no.noise : ve.highshelf2Matched(2, 1000*(ba.period(2*P) < P)) with { P = int(ma.SR/10); };
 ```
 
 ## Ivantsov's Decramped Filters
