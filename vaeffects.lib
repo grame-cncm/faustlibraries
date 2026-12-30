@@ -30,7 +30,7 @@ it = library("interpolators.lib");
 os = library("oscillators.lib");
 
 declare name "Faust Virtual Analog Filter Effect Library";
-declare version "1.9.0";
+declare version "1.9.1";
 
 //########################################################################################
 /************************************************************************
@@ -2233,13 +2233,13 @@ butterworthDecramped = environment {
 
     // Section i of the M = N/2 ones that s -> (s + 1/s)*Q makes of the Butterworth lowpass of
     // order M, x = 1/Q: its frequency is the center one divided (first half of the
-    // sections) or multiplied by rad, and Qi is its Q. a multiplies H and u
-    // (see svfDecramped.quad), a = rad^2 or 1/rad^2. With E = 1 - (x/2)^2 and
-    // R^2 = E^2 + x^2*cos(theta)^2, rad = sqrt(1 + D) + sqrt(D), D = (R - E)/2, R - E
+    // sections) or multiplied by shift, and Qi is its Q. a multiplies H and u
+    // (see svfDecramped.quad), a = shift^2 or 1/shift^2. With E = 1 - (x/2)^2 and
+    // R^2 = E^2 + x^2*cos(theta)^2, shift = sqrt(1 + D) + sqrt(D), D = (R - E)/2, R - E
     // written without cancellation. The middle section of an odd M stays at the center.
     band(M, x, i) = case { (0) => center; (n) => side; }(2 * i + 1 - M)
     with {
-        center = environment { rad = 1.0; Qi = 1.0 / x; a = 1.0; };
+        center = environment { shift = 1.0; Qi = 1.0 / x; a = 1.0; };
         side = environment {
             th = ma.PI * (2 * i + 1) / (2 * M);
             y = 0.5 * x;
@@ -2248,9 +2248,9 @@ butterworthDecramped = environment {
             m = sqrt(E * E + c2) + abs(E);
             D = 0.5 * ba.if(E > 0.0, c2 / m, m);
             v = sqrt(1.0 + D);
-            rad = v + sqrt(D);
+            shift = v + sqrt(D);
             Qi = v / (2.0 * y * sin(th));
-            a = case { (1) => rad * rad; (n) => 1.0 / (rad * rad); }(2 * i + 1 < M);
+            a = case { (1) => shift * shift; (n) => 1.0 / (shift * shift); }(2 * i + 1 < M);
         };
     };
     // Its quadratic, for a center placed by p
