@@ -116,7 +116,7 @@
 //########################################################################################
 
 declare name "pinktrombone.lib";
-declare version "1.0.2";
+declare version "1.0.3";
 declare author "David Braun (Faust port), Neil Thapen (original algorithm)";
 declare license "MIT";
 
@@ -788,7 +788,11 @@ with {
     // The original detects the release in `reshapeTract`, one block after the
     // diameter first became positive, so the pulse is delayed by one block here too.
     obstructedIdx(i, d) = ba.if(d <= 0, i, -1);
-    lastObsAndVelum = (par(i, _n, obstructedIdx(i)) : ba.parallelMax(_n)), _;  // d[0..43], velum -> lastObs, velum
+    // the largest of n signals, by halves (written here: ba.parallelMax is
+    // under GPL-3.0)
+    largest(1) = _;
+    largest(n) = largest(n - int(n/2)), largest(int(n/2)) : max;
+    lastObsAndVelum = (par(i, _n, obstructedIdx(i)) : largest(_n)), _;  // d[0..43], velum -> lastObs, velum
     transientPair(lo, vel) = env(1), pos(1), env(0), pos(0)
     with {
         blockSamples = int(512*2/ticksPerSample);   // one original block

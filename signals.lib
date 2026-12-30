@@ -58,7 +58,7 @@ ma = library("maths.lib");
 si = library("signals.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Routing Library";
-declare version "1.8.4";
+declare version "1.8.5";
 
 //=============================Functions Reference========================================
 //========================================================================================
@@ -1008,10 +1008,16 @@ normalizeL2(N) = bus(N) <: vecOp((bus(N), (bus(N) <: dot(N) : sqrt <: bus(N))), 
 //-----------------------------------------------------------------------------
 declare softmax author "David Braun";
 declare softmax license "MIT";
-softmax(N, temp) = bus(N) <: vecOp((bus(N), (ba.parallelMax(N) <: bus(N))), -)
+softmax(N, temp) = bus(N) <: vecOp((bus(N), (largest(N) <: bus(N))), -)
     : par(i, N, (/(temp) : exp))
     // the largest term is exp(0) = 1, so the sum is at least 1
-    <: vecOp((bus(N), (bus(N) :> _ <: bus(N))), /);
+    <: vecOp((bus(N), (bus(N) :> _ <: bus(N))), /)
+with {
+    // the largest of n signals, by halves (written here: ba.parallelMax is
+    // under GPL-3.0)
+    largest(1) = _;
+    largest(n) = largest(n - int(n/2)), largest(int(n/2)) : max;
+};
 
 // Deprecated backward-compatibility alias, kept for one version and scheduled
 // for removal: a frozen copy of the internal implementation selector that was

@@ -66,7 +66,7 @@ it = library("interpolators.lib");
 si = library("signals.lib");
 
 declare name "Faust Basic Element Library";
-declare version "1.24.1";
+declare version "1.24.2";
 
 //=============================Conversion Tools===========================================
 //========================================================================================
@@ -3603,8 +3603,10 @@ with {
     lp = k' + 1 : sAndH(k == 0);      // length of the previous block
     // the window starts in the current or the previous block
     near = blk - blk@m + held*(m > k);
-    // otherwise (n grew by more than a block): the running total
-    far = x : slidingSum(m);
+    // otherwise (n grew by more than a block): the total since the start, less
+    // what it was m samples ago (written here: slidingSum is under GPL-3.0)
+    acc = x : + ~ _;
+    far = acc - acc@m;
 };
 
 

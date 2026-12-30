@@ -55,7 +55,7 @@ fi = library("filters.lib"); // only for programs that import this file; its own
 la = library("linearalgebra.lib");
 
 declare name "Faust Filters Library";
-declare version "1.13.10";
+declare version "1.13.11";
 
 //===============================Basic Filters============================================
 //========================================================================================
@@ -6805,7 +6805,13 @@ declare avg_rect copyright "Copyright (C) 2020 Dario Sanfilippo
       <sanfilippo.dario@gmail.com> and
        2003-2020 by Julius O. Smith III <jos@ccrma.stanford.edu>";
 declare avg_rect license "LicenseRef-STK-4.3";
-avg_rect(period, x) = x : ba.slidingMean(rint(period * ma.SR));
+// The total since the start, less what it was n samples ago, over n (written
+// here: ba.slidingMean is under GPL-3.0).
+avg_rect(period, x) = (acc - acc@int(max(0, n)))/n
+with {
+    n = rint(period * ma.SR);
+    acc = x : + ~ _;
+};
 
 
 //----------------------------`(fi.)avg_tau`-------------------------------------
