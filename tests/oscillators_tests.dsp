@@ -105,6 +105,7 @@ twin_osc_morph_test = os.twin_osc(220, 0.75, 0, 1);
 twin_osc_detune_test = os.twin_osc(220, 0.5, 0, 2);
 twin_osc_slider_test = os.twin_osc(hslider("twin_osc:freq", 220, 20, 5000, 1), hslider("twin_osc:amt", 0.5, 0, 1, 0.01), hslider("twin_osc:detune", 0, 0, 100, 0.1), hslider("twin_osc:mode", 0, 0, 2, 1));
 twin_osc_modulated_test = os.twin_osc(220, 0.05 + 0.9*tri, 0, 0) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+twin_osc_zero_jump_test = os.twin_osc(223*(ba.period(2*P) < P), 0.5, 0, 0) with { P = int(ma.SR/10); };
 rpm_sawtooth_test = os.rpm.sawtooth(220, 1.0);
 rpm_square_test = os.rpm.square(220, 1.0);
 rpm_sawtooth_slider_test = os.rpm.sawtooth(hslider("rpm_sawtooth:freq", 220, 20, 5000, 1), hslider("rpm_sawtooth:beta", 1.0, 0, 1.5, 0.01));

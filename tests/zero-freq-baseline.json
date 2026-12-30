@@ -78,10 +78,6 @@
    "after:fc:single": "known defect: the frequency scale w of the denominator is 0 when all its coefficients below a3 are, and the section divides by it",
    "zero:fc:double": "known defect: the frequency scale w of the denominator is 0 when all its coefficients below a3 are, and the section divides by it",
    "after:fc:double": "known defect: the frequency scale w of the denominator is 0 when all its coefficients below a3 are, and the section divides by it"
-  },
-  "twin_osc_slider_test": {
-   "zero:freq:single": "known defect: the delay amt*0.5*SR/f is infinite at 0; the output is finite again when f is",
-   "zero:freq:double": "known defect: the delay amt*0.5*SR/f is infinite at 0; the output is finite again when f is"
   }
  }
 }
