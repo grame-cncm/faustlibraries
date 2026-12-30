@@ -55,7 +55,7 @@ fi = library("filters.lib"); // only for programs that import this file; its own
 la = library("linearalgebra.lib");
 
 declare name "Faust Filters Library";
-declare version "1.13.11";
+declare version "1.13.12";
 
 //===============================Basic Filters============================================
 //========================================================================================
@@ -530,6 +530,7 @@ ffcombfilter(maxdel,del,g) = ff_comb(maxdel,del,1,g);
 // ```
 // --------------------------------------------------------
 declare fb_comb_common author "Oleg Nesterov";
+declare fb_comb_common license "LicenseRef-STK-4.3";
 fb_comb_common(dop,N,b0,aN) = + ~ aN * dop(N-1) : *(b0);
 
 //-----------------------`(fi.)fb_comb`-----------------------
