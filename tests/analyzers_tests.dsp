@@ -44,6 +44,7 @@ pitchTracker_test = an.pitchTracker(4, 0.02, mono);
 pitchTracker_slider_test = an.pitchTracker(4, hslider("pitchTracker:tau", 0.02, 0.001, 1, 0.001), os.tosc(220));
 spectralCentroid_test = rich : an.spectralCentroid(1, 0.01);
 spectralCentroid_slider_test = os.tosc(440) + os.tosc(880) : an.spectralCentroid(1, hslider("spectralCentroid:tau", 0.01, 0.001, 1, 0.001));
+spectralCentroid_windup_test = ba.if(ba.time < int(ma.SR/4), 1, os.tosc(1000)) : an.spectralCentroid(0, 0.01);
 
 mth_octave_analyzer_test = mono : an.mth_octave_analyzer(3, 3, 8000, 5);
 mth_octave_spectral_level6e_test = mono : an.mth_octave_spectral_level6e(3, 8000, 5, 0.05, 0);

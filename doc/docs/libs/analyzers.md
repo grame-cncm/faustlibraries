@@ -546,10 +546,13 @@ Where:
 #### Test
 ```
 an = library("analyzers.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
 os = library("oscillators.lib");
 rich = os.tosc(440) + os.tosc(880);
 spectralCentroid_test = rich : an.spectralCentroid(1, 0.01);
 spectralCentroid_slider_test = os.tosc(440) + os.tosc(880) : an.spectralCentroid(1, hslider("spectralCentroid:tau", 0.01, 0.001, 1, 0.001));
+spectralCentroid_windup_test = ba.if(ba.time < int(ma.SR/4), 1, os.tosc(1000)) : an.spectralCentroid(0, 0.01);
 ```
 
 #### References
