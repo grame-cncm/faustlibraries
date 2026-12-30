@@ -36,7 +36,7 @@ os = library("oscillators.lib");
 an = library("analyzers.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Analyzer Library";
-declare version "1.7.6";
+declare version "1.7.7";
 
 /************************************************************************
 FAUST library file, jos section
@@ -651,10 +651,13 @@ pitchTracker(N, t, x) = loop ~ _
 // #### Test
 // ```
 // an = library("analyzers.lib");
+// ba = library("basics.lib");
+// ma = library("maths.lib");
 // os = library("oscillators.lib");
 // rich = os.tosc(440) + os.tosc(880);
 // spectralCentroid_test = rich : an.spectralCentroid(1, 0.01);
 // spectralCentroid_slider_test = os.tosc(440) + os.tosc(880) : an.spectralCentroid(1, hslider("spectralCentroid:tau", 0.01, 0.001, 1, 0.001));
+// spectralCentroid_windup_test = ba.if(ba.time < int(ma.SR/4), 1, os.tosc(1000)) : an.spectralCentroid(0, 0.01);
 // ```
 //
 // #### References
@@ -671,7 +674,8 @@ spectralCentroid(nonlinearity, t, x) = loop ~ _
         loop(fb) = centroid
             with {
                 w(cf) = 2.0 * ma.PI * cf * ma.T;
-                integrator(t, x) = fi.pole(1.0, x * (1.0 / max(ma.EPSILON, t)) * ma.T);
+                // clamped inside the loop, so that it does not wind up at the bounds
+                integrator(t, x) = x * (1.0 / max(ma.EPSILON, t)) * ma.T : (+ : min(1.0) : max(0.0)) ~ _;
                 lowpass(cf, x) = y
                     letrec {
                         'y = (x - s) * G + s;
@@ -686,7 +690,7 @@ spectralCentroid(nonlinearity, t, x) = loop ~ _
                 xHRMS = rms_envelope_tau(t, highpass(fb, x));
                 diffRMS = (xHRMS - xLRMS) / max(ma.EPSILON, xRMS);
                 nonlinearIntegration = ba.if(nonlinearity, pow(diffRMS, 3), diffRMS);
-                diffInt = max(.0, min(1.0, integrator(t, nonlinearIntegration)));
+                diffInt = integrator(t, nonlinearIntegration);
                 centroid = max(20.0, diffInt * ma.SR * .5);
             };
     };
