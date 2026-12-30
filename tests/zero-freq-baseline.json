@@ -107,12 +107,6 @@
    "zero:f0:double": "known defect: Ikey takes log(f0) and polydel divides by 2*PI*f0/SR; 0 Hz is not a piano key",
    "after:f0:double": "known defect: Ikey takes log(f0) and polydel divides by 2*PI*f0/SR; 0 Hz is not a piano key"
   },
-  "resonator_slider_test": {
-   "zero:f:single": "known defect: the smoothing factor divides f by log(1 + f), 0/0 at 0; fixed by pull request 345, whose merge removes this entry",
-   "after:f:single": "known defect: the smoothing factor divides f by log(1 + f), 0/0 at 0; fixed by pull request 345, whose merge removes this entry",
-   "zero:f:double": "known defect: the smoothing factor divides f by log(1 + f), 0/0 at 0; fixed by pull request 345, whose merge removes this entry",
-   "after:f:double": "known defect: the smoothing factor divides f by log(1 + f), 0/0 at 0; fixed by pull request 345, whose merge removes this entry"
-  },
   "tf1s_df_slider_test": {
    "zero:fc:single": "documented: w1 must be greater than 0, the direct form divides by it",
    "after:fc:single": "documented: w1 must be greater than 0, the direct form divides by it",
