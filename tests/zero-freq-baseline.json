@@ -1,11 +1,4 @@
 {
  "comment": "Accepted results of frequency controls at 0 Hz, see scripts/check_zero_freq.py; each entry gives the reason.",
- "accepted": {
-  "piano_dispersion_filter_slider_test": {
-   "zero:f0:single": "known defect: Ikey takes log(f0) and polydel divides by 2*PI*f0/SR; 0 Hz is not a piano key",
-   "after:f0:single": "known defect: Ikey takes log(f0) and polydel divides by 2*PI*f0/SR; 0 Hz is not a piano key",
-   "zero:f0:double": "known defect: Ikey takes log(f0) and polydel divides by 2*PI*f0/SR; 0 Hz is not a piano key",
-   "after:f0:double": "known defect: Ikey takes log(f0) and polydel divides by 2*PI*f0/SR; 0 Hz is not a piano key"
-  }
- }
+ "accepted": {}
 }

@@ -29,6 +29,7 @@ piano_dispersion_filter_test = os.tosc(110) : ef.piano_dispersion_filter(4, 0.00
 piano_dispersion_filter_slider_test = os.tosc(110) : ef.piano_dispersion_filter(4, hslider("piano_dispersion_filter:B", 0.0001, 0.000001, 0.01, 0.000001), hslider("piano_dispersion_filter:f0", 110, 27.5, 4186, 0.1));
 piano_dispersion_filter_modulated_test = no.noise : ef.piano_dispersion_filter(4, 0.0001, 27.5*pow(4186/27.5, tri)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 piano_dispersion_filter_jump_test = no.noise : ef.piano_dispersion_filter(4, 0.0001, 27.5*pow(4186/27.5, sq)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+piano_dispersion_filter_zero_jump_test = no.noise : ef.piano_dispersion_filter(4, 0.0001, 110*(ba.period(2*P) < P)) with { P = int(ma.SR/10); };
 stereo_width_test = os.tosc(440), os.tosc(550) : ef.stereo_width(0.5);
 stereo_width_mono_test = no.noise <: _, *(0.5) : ef.stereo_width(0);
 mesh_square_test = (1,0.5,-0.5,0.25) : ef.mesh_square(1);

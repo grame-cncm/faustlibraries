@@ -305,7 +305,9 @@ Where:
 * `M`: number of first-order allpass sections (compile-time only)
    Keep below 20. 8 is typical for medium-sized piano strings.
 * `B`: string inharmonicity coefficient (0.0001 is typical)
-* `f0`: fundamental frequency in Hz
+* `f0`: fundamental frequency in Hz. Below 1 Hz it acts as 1 Hz: the
+  delay grows roughly as `1/f0` (119 samples at 27.5 Hz, the lowest key,
+  and 3117 at 1 Hz, for `M` = 4 and `B` = 0.0001)
 
 #### Test
 ```
@@ -318,6 +320,7 @@ piano_dispersion_filter_test = os.tosc(110) : ef.piano_dispersion_filter(4, 0.00
 piano_dispersion_filter_slider_test = os.tosc(110) : ef.piano_dispersion_filter(4, hslider("piano_dispersion_filter:B", 0.0001, 0.000001, 0.01, 0.000001), hslider("piano_dispersion_filter:f0", 110, 27.5, 4186, 0.1));
 piano_dispersion_filter_modulated_test = no.noise : ef.piano_dispersion_filter(4, 0.0001, 27.5*pow(4186/27.5, tri)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 piano_dispersion_filter_jump_test = no.noise : ef.piano_dispersion_filter(4, 0.0001, 27.5*pow(4186/27.5, sq)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+piano_dispersion_filter_zero_jump_test = no.noise : ef.piano_dispersion_filter(4, 0.0001, 110*(ba.period(2*P) < P)) with { P = int(ma.SR/10); };
 ```
 
 #### Example
