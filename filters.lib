@@ -55,7 +55,7 @@ fi = library("filters.lib"); // only for programs that import this file; its own
 la = library("linearalgebra.lib");
 
 declare name "Faust Filters Library";
-declare version "1.13.12";
+declare version "1.13.13";
 
 //===============================Basic Filters============================================
 //========================================================================================
@@ -2500,6 +2500,9 @@ with {
 // At 0.499*SR the single-precision outputs are within 7e-4 (RMS) of double
 // precision (1e-3 for `peak_eq`), from 44.1 to 192 kHz. A frequency can be
 // swept down to 0 or jump to and from 0 without a click or a spike.
+// The direct-form sections `tf2s_df` and `tf1s_df` are the exception: they
+// are for fixed cutoffs, and replace the section by its gain at infinite
+// frequency when the cutoff is 0 or too low for the precision.
 //
 // #### References
 //
@@ -2776,7 +2779,8 @@ with {
 // so that every state stays at the output level: when the coefficients jump
 // (a cutoff switching between 50 Hz and 5 kHz), the output stays at the
 // level of `lowpass(3, fc)`'s, where an unnormalized realization peaks
-// thousands of times higher.
+// thousands of times higher. `w` is at least 1e-6 rad/s: when `a2`, `a1` and
+// `a0` are all 0 (a cutoff of 0), the states hold, as those of `tf2s` do.
 //
 // #### Test
 // ```
@@ -2793,6 +2797,7 @@ with {
 // tf3slf_slider_test = no.noise : fi.tf3slf(0, 0, 0, w^3, 1, 2*w, 2*w^2, w^3) with { w = 2*ma.PI*hslider("fc", 1000, 20, 20000, 1); };
 // tf3slf_modulated_test = no.noise : fi.tf3slf(0, 0, 0, w^3, 1, 2*w, 2*w^2, w^3) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); w = 2*ma.PI*20*pow(250, tri); };
 // tf3slf_jump_test = no.noise : fi.tf3slf(0, 0, 0, w^3, 1, 2*w, 2*w^2, w^3) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; w = 2*ma.PI*20*pow(250, sq); };
+// tf3slf_zero_jump_test = no.noise : fi.tf3slf(0, 0, 0, w^3, 1, 2*w, 2*w^2, w^3) with { P = int(ma.SR/10); w = 2*ma.PI*1000*(ba.period(2*P) < P); };
 // ```
 //----------------------------------------------
 declare tf3slf author "Julius O. Smith III";
@@ -2800,8 +2805,10 @@ declare tf3slf copyright "Copyright (C) 2003-2019 by Julius O. Smith III <jos@cc
 declare tf3slf license "LicenseRef-STK-4.3";
 tf3slf(b3,b2,b1,b0,a3,a2,a1,a0) = tick ~ (_,_,_) : !,!,!,_
 with {
-  // frequency scale of the denominator: its largest pole magnitude is between w/3 and 2*w
-  w  = max(abs(a2/a3), max(sqrt(abs(a1/a3)), pow(abs(a0/a3), 1.0/3)));
+  // frequency scale of the denominator: its largest pole magnitude is between w/3 and 2*w.
+  // It is 0 when a2, a1 and a0 are: the bound keeps the divisions finite, small enough for
+  // the states to hold (they drift in proportion to it), large enough for w3 in float
+  w  = max(1e-6, max(abs(a2/a3), max(sqrt(abs(a1/a3)), pow(abs(a0/a3), 1.0/3))));
   g  = w*0.5/ma.SR; // trapezoidal integrators of s/w = bilinear transform with c = 2*SR
   w2 = w*w;
   w3 = w2*w;
@@ -2946,8 +2953,9 @@ _tanhalf(w) = tan(max(0, min(w*0.5/ma.SR, 0.499*ma.PI)));
 //
 // * `b2`, `b1`, `b0`, `a1`, `a0`: analog coefficients, as for `tf2s` and `tf1s`
 // * `w1`: the digital frequency (in radians/second) corresponding to analog
-//   frequency 1 rad/sec, which must be greater than 0 (`w1` = 0 divides by
-//   zero); above `0.998*PI*SR` (0.499*SR in Hz) it acts as that value
+//   frequency 1 rad/sec; above `0.998*PI*SR` (0.499*SR in Hz) it acts as that
+//   value. At 0, and up to a frequency that depends on the precision, the
+//   section is its gain at infinite frequency (see Low cutoffs below)
 //
 // #### Method
 //
@@ -2959,10 +2967,14 @@ _tanhalf(w) = tan(max(0, min(w*0.5/ma.SR, 0.499*ma.PI)));
 //
 // | SR | `fc` | 5 Hz | 20 Hz | 50 Hz | 200 Hz | 1 kHz | 10 kHz |
 // | :-- | :-- | --: | --: | --: | --: | --: | --: |
-// | 48 kHz | `tf2s_df` | -25 dB | -36 dB | -50 dB | -91 dB | -104 dB | -138 dB |
+// | 48 kHz | `tf2s_df` | replaced | -36 dB | -50 dB | -91 dB | -104 dB | -138 dB |
 // | 48 kHz | `tf2s` | -109 dB | -125 dB | -128 dB | -136 dB | -134 dB | -135 dB |
-// | 192 kHz | `tf2s_df` | diverges | -25 dB | -31 dB | -50 dB | -80 dB | -117 dB |
+// | 192 kHz | `tf2s_df` | replaced | replaced | -31 dB | -50 dB | -80 dB | -117 dB |
 // | 192 kHz | `tf2s` | -108 dB | -109 dB | -119 dB | -128 dB | -130 dB | -143 dB |
+//
+// ("replaced": too low for single precision, see Low cutoffs below. The
+// direct form itself, at 192 kHz, is at -25 dB at 20 Hz and can diverge
+// around 5 Hz.)
 //
 // A resonant section is worse: with Q = 10 at 192 kHz, `tf2s_df` is -30 dB
 // (3 %) off at 200 Hz and still -70 dB at 1 kHz. In float, keep a
@@ -2988,6 +3000,29 @@ _tanhalf(w) = tan(max(0, min(w*0.5/ma.SR, 0.499*ma.PI)));
 // `lowpass` peaks 4.4 to 5.0 times higher than in TPT (`highpass` 1.2 to
 // 1.4 times).
 //
+// #### Low cutoffs
+//
+// As `w1` goes to 0, the transfer function tends to `b2` (`b1` for
+// `tf1s_df`) at every frequency except dc: 0 for a lowpass, the input for a
+// highpass, so that the bands of a filter bank still sum to the input (up to
+// their allpass). With `t = tan(w1/(2*SR))`, the coefficients can no longer
+// represent the poles and the dc gain once `|a0|*t^2` (`|a0|*t` for
+// `tf1s_df`) is about the machine epsilon: at half that `t`, 18 to 25 % of
+// the second-order Butterworth sections have a pole on or outside the unit
+// circle. From `|a0|*t^2 = ma.EPSILON` down to `w1` <= 0, the section is
+// therefore replaced by this gain, and its state cleared. At 192 kHz, a
+// Butterworth section is replaced below 21 Hz in single precision (5.3 Hz at
+// 48 kHz) and 0.0009 Hz in double, a first-order one below 0.007 Hz in
+// single precision. When `a0` is 0 (a pole at `s = 0`, an integrator), the
+// limit is on `t^2` (`t`) alone.
+//
+// The coefficients do it, not a test on each sample: the state is cleared
+// once `w1` has stayed there for two samples. `tf2s` and `tf1s` hold their
+// states instead, so the two forms, and the single- and double-precision
+// `filterbank`, differ after a cutoff has gone to 0 and come back. This
+// removes the failures at 0, not the ringing after a jump of the cutoff
+// described above.
+//
 // #### Test
 // ```
 // fi = library("filters.lib");
@@ -3001,11 +3036,15 @@ _tanhalf(w) = tan(max(0, min(w*0.5/ma.SR, 0.499*ma.PI)));
 // tf2s_df_slider_test = no.noise : fi.tf2s_df(0, 0, 1, sqrt(2), 1, 2*ma.PI*hslider("fc", 2000, 2000, 20000, 1));
 // tf2s_df_modulated_test = no.noise : fi.tf2s_df(0, 0, 1, sqrt(2), 1, 2*ma.PI*2000*pow(8, tri)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 // tf2s_df_jump_test = no.noise : fi.tf2s_df(0, 0, 1, sqrt(2), 1, 2*ma.PI*2000*pow(8, sq)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+// tf2s_df_zero_jump_test = no.noise : fi.tf2s_df(1, 0, 0, sqrt(2), 1, 2*ma.PI*2000*(ba.period(2*P) < P)) with { P = int(ma.SR/10); };
+// tf2s_df_lowfc_jump_test = no.noise : fi.tf2s_df(1, 0, 0, sqrt(2), 1, 2*ma.PI*select2(ba.period(2*P) < P, 0.0001, 2000)) with { P = int(ma.SR/10); };
+// tf2s_df_integrator_test = no.noise : fi.tf2s_df(0, 1, 0, 1, 0, 2*ma.PI*2000);
 // tf1s_df_test = src : fi.tf1s_df(0, 1, 1, ma.PI*ma.SR/2);
 // tf1s_df_hp_test = no.noise : fi.tf1s_df(1, 0, 1, 2*ma.PI*100);
 // tf1s_df_slider_test = no.noise : fi.tf1s_df(0, 1, 1, 2*ma.PI*hslider("fc", 1000, 20, 20000, 1));
 // tf1s_df_modulated_test = no.noise : fi.tf1s_df(0, 1, 1, 2*ma.PI*20*pow(250, tri)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 // tf1s_df_jump_test = no.noise : fi.tf1s_df(0, 1, 1, 2*ma.PI*20*pow(250, sq)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+// tf1s_df_zero_jump_test = no.noise : fi.tf1s_df(1, 0, 1, 2*ma.PI*1000*(ba.period(2*P) < P)) with { P = int(ma.SR/10); };
 // ```
 //
 // #### References
@@ -3018,14 +3057,18 @@ declare tf2s_df copyright "Copyright (C) 2003-2019 by Julius O. Smith III <jos@c
 declare tf2s_df license "LicenseRef-STK-4.3";
 tf2s_df(b2,b1,b0,a1,a0,w1) = tf2(b0d,b1d,b2d,a1d,a2d)
 with {
-  c   = 1/_tanhalf(w1); // bilinear-transform scale factor
+  t   = _tanhalf(w1);
+  // 1 + a1d + a2d, which sets the dc gain and the poles near z = 1, is about
+  // 4*a0*t^2, with a1d and a2d rounded to ma.EPSILON: below, b2 alone is left
+  run = (abs(a0) + (a0 == 0))*t*t > ma.EPSILON;
+  c   = 1/select2(run, 1, t); // bilinear-transform scale factor
   csq = c*c;
   d   = a0 + a1*c + csq;
-  b0d = (b0 + b1*c + b2*csq)/d;
-  b1d = 2*(b0 - b2*csq)/d;
-  b2d = (b0 - b1*c + b2*csq)/d;
-  a1d = 2*(a0 - csq)/d;
-  a2d = (a0 - a1*c + csq)/d;
+  b0d = select2(run, b2, (b0 + b1*c + b2*csq)/d);
+  b1d = select2(run, 0, 2*(b0 - b2*csq)/d);
+  b2d = select2(run, 0, (b0 - b1*c + b2*csq)/d);
+  a1d = select2(run, 0, 2*(a0 - csq)/d);
+  a2d = select2(run, 0, (a0 - a1*c + csq)/d);
 };
 
 declare tf1s_df author "Julius O. Smith III";
@@ -3033,11 +3076,13 @@ declare tf1s_df copyright "Copyright (C) 2003-2019 by Julius O. Smith III <jos@c
 declare tf1s_df license "LicenseRef-STK-4.3";
 tf1s_df(b1,b0,a0,w1) = tf1(b0d,b1d,a1d)
 with {
-  c   = 1/_tanhalf(w1); // bilinear-transform scale factor
+  t   = _tanhalf(w1);
+  run = (abs(a0) + (a0 == 0))*t > ma.EPSILON; // below, b1 alone is left: see tf2s_df
+  c   = 1/select2(run, 1, t); // bilinear-transform scale factor
   d   = a0 + c;
-  b1d = (b0 - b1*c)/d;
-  b0d = (b0 + b1*c)/d;
-  a1d = (a0 - c)/d;
+  b1d = select2(run, 0, (b0 - b1*c)/d);
+  b0d = select2(run, b1, (b0 + b1*c)/d);
+  a1d = select2(run, 0, (a0 - c)/d);
 };
 
 //-------------------------`(fi.)tpt_df_fmin`--------------------------------
@@ -5810,6 +5855,9 @@ mth_octave_filterbank_default = mth_octave_filterbank5;
 // Sections whose crossover is at or above `tpt_df_fmin` (2304 Hz in single
 // precision, 0 in double) are direct form, the others trapezoidal: see
 // `filterbank_tpt_df`.
+// To sweep a crossover, or let it jump, prefer `filterbank_tpt_df` with
+// `L = ma.MAX`, trapezoidal in every precision: the direct form, used at
+// every crossover in double precision, rings after a jump (see `tf2s_df`).
 //
 // #### Usage
 //
@@ -5851,8 +5899,9 @@ filterbank(O,lfreqs) = filterbank_tpt_df(tpt_df_fmin,O,lfreqs);
 // `filterbank_tpt_df(tpt_df_fmin,O,freqs)`: trapezoidal below 2304 Hz in
 // single precision, direct form everywhere in double precision. Each
 // section is compiled in one form only when its crossover is a constant;
-// for crossovers that vary (sliders), pass `L = ma.MAX` (trapezoidal) or
-// `L = 0` (direct form), or both forms run.
+// for crossovers that vary (sliders), pass `L = ma.MAX` (trapezoidal, the
+// one that does not ring when they jump) or `L = 0` (direct form), or both
+// forms run.
 //
 // #### Usage
 //
@@ -5877,6 +5926,7 @@ filterbank(O,lfreqs) = filterbank_tpt_df(tpt_df_fmin,O,lfreqs);
 // filterbank_tpt_df_slider_test = no.noise : fi.filterbank_tpt_df(fi.tpt_df_fmin, 3, (hslider("f1", 500, 20, 10000, 1), hslider("f2", 4000, 20, 20000, 1)));
 // filterbank_tpt_df_modulated_test = no.noise : fi.filterbank_tpt_df(0, 3, (f1, 4*f1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); f1 = 2500*pow(2, tri); };
 // filterbank_tpt_df_jump_test = no.noise : fi.filterbank_tpt_df(ma.MAX, 3, (f1, 4*f1)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; f1 = 100*pow(10, sq); };
+// filterbank_tpt_df_zero_jump_test = no.noise : fi.filterbank_tpt_df(0, 3, (1000*(ba.period(2*P) < P), 4000)) with { P = int(ma.SR/10); };
 // ```
 //---------------------------------------------------
 declare filterbank_tpt_df author "Julius O. Smith III";
@@ -5897,6 +5947,9 @@ with {
 // Sections whose crossover is at or above `tpt_df_fmin` (2304 Hz in single
 // precision, 0 in double) are direct form, the others trapezoidal: see
 // `filterbanki_tpt_df`.
+// To sweep a crossover, or let it jump, prefer `filterbanki_tpt_df` with
+// `L = ma.MAX`, trapezoidal in every precision: the direct form, used at
+// every crossover in double precision, rings after a jump (see `tf2s_df`).
 //
 // #### Usage
 //

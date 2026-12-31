@@ -2049,6 +2049,9 @@ integrator gains grow as `1/(SR/2 - f)`, which costs precision in float.
 At 0.499*SR the single-precision outputs are within 7e-4 (RMS) of double
 precision (1e-3 for `peak_eq`), from 44.1 to 192 kHz. A frequency can be
 swept down to 0 or jump to and from 0 without a click or a spike.
+The direct-form sections `tf2s_df` and `tf1s_df` are the exception: they
+are for fixed cutoffs, and replace the section by its gain at infinite
+frequency when the cutoff is 0 or too low for the precision.
 
 #### References
 
@@ -2241,7 +2244,8 @@ the denominator (its largest pole magnitude lies between `w/3` and `2*w`),
 so that every state stays at the output level: when the coefficients jump
 (a cutoff switching between 50 Hz and 5 kHz), the output stays at the
 level of `lowpass(3, fc)`'s, where an unnormalized realization peaks
-thousands of times higher.
+thousands of times higher. `w` is at least 1e-6 rad/s: when `a2`, `a1` and
+`a0` are all 0 (a cutoff of 0), the states hold, as those of `tf2s` do.
 
 #### Test
 ```
@@ -2258,6 +2262,7 @@ tf3slf_lp1k_test = no.noise : fi.tf3slf(0, 0, 0, w^3, 1, 2*w, 2*w^2, w^3) with {
 tf3slf_slider_test = no.noise : fi.tf3slf(0, 0, 0, w^3, 1, 2*w, 2*w^2, w^3) with { w = 2*ma.PI*hslider("fc", 1000, 20, 20000, 1); };
 tf3slf_modulated_test = no.noise : fi.tf3slf(0, 0, 0, w^3, 1, 2*w, 2*w^2, w^3) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); w = 2*ma.PI*20*pow(250, tri); };
 tf3slf_jump_test = no.noise : fi.tf3slf(0, 0, 0, w^3, 1, 2*w, 2*w^2, w^3) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; w = 2*ma.PI*20*pow(250, sq); };
+tf3slf_zero_jump_test = no.noise : fi.tf3slf(0, 0, 0, w^3, 1, 2*w, 2*w^2, w^3) with { P = int(ma.SR/10); w = 2*ma.PI*1000*(ba.period(2*P) < P); };
 ```
 
 ----
@@ -2364,8 +2369,9 @@ Where:
 
 * `b2`, `b1`, `b0`, `a1`, `a0`: analog coefficients, as for `tf2s` and `tf1s`
 * `w1`: the digital frequency (in radians/second) corresponding to analog
-  frequency 1 rad/sec, which must be greater than 0 (`w1` = 0 divides by
-  zero); above `0.998*PI*SR` (0.499*SR in Hz) it acts as that value
+  frequency 1 rad/sec; above `0.998*PI*SR` (0.499*SR in Hz) it acts as that
+  value. At 0, and up to a frequency that depends on the precision, the
+  section is its gain at infinite frequency (see Low cutoffs below)
 
 #### Method
 
@@ -2377,10 +2383,14 @@ double, 2 s impulse response, second-order Butterworth lowpass
 
 | SR | `fc` | 5 Hz | 20 Hz | 50 Hz | 200 Hz | 1 kHz | 10 kHz |
 | :-- | :-- | --: | --: | --: | --: | --: | --: |
-| 48 kHz | `tf2s_df` | -25 dB | -36 dB | -50 dB | -91 dB | -104 dB | -138 dB |
+| 48 kHz | `tf2s_df` | replaced | -36 dB | -50 dB | -91 dB | -104 dB | -138 dB |
 | 48 kHz | `tf2s` | -109 dB | -125 dB | -128 dB | -136 dB | -134 dB | -135 dB |
-| 192 kHz | `tf2s_df` | diverges | -25 dB | -31 dB | -50 dB | -80 dB | -117 dB |
+| 192 kHz | `tf2s_df` | replaced | replaced | -31 dB | -50 dB | -80 dB | -117 dB |
 | 192 kHz | `tf2s` | -108 dB | -109 dB | -119 dB | -128 dB | -130 dB | -143 dB |
+
+("replaced": too low for single precision, see Low cutoffs below. The
+direct form itself, at 192 kHz, is at -25 dB at 20 Hz and can diverge
+around 5 Hz.)
 
 A resonant section is worse: with Q = 10 at 192 kHz, `tf2s_df` is -30 dB
 (3 %) off at 200 Hz and still -70 dB at 1 kHz. In float, keep a
@@ -2406,6 +2416,29 @@ section is moved to it, and in direct form the third-order Butterworth
 `lowpass` peaks 4.4 to 5.0 times higher than in TPT (`highpass` 1.2 to
 1.4 times).
 
+#### Low cutoffs
+
+As `w1` goes to 0, the transfer function tends to `b2` (`b1` for
+`tf1s_df`) at every frequency except dc: 0 for a lowpass, the input for a
+highpass, so that the bands of a filter bank still sum to the input (up to
+their allpass). With `t = tan(w1/(2*SR))`, the coefficients can no longer
+represent the poles and the dc gain once `|a0|*t^2` (`|a0|*t` for
+`tf1s_df`) is about the machine epsilon: at half that `t`, 18 to 25 % of
+the second-order Butterworth sections have a pole on or outside the unit
+circle. From `|a0|*t^2 = ma.EPSILON` down to `w1` <= 0, the section is
+therefore replaced by this gain, and its state cleared. At 192 kHz, a
+Butterworth section is replaced below 21 Hz in single precision (5.3 Hz at
+48 kHz) and 0.0009 Hz in double, a first-order one below 0.007 Hz in
+single precision. When `a0` is 0 (a pole at `s = 0`, an integrator), the
+limit is on `t^2` (`t`) alone.
+
+The coefficients do it, not a test on each sample: the state is cleared
+once `w1` has stayed there for two samples. `tf2s` and `tf1s` hold their
+states instead, so the two forms, and the single- and double-precision
+`filterbank`, differ after a cutoff has gone to 0 and come back. This
+removes the failures at 0, not the ringing after a jump of the cutoff
+described above.
+
 #### Test
 ```
 fi = library("filters.lib");
@@ -2419,11 +2452,15 @@ tf2s_df_lp1k_test = no.noise : fi.tf2s_df(0, 0, 1, sqrt(2), 1, 2*ma.PI*1000);
 tf2s_df_slider_test = no.noise : fi.tf2s_df(0, 0, 1, sqrt(2), 1, 2*ma.PI*hslider("fc", 2000, 2000, 20000, 1));
 tf2s_df_modulated_test = no.noise : fi.tf2s_df(0, 0, 1, sqrt(2), 1, 2*ma.PI*2000*pow(8, tri)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 tf2s_df_jump_test = no.noise : fi.tf2s_df(0, 0, 1, sqrt(2), 1, 2*ma.PI*2000*pow(8, sq)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+tf2s_df_zero_jump_test = no.noise : fi.tf2s_df(1, 0, 0, sqrt(2), 1, 2*ma.PI*2000*(ba.period(2*P) < P)) with { P = int(ma.SR/10); };
+tf2s_df_lowfc_jump_test = no.noise : fi.tf2s_df(1, 0, 0, sqrt(2), 1, 2*ma.PI*select2(ba.period(2*P) < P, 0.0001, 2000)) with { P = int(ma.SR/10); };
+tf2s_df_integrator_test = no.noise : fi.tf2s_df(0, 1, 0, 1, 0, 2*ma.PI*2000);
 tf1s_df_test = src : fi.tf1s_df(0, 1, 1, ma.PI*ma.SR/2);
 tf1s_df_hp_test = no.noise : fi.tf1s_df(1, 0, 1, 2*ma.PI*100);
 tf1s_df_slider_test = no.noise : fi.tf1s_df(0, 1, 1, 2*ma.PI*hslider("fc", 1000, 20, 20000, 1));
 tf1s_df_modulated_test = no.noise : fi.tf1s_df(0, 1, 1, 2*ma.PI*20*pow(250, tri)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 tf1s_df_jump_test = no.noise : fi.tf1s_df(0, 1, 1, 2*ma.PI*20*pow(250, sq)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+tf1s_df_zero_jump_test = no.noise : fi.tf1s_df(1, 0, 1, 2*ma.PI*1000*(ba.period(2*P) < P)) with { P = int(ma.SR/10); };
 ```
 
 #### References
@@ -4623,6 +4660,9 @@ Filter bank.
 Sections whose crossover is at or above `tpt_df_fmin` (2304 Hz in single
 precision, 0 in double) are direct form, the others trapezoidal: see
 `filterbank_tpt_df`.
+To sweep a crossover, or let it jump, prefer `filterbank_tpt_df` with
+`L = ma.MAX`, trapezoidal in every precision: the direct form, used at
+every crossover in double precision, rings after a jump (see `tf2s_df`).
 
 #### Usage
 
@@ -4662,8 +4702,9 @@ others the cheaper direct-form sections (`lowpass_tpt_df`,
 `filterbank_tpt_df(tpt_df_fmin,O,freqs)`: trapezoidal below 2304 Hz in
 single precision, direct form everywhere in double precision. Each
 section is compiled in one form only when its crossover is a constant;
-for crossovers that vary (sliders), pass `L = ma.MAX` (trapezoidal) or
-`L = 0` (direct form), or both forms run.
+for crossovers that vary (sliders), pass `L = ma.MAX` (trapezoidal, the
+one that does not ring when they jump) or `L = 0` (direct form), or both
+forms run.
 
 #### Usage
 
@@ -4688,6 +4729,7 @@ filterbank_tpt_df_o5_sum_test = no.noise : fi.filterbank_tpt_df(fi.tpt_df_fmin, 
 filterbank_tpt_df_slider_test = no.noise : fi.filterbank_tpt_df(fi.tpt_df_fmin, 3, (hslider("f1", 500, 20, 10000, 1), hslider("f2", 4000, 20, 20000, 1)));
 filterbank_tpt_df_modulated_test = no.noise : fi.filterbank_tpt_df(0, 3, (f1, 4*f1)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); f1 = 2500*pow(2, tri); };
 filterbank_tpt_df_jump_test = no.noise : fi.filterbank_tpt_df(ma.MAX, 3, (f1, 4*f1)) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; f1 = 100*pow(10, sq); };
+filterbank_tpt_df_zero_jump_test = no.noise : fi.filterbank_tpt_df(0, 3, (1000*(ba.period(2*P) < P), 4000)) with { P = int(ma.SR/10); };
 ```
 
 ----
@@ -4698,6 +4740,9 @@ Inverted-dc filter bank.
 Sections whose crossover is at or above `tpt_df_fmin` (2304 Hz in single
 precision, 0 in double) are direct form, the others trapezoidal: see
 `filterbanki_tpt_df`.
+To sweep a crossover, or let it jump, prefer `filterbanki_tpt_df` with
+`L = ma.MAX`, trapezoidal in every precision: the direct form, used at
+every crossover in double precision, rings after a jump (see `tf2s_df`).
 
 #### Usage
 

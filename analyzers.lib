@@ -36,7 +36,7 @@ os = library("oscillators.lib");
 an = library("analyzers.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Analyzer Library";
-declare version "1.7.7";
+declare version "1.7.8";
 
 /************************************************************************
 FAUST library file, jos section
@@ -972,6 +972,9 @@ octave_analyzer(N) = mth_octave_analyzer_default(1,10000,N);
 // Splits whose crossover is at or above `fi.tpt_df_fmin` (2304 Hz in single
 // precision, 0 in double) are direct form, the others trapezoidal: see
 // `analyzer_tpt_df`.
+// To sweep a crossover, or let it jump, prefer `analyzer_tpt_df` with
+// `L = ma.MAX`, trapezoidal in every precision: the direct form, used at
+// every crossover in double precision, rings after a jump (see `fi.tf2s_df`).
 //
 // #### Usage
 //
@@ -1006,8 +1009,9 @@ analyzer(O,lfreqs) = analyzer_tpt_df(fi.tpt_df_fmin,O,lfreqs);
 // `analyzer` with an explicit cutoff limit `L`, as
 // `mth_octave_analyzer_tpt_df` is to `mth_octave_analyzer`:
 // `analyzer(O,freqs)` is `analyzer_tpt_df(fi.tpt_df_fmin,O,freqs)`. For
-// crossovers that vary (sliders), pass `L = ma.MAX` (trapezoidal) or
-// `L = 0` (direct form), or both forms run.
+// crossovers that vary (sliders), pass `L = ma.MAX` (trapezoidal, the one
+// that does not ring when they jump) or `L = 0` (direct form), or both forms
+// run.
 //
 // #### Usage
 //
