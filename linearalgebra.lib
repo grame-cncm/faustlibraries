@@ -22,6 +22,8 @@
 // `diag`
 // 
 // How does it work? An `NxM` matrix can be flattened into a bus `si.bus(N*M)`. These buses can be passed to functions as long as `N` and sometimes `M` (if the matrix need not be square) are passed too.
+//
+// A linear system can be solved without inverting its matrix (see *Linear Systems*).
 // 
 // #### Some things to think about going forward
 // 
@@ -83,7 +85,7 @@ si = library("signals.lib");
 ro = library("routes.lib");
 
 declare name "Faust Linear Algebra Library";
-declare version "0.1.3";
+declare version "0.2.0";
 
 
 //-----------`(la.)determinant`-------------------------
@@ -312,3 +314,208 @@ declare identity copyright "MIT License";
 diag(N) = route(N, N*N, par(i,N, (i+1, (N+1)*i+1)));
 declare diag author "David Braun";
 declare diag copyright "MIT License";
+
+//=============================Linear Systems=============================================
+// Linear systems whose matrix and right-hand sides are given on buses, in row-major
+// order: their entries may be constants, controls or signals. The elimination is
+// unrolled at compile time, without loop or table at run time, and the pivots are chosen
+// again at every sample. Nothing tests the matrix: a singular one gives infinite or
+// undefined values.
+//========================================================================================
+
+//---------------------------------`(la.)solve`-------------------------------------------
+// The solution `x` of `A x = b` for an `n x n` matrix `A`: the `n*n` entries of `A` in
+// row-major order, then the `n` entries of `b`, give the `n` entries of `x`. Up to
+// `n = 3` the solution is written in closed form (Cramer's rule) with a single division;
+// beyond, by Gaussian elimination with partial pivoting. The pivot is the entry of
+// largest magnitude of its column, so its choice follows the scale of the rows: write
+// equations of comparable sizes.
+//
+// #### Usage
+//
+// ```
+// si.bus(n*n), si.bus(n) : solve(n) : si.bus(n)
+// ```
+//
+// Where:
+//
+// * `n`: the size of the system (constant numerical expression)
+//
+// #### Test
+// ```
+// ba = library("basics.lib");
+// la = library("linearalgebra.lib");
+// ma = library("maths.lib");
+// os = library("oscillators.lib");
+// solve_test = (2, 1, 1, 3), (os.tosc(110), os.tosc(170)) : la.solve(2);
+// solve_1_test = 4, os.tosc(110) : la.solve(1);
+// solve_3_test = (2, 0, 1, 1, 3, 2, 1, 1, 4), (os.tosc(110), os.tosc(170), os.tosc(230)) : la.solve(3);
+// solve_4_test = (0, 2, 1, 3, 1, 3, 2, 0, 1, 1, 4, 2, 2, 5, 1, 1), (os.tosc(110), os.tosc(170), os.tosc(230), os.tosc(290)) : la.solve(4);
+// solve_slider_test = (hslider("solve:a", 2, 1.5, 4, 0.01), hslider("solve:b", 1, -1, 1, 0.01), hslider("solve:c", 1, -1, 1, 0.01), hslider("solve:d", 3, 1.5, 4, 0.01)), (os.tosc(110), os.tosc(170)) : la.solve(2);
+// solve_modulated_test = (tri, 1, 0, 2, 1, 1 - tri, 1, 0, 0, 1, 2, tri, 1, 0, 1, 3), (os.tosc(110), os.tosc(170), os.tosc(230), os.tosc(290)) : la.solve(4) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+// ```
+//----------------------------------------------------------------------------------------
+declare solve author "GRAME";
+declare solve license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+solve(1) = s1
+with {
+    s1(j, r) = r / j;
+};
+solve(2) = s2
+with {
+    s2(a, b, c, d, r0, r1) = (d*r0 - b*r1) * q, (a*r1 - c*r0) * q
+    with {
+        q = 1.0 / (a*d - b*c);
+    };
+};
+solve(3) = s3
+with {
+    s3(a, b, c, d, e, f, g, h, k, r0, r1, r2) = x0 * q, x1 * q, x2 * q
+    with {
+        m0 = e*k - f*h;
+        m1 = d*k - f*g;
+        m2 = d*h - e*g;
+        q = 1.0 / (a*m0 - b*m1 + c*m2);
+        x0 = r0*m0 - b*(r1*k - f*r2) + c*(r1*h - e*r2);
+        x1 = a*(r1*k - f*r2) - r0*m1 + c*(d*r2 - r1*g);
+        x2 = a*(e*r2 - r1*h) - b*(d*r2 - r1*g) + r0*m2;
+    };
+};
+// Beyond three unknowns, Gaussian elimination with partial pivoting, unrolled at compile
+// time: the augmented matrix [A b] travels as a bus of n*(n+1) entries, row by row.
+solve(n) = augment : seq(k, n - 1, pivot(k) : eliminate(k)) : back
+with {
+    N = n*(n + 1);
+    e(i, j) = ba.selector(i*(n + 1) + j, N);
+    // (A, b) -> [A b]
+    augment = route(N, N, par(i, n, par(j, n, (i*n + j + 1, i*(n + 1) + j + 1))),
+        par(i, n, (n*n + i + 1, i*(n + 1) + n + 1)));
+    // Brings the row of the largest |a(i, k)|, i >= k, to row k, by swaps from the bottom.
+    pivot(k) = seq(m, n - 1 - k, swapIf(k, n - 2 - m));
+    // Swaps the rows a and a + 1 when |a(a + 1, k)| > |a(a, k)|.
+    swapIf(k, a) = si.bus(N) <: par(i, n, par(j, n + 1, out((i == a) + 2*(i == a + 1), i, j)))
+    with {
+        c = si.bus(N) <: abs(e(a + 1, k)) > abs(e(a, k));
+        out(0, i, j) = e(i, j);
+        out(1, i, j) = si.bus(N) <: c, e(a, j), e(a + 1, j) : select2;
+        out(2, i, j) = si.bus(N) <: c, e(a + 1, j), e(a, j) : select2;
+    };
+    // Subtracts from each row below k its multiple that cancels its column k.
+    eliminate(k) = si.bus(N) <: par(i, n, par(j, n + 1, out((i > k) & (j > k), i, j)))
+    with {
+        out(0, i, j) = e(i, j);
+        out(1, i, j) = si.bus(N) <: e(i, j), e(i, k), e(k, k), e(k, j) : f;
+        f(aij, aik, akk, akj) = aij - aik / akk * akj;
+    };
+    // Back substitution on the triangular [U b'].
+    back = si.bus(N) <: par(i, n, x(i))
+    with {
+        // x(i) = (a(i, n) - the sum of a(i, j) x(j) for j > i) / a(i, i)
+        x(i) = si.bus(N) <: e(i, n), s(n - 1 - i, i), e(i, i) : (_ - _) / _;
+        s(0, i) = si.block(N), 0;
+        s(m, i) = si.bus(N) <: par(j, m, (si.bus(N) <: e(i, i + 1 + j), x(i + 1 + j) : *)) :> _;
+    };
+};
+
+//---------------------------------`(la.)linsolve`----------------------------------------
+// The solution `X` of `A X = B` for an `n x n` matrix `A` and `m` right-hand sides, the
+// columns of `B`: the `n*n` entries of `A`, then the `n*m` entries of `B`, both in
+// row-major order, give the `n*m` entries of `X` in row-major order. Gaussian elimination
+// with partial pivoting whatever `n`, written so that its block diagram stays small:
+// each stage is a route and a column of small blocks, and the index of the pivot row is
+// computed once per column. As in `solve`, the choice of the pivot follows the scale of
+// the rows.
+//
+// #### Usage
+//
+// ```
+// si.bus(n*n), si.bus(n*m) : linsolve(n, m) : si.bus(n*m)
+// ```
+//
+// Where:
+//
+// * `n`: the size of the system (constant numerical expression)
+// * `m`: the number of right-hand sides (constant numerical expression)
+//
+// #### Test
+// ```
+// ba = library("basics.lib");
+// la = library("linearalgebra.lib");
+// ma = library("maths.lib");
+// os = library("oscillators.lib");
+// linsolve_test = (2, 0, 1, 1, 3, 2, 1, 1, 4), (os.tosc(110), 0, 2, os.tosc(170), 3, -1) : la.linsolve(3, 2);
+// linsolve_1_test = 4, (os.tosc(110), os.tosc(170)) : la.linsolve(1, 2);
+// linsolve_4_test = (0, 2, 1, 3, 1, 3, 2, 0, 1, 1, 4, 2, 2, 5, 1, 1), (os.tosc(110), os.tosc(170), os.tosc(230), os.tosc(290)) : la.linsolve(4, 1);
+// linsolve_modulated_test = (tri, 1, 0, 2, 1, 1 - tri, 1, 0, 0, 1, 2, tri, 1, 0, 1, 3), (os.tosc(110), 1, os.tosc(170), 0, os.tosc(230), -1, os.tosc(290), 2) : la.linsolve(4, 2) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+// ```
+//----------------------------------------------------------------------------------------
+declare linsolve author "GRAME";
+declare linsolve license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+linsolve(1, m) = route(1 + m, 2*m, par(j, m, (j + 2, 2*j + 1, 1, 2*j + 2))) : par(j, m, /);
+linsolve(n, m) = route(n*n + n*m, N, par(i, n, par(j, w, (src(i, j), i*w + j + 1))))
+    : seq(k, n - 1, pivot(k) : elim(k))
+    : seq(q, n, back(n - 1 - q))
+    : route(N, n*m, par(i, n, par(j, m, (i*w + n + j + 1, i*m + j + 1))))
+with {
+    w = n + m;
+    N = n*w;
+    src(i, j) = (j < n)*(i*n + j + 1) + (j >= n)*(n*n + i*m + j - n + 1);
+    e(i, j) = i*w + j + 1;
+    // the row of the largest |a(i, k)|, i >= k, exchanged with row k: its index p is
+    // computed once, from column k, and travels with the matrix (N + 1 signals)
+    pivot(k) = (si.bus(N) <: si.bus(N), (route(N, n - k, par(i, n - k, (e(k + i, k), i + 1))) : arg))
+        : route(N + 1, T, par(i, n, par(j, w, sp(cls(i, j), i, j))))
+        : par(i, n, par(j, w, so(cls(i, j), i)))
+    with {
+        // (|a|, index) of the largest so far, from the top: the first of equal ones
+        arg = par(i, n - k, (_ <: abs, k + i)) : seq(q, n - k - 1, step(n - k - q)) : !, _;
+        step(2) = sel;
+        step(r) = sel, si.bus(2*(r - 2));
+        sel(b, ib, c, ic) = select2(c > b, b, c), select2(c > b, ib, ic);
+        // 0: unchanged; 1: row k, column j >= k; 2: a row below, column j >= k
+        cls(i, j) = (j >= k) * ((i == k) + 2*(i > k));
+        sz(0) = 1;
+        sz(1) = n - k + 1;
+        sz(2) = 3;
+        T = N + (w - k)*(n - k) + 2*(n - k - 1)*(w - k);
+        // the outputs before (i, j): N, plus the extra inputs of row k and of the rows below
+        o(i, j) = i*w + j + (i > k)*(w - k)*(n - k) + max(0, i - k - 1)*2*(w - k)
+            + (j >= k)*(j - k)*((i == k)*(n - k) + (i > k)*2) + 1;
+        p = N + 1;
+        sp(0, i, j) = e(i, j), o(i, j);
+        sp(1, i, j) = p, o(i, j), par(r, n - k, (e(k + r, j), o(i, j) + 1 + r));
+        sp(2, i, j) = p, o(i, j), e(i, j), o(i, j) + 1, e(k, j), o(i, j) + 2;
+        so(0, i) = _;
+        // row k takes row p: the sum of (p == k + r) a(k + r, j), one term not 0
+        so(1, i) = si.bus(n - k + 1) <: par(r, n - k, route(n - k + 1, 2, (1, 1), (r + 2, 2)) : g(r)) :> _
+        with {
+            g(r, pp, a) = (pp == k + r) * a;
+        };
+        // row p takes row k
+        so(2, i) = f
+        with {
+            f(pp, aij, akj) = select2(pp == i, aij, akj);
+        };
+    };
+    elim(k) = route(N, N + 3*(n - k - 1)*(w - k - 1), par(i, n, par(j, w, sp((i > k) & (j > k), i, j))))
+        : par(i, n, par(j, w, so((i > k) & (j > k))))
+    with {
+        o(i, j) = i*w + j + 3*(max(0, i - k - 1)*(w - k - 1) + (i > k)*max(0, j - k - 1)) + 1;
+        sp(0, i, j) = e(i, j), o(i, j);
+        sp(1, i, j) = e(i, j), o(i, j), e(i, k), o(i, j) + 1, e(k, k), o(i, j) + 2, e(k, j), o(i, j) + 3;
+        so(0) = _;
+        so(1) = f with { f(aij, aik, akk, akj) = aij - aik / akk * akj; };
+    };
+    // row k of the right-hand side divided by a(k, k), and subtracted from the rows above
+    back(k) = route(N, N + 3*m*k + m, par(i, n, par(j, w, sp((j >= n)*((i < k)*2 + (i == k)), i, j))))
+        : par(i, n, par(j, w, so((j >= n)*((i < k)*2 + (i == k)))))
+    with {
+        o(i, j) = i*w + j + 3*m*min(i, k) + (i > k)*m + (j >= n)*(j - n)*(3*(i < k) + (i == k)) + 1;
+        sp(0, i, j) = e(i, j), o(i, j);
+        sp(1, i, j) = e(i, j), o(i, j), e(i, i), o(i, j) + 1;
+        sp(2, i, j) = e(i, j), o(i, j), e(i, k), o(i, j) + 1, e(k, k), o(i, j) + 2, e(k, j), o(i, j) + 3;
+        so(0) = _;
+        so(1) = /;
+        so(2) = f with { f(rij, uik, ukk, rkj) = rij - uik * (rkj / ukk); };
+    };
+};

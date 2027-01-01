@@ -146,6 +146,71 @@ To generate a burst with a fixed length, use `ba.spulse(bLength, t)` (as trigger
 
 ----
 
+### `(no.)xorshift32`
+
+One step of Marsaglia's 32-bit xorshift generator, with the shifts 13, 17 and 5: from
+a state, the next one. From any state but 0, which stays 0, the states go through the
+2^32 - 1 other integers before they repeat. This is the bare step, for a program that keeps
+the state itself: to draw several numbers in one sample, to advance when an event
+comes, or to follow another program draw for draw. `seeded_noise` is a noise made of it.
+
+#### Usage
+
+```
+_ : xorshift32 : _
+```
+
+The input is the current state, an integer other than 0, and the output the next one.
+
+#### Test
+```
+no = library("noises.lib");
+xorshift32_test = (+(1 - 1') : no.xorshift32) ~ _ : /(2147483648.0);
+```
+
+#### References
+
+* G. Marsaglia, "Xorshift RNGs", Journal of Statistical Software, 8(14), 2003:
+  [https://doi.org/10.18637/jss.v008.i14](https://doi.org/10.18637/jss.v008.i14)
+
+----
+
+### `(no.)seeded_noise`
+
+A white noise between -1 and 1 with a sequence of its own for each seed, which moves
+on only when asked. The sequences of two seeds, even of neighbours, are not
+correlated: several voices or several copies of an instrument get independent noises,
+and a program that is run again gives the same ones, on every backend.
+
+With `trig = 1` it is a noise. With a trigger it is a random value held between two events,
+such as the small differences from one note to the next. The first value is there from the
+first sample on, before any trigger.
+
+#### Usage
+
+```
+seeded_noise(seed, trig) : _
+```
+
+Where:
+
+* `seed`: the number of the sequence, an integer, 0 included; the sequence starts
+  again from its first value when the seed changes
+* `trig`: the next value is drawn at each sample where it is above 0
+
+#### Test
+```
+ba = library("basics.lib");
+ma = library("maths.lib");
+no = library("noises.lib");
+seeded_noise_test = no.seeded_noise(0, 1), no.seeded_noise(1, 1);
+seeded_noise_held_test = no.seeded_noise(1, ba.pulse(int(ma.SR/1000)));
+seeded_noise_slider_test = no.seeded_noise(hslider("seeded_noise:seed", 3, 0, 1000, 1), 1);
+seeded_noise_modulated_test = no.seeded_noise(ba.period(2*P) < P, ba.pulse(P/100)) with { P = 100*int(ma.SR/1000); };
+```
+
+----
+
 ### `(no.)randomseed`
 
 A random seed based on the foreign function `arc4random`

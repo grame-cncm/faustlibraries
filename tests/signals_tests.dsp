@@ -94,3 +94,8 @@ normalizeL2_test = (0.1, -0.2, 0.4) : si.normalizeL2(3);
 softmax_test = (-0.1, 0.2, 0.3, -0.2) : si.softmax(4, 0.5);
 softmax_slider_test = (-0.1, 0.2, 0.3, -0.2) : si.softmax(4, hslider("softmax:temp", 0.5, 0.01, 10, 0.01));
 softmax_modulated_test = (-0.1, 0.2, 0.3, -0.2) : si.softmax(4, 0.01 + tri) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+smoothFrom_test = select2(ba.period(2*P) < P, -0.5, 0.5) : si.smoothFrom(0.25, ba.tau2pole(0.01)) with { P = int(ma.SR/10); };
+smoothFrom_input_test = x : si.smoothFrom(x, ba.tau2pole(0.01)) with { P = int(ma.SR/10); x = select2(ba.period(2*P) < P, -0.5, 0.5); };
+smoothFrom_slider_test = no.noise : si.smoothFrom(hslider("smoothFrom:init", 1, -1, 1, 0.01), ba.tau2pole(hslider("smoothFrom:tau", 0.02, 0, 0.2, 0.001)));
+smoothFrom_modulated_test = no.noise : si.smoothFrom(1, ba.tau2pole(0.0002*pow(100, tri))) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+smoothFrom_jump_test = no.noise : si.smoothFrom(1, ba.tau2pole(0.0002*pow(100, sq))) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };

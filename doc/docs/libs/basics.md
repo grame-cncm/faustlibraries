@@ -518,6 +518,39 @@ countup_test = ba.countup(8, ba.pulse(16));
 
 ----
 
+### `(ba.)since`
+
+The number of samples since the last trigger: 0 while `trig` is 1, then 1, 2, 3...
+Before the first trigger it is 1073741824 (2^30, more than six hours at 48 kHz),
+where the count also stops: an event that never came is one of long ago. An envelope
+written as a function of the time since the trigger is thus silent until then,
+whereas `countup`, which starts from 0, plays it once at the start of the program.
+
+#### Usage
+
+```
+since(trig) : _
+```
+
+Where:
+
+* `trig`: the trigger signal (1: the count is 0; 0: it increases)
+
+#### Example
+
+```
+exp(0 - since(trig)/(tau*ma.SR))   // 1 at the trigger, loses 1/e in tau seconds, 0 before the first one
+```
+
+#### Test
+```
+ba = library("basics.lib");
+ma = library("maths.lib");
+since_test = ba.since(ba.pulse(P)@(P/4)) <: min(2*P)/P, exp(0 - 5*_/P) with { P = 4*int(ma.SR/400); };
+```
+
+----
+
 ### `(ba.)sweep`
 
 Counts from 0 to `period-1` repeatedly, generating a

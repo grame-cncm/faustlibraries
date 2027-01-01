@@ -80,3 +80,8 @@ markov_step_slider_test = no.markov_step((hslider("markov_step:p00", 0.1, 0, 1, 
 markov_step_modulated_test = no.markov_step((tri, 1 - tri, 1 - tri, tri), (no.noise + 1)/2, ba.period(2)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 markov_chain_slider_test = no.markov_chain((0, 1, 0, 0, a, 1 - a, 0.8, 0, 0.2), (no.noise + 1)/2, ba.pulse(int(ma.SR/1000))) with { a = hslider("markov_chain:a", 0.5, 0, 1, 0.01); };
 markov_chain_modulated_test = no.markov_chain((0, 1, 0, 0, tri, 1 - tri, 0.8, 0, 0.2), (no.noise + 1)/2, ba.pulse(int(ma.SR/1000))) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+xorshift32_test = (+(1 - 1') : no.xorshift32) ~ _ : /(2147483648.0);
+seeded_noise_test = no.seeded_noise(0, 1), no.seeded_noise(1, 1);
+seeded_noise_held_test = no.seeded_noise(1, ba.pulse(int(ma.SR/1000)));
+seeded_noise_slider_test = no.seeded_noise(hslider("seeded_noise:seed", 3, 0, 1000, 1), 1);
+seeded_noise_modulated_test = no.seeded_noise(ba.period(2*P) < P, ba.pulse(P/100)) with { P = 100*int(ma.SR/1000); };

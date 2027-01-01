@@ -86,3 +86,6 @@ transpose_windowed_jump_test = os.tosc(440) : ef.transpose_windowed(2, 1024, 24*
 granular_test = os.tosc(440) : ef.granular(2, 0.05, 1.5, 0.2, 0.1);
 granular_slider_test = os.tosc(440) : ef.granular(2, hslider("granular:dur", 0.05, 0.005, 1, 0.001), hslider("granular:ratio", 1.5, 0.25, 4, 0.01), hslider("granular:pos", 0.2, 0, 1, 0.001), hslider("granular:jit", 0.1, 0, 1, 0.001));
 granular_modulated_test = os.tosc(440) : ef.granular(2, 0.05, 0.5 + tri, 0.05 + 0.3*tri, 0.1) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+softKnee_test = 2*os.tosc(440) : ef.softKnee(0.7, 1);
+softKnee_slider_test = 2*os.tosc(440) : ef.softKnee(hslider("softKnee:knee", 0.7, 0, 1, 0.01), hslider("softKnee:ceiling", 1, 0, 2, 0.01));
+softKnee_modulated_test = 2*os.tosc(440) : ef.softKnee(0.9*tri, 1) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };

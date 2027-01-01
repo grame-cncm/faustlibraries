@@ -24,6 +24,8 @@ This library adds some new linear algebra functions:
 
 How does it work? An `NxM` matrix can be flattened into a bus `si.bus(N*M)`. These buses can be passed to functions as long as `N` and sometimes `M` (if the matrix need not be square) are passed too.
 
+A linear system can be solved without inverting its matrix (see *Linear Systems*).
+
 #### Some things to think about going forward
 
 ##### Implications for ML in Faust
@@ -228,4 +230,82 @@ Where:
 ```
 la = library("linearalgebra.lib");
 diag_test = (1, 2, 3) : la.diag(3);
+```
+
+## Linear Systems
+
+Linear systems whose matrix and right-hand sides are given on buses, in row-major
+order: their entries may be constants, controls or signals. The elimination is
+unrolled at compile time, without loop or table at run time, and the pivots are chosen
+again at every sample. Nothing tests the matrix: a singular one gives infinite or
+undefined values.
+
+----
+
+### `(la.)solve`
+
+The solution `x` of `A x = b` for an `n x n` matrix `A`: the `n*n` entries of `A` in
+row-major order, then the `n` entries of `b`, give the `n` entries of `x`. Up to
+`n = 3` the solution is written in closed form (Cramer's rule) with a single division;
+beyond, by Gaussian elimination with partial pivoting. The pivot is the entry of
+largest magnitude of its column, so its choice follows the scale of the rows: write
+equations of comparable sizes.
+
+#### Usage
+
+```
+si.bus(n*n), si.bus(n) : solve(n) : si.bus(n)
+```
+
+Where:
+
+* `n`: the size of the system (constant numerical expression)
+
+#### Test
+```
+ba = library("basics.lib");
+la = library("linearalgebra.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+solve_test = (2, 1, 1, 3), (os.tosc(110), os.tosc(170)) : la.solve(2);
+solve_1_test = 4, os.tosc(110) : la.solve(1);
+solve_3_test = (2, 0, 1, 1, 3, 2, 1, 1, 4), (os.tosc(110), os.tosc(170), os.tosc(230)) : la.solve(3);
+solve_4_test = (0, 2, 1, 3, 1, 3, 2, 0, 1, 1, 4, 2, 2, 5, 1, 1), (os.tosc(110), os.tosc(170), os.tosc(230), os.tosc(290)) : la.solve(4);
+solve_slider_test = (hslider("solve:a", 2, 1.5, 4, 0.01), hslider("solve:b", 1, -1, 1, 0.01), hslider("solve:c", 1, -1, 1, 0.01), hslider("solve:d", 3, 1.5, 4, 0.01)), (os.tosc(110), os.tosc(170)) : la.solve(2);
+solve_modulated_test = (tri, 1, 0, 2, 1, 1 - tri, 1, 0, 0, 1, 2, tri, 1, 0, 1, 3), (os.tosc(110), os.tosc(170), os.tosc(230), os.tosc(290)) : la.solve(4) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+```
+
+----
+
+### `(la.)linsolve`
+
+The solution `X` of `A X = B` for an `n x n` matrix `A` and `m` right-hand sides, the
+columns of `B`: the `n*n` entries of `A`, then the `n*m` entries of `B`, both in
+row-major order, give the `n*m` entries of `X` in row-major order. Gaussian elimination
+with partial pivoting whatever `n`, written so that its block diagram stays small:
+each stage is a route and a column of small blocks, and the index of the pivot row is
+computed once per column. As in `solve`, the choice of the pivot follows the scale of
+the rows.
+
+#### Usage
+
+```
+si.bus(n*n), si.bus(n*m) : linsolve(n, m) : si.bus(n*m)
+```
+
+Where:
+
+* `n`: the size of the system (constant numerical expression)
+* `m`: the number of right-hand sides (constant numerical expression)
+
+#### Test
+```
+ba = library("basics.lib");
+la = library("linearalgebra.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+linsolve_test = (2, 0, 1, 1, 3, 2, 1, 1, 4), (os.tosc(110), 0, 2, os.tosc(170), 3, -1) : la.linsolve(3, 2);
+linsolve_1_test = 4, (os.tosc(110), os.tosc(170)) : la.linsolve(1, 2);
+linsolve_4_test = (0, 2, 1, 3, 1, 3, 2, 0, 1, 1, 4, 2, 2, 5, 1, 1), (os.tosc(110), os.tosc(170), os.tosc(230), os.tosc(290)) : la.linsolve(4, 1);
+linsolve_modulated_test = (tri, 1, 0, 2, 1, 1 - tri, 1, 0, 0, 1, 2, tri, 1, 0, 1, 3), (os.tosc(110), 1, os.tosc(170), 0, os.tosc(230), -1, os.tosc(290), 2) : la.linsolve(4, 2) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 ```

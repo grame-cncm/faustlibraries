@@ -148,3 +148,4 @@ processArray_test = par(i, 4, 0.1*os.tosc(110*(i+1))) : ba.processArray(4, proce
 bpf_test = x : ba.bpf.start(0.1, 0.2) : ba.bpf.point(0.5, 1) : ba.bpf.end(0.9, 0.25) with { P = int(ma.SR); x = ba.period(P)/P; };
 bpf_step_test = x : ba.bpf.start(0, 0) : ba.bpf.step(0.2, 0.3) : ba.bpf.step(0.4, 0.6) : ba.bpf.step_end(1, 1) with { P = int(ma.SR); x = 1.1*ba.period(P)/P; };
 bpf_curve_test = x : ba.bpf.start(0, 0) : ba.bpf.curve(0.15, 0.5, 0.5) : ba.bpf.curve_end(0.85, 1, 1) with { P = int(ma.SR); x = ba.period(P)/P; };
+since_test = ba.since(ba.pulse(P)@(P/4)) <: min(2*P)/P, exp(0 - 5*_/P) with { P = 4*int(ma.SR/400); };

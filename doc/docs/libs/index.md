@@ -132,6 +132,7 @@
 [(ba.)counter](basics.md#bacounter)
 [(ba.)countdown](basics.md#bacountdown)
 [(ba.)countup](basics.md#bacountup)
+[(ba.)since](basics.md#basince)
 [(ba.)sweep](basics.md#basweep)
 [(ba.)time](basics.md#batime)
 [(ba.)ramp](basics.md#baramp)
@@ -667,6 +668,8 @@
 [(la.)matMul](linearalgebra.md#lamatmul)
 [(la.)identity](linearalgebra.md#laidentity)
 [(la.)diag](linearalgebra.md#ladiag)
+[(la.)solve](linearalgebra.md#lasolve)
+[(la.)linsolve](linearalgebra.md#lalinsolve)
 
 ## maths
 
@@ -780,6 +783,7 @@
 [(ef.)granular](misceffects.md#efgranular)
 [(ef.)doppler_shift](misceffects.md#efdoppler_shift)
 [(ef.)softclipQuadratic](misceffects.md#efsoftclipquadratic)
+[(ef.)softKnee](misceffects.md#efsoftknee)
 [(ef.)wavefold](misceffects.md#efwavefold)
 
 ## motion
@@ -818,6 +822,8 @@
 [(no.)multinoise](noises.md#nomultinoise)
 [(no.)noises](noises.md#nonoises)
 [(no.)dnoise](noises.md#nodnoise)
+[(no.)xorshift32](noises.md#noxorshift32)
+[(no.)seeded_noise](noises.md#noseeded_noise)
 [(no.)randomseed](noises.md#norandomseed)
 [(no.)rnoise](noises.md#nornoise)
 [(no.)rmultirandom](noises.md#normultirandom)
@@ -1176,6 +1182,7 @@
 [(si.)bsmooth](signals.md#sibsmooth)
 [(si.)dot](signals.md#sidot)
 [(si.)smooth](signals.md#sismooth)
+[(si.)smoothFrom](signals.md#sismoothfrom)
 [(si.)smoothq](signals.md#sismoothq)
 [(si.)cbus](signals.md#sicbus)
 [(si.)cmul](signals.md#sicmul)

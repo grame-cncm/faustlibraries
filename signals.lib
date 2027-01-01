@@ -58,7 +58,7 @@ ma = library("maths.lib");
 si = library("signals.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Routing Library";
-declare version "1.8.5";
+declare version "1.9.0";
 
 //=============================Functions Reference========================================
 //========================================================================================
@@ -404,6 +404,51 @@ smooth = imp(3) with {
     // does) into (x[n - 1] + e[n - 1]) - x[n], the sum would round at the scale of x again
     (3,s) => \(x).(x + (fb ~ _ with { fb(e) = s * (e + (x' - x : min(ma.MAX))); }));
   };
+};
+
+//-------------------`(si.)smoothFrom`-----------------------------------
+// The smoothing of `smooth`, which starts from a given value and not from 0:
+// `smoothFrom(0, s)` is `smooth(s)`. With its own input as the initial value, it is
+// at its target from the first sample on, and only smooths what changes later: the
+// value of a slider is the right one as soon as the program starts.
+//
+// #### Usage
+//
+// ```
+// _ : smoothFrom(init, s) : _
+// ```
+//
+// Where:
+//
+// * `init`: the value before the first sample; it is not read later
+// * `s`: smoothness between 0 and 1 (see `smooth`)
+//
+// #### Example
+//
+// ```
+// x : smoothFrom(x, ba.tau2pole(tau))   // starts at the first value of x
+// ```
+//
+// #### Test
+// ```
+// si = library("signals.lib");
+// ba = library("basics.lib");
+// ma = library("maths.lib");
+// no = library("noises.lib");
+// smoothFrom_test = select2(ba.period(2*P) < P, -0.5, 0.5) : si.smoothFrom(0.25, ba.tau2pole(0.01)) with { P = int(ma.SR/10); };
+// smoothFrom_input_test = x : si.smoothFrom(x, ba.tau2pole(0.01)) with { P = int(ma.SR/10); x = select2(ba.period(2*P) < P, -0.5, 0.5); };
+// smoothFrom_slider_test = no.noise : si.smoothFrom(hslider("smoothFrom:init", 1, -1, 1, 0.01), ba.tau2pole(hslider("smoothFrom:tau", 0.02, 0, 0.2, 0.001)));
+// smoothFrom_modulated_test = no.noise : si.smoothFrom(1, ba.tau2pole(0.0002*pow(100, tri))) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+// smoothFrom_jump_test = no.noise : si.smoothFrom(1, ba.tau2pole(0.0002*pow(100, sq))) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+// ```
+//-------------------------------------------------------------
+declare smoothFrom author "GRAME";
+declare smoothFrom license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
+// Implementation 3 of smooth, whose recursion holds the error y - x: the first error is
+// that of init. min(ma.MAX), a no-op, keeps the difference computed first, as there.
+smoothFrom(init, s, x) = x + (fb ~ _)
+with {
+    fb(e) = s * (e + (select2(1', init, x') - x : min(ma.MAX)));
 };
 
 

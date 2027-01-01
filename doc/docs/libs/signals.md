@@ -319,6 +319,45 @@ smooth_deadband_test = x : si.smooth(ba.tau2pole(0.01)) <: _, (ba.time > 0.9*ma.
 
 ----
 
+### `(si.)smoothFrom`
+
+The smoothing of `smooth`, which starts from a given value and not from 0:
+`smoothFrom(0, s)` is `smooth(s)`. With its own input as the initial value, it is
+at its target from the first sample on, and only smooths what changes later: the
+value of a slider is the right one as soon as the program starts.
+
+#### Usage
+
+```
+_ : smoothFrom(init, s) : _
+```
+
+Where:
+
+* `init`: the value before the first sample; it is not read later
+* `s`: smoothness between 0 and 1 (see `smooth`)
+
+#### Example
+
+```
+x : smoothFrom(x, ba.tau2pole(tau))   // starts at the first value of x
+```
+
+#### Test
+```
+si = library("signals.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
+no = library("noises.lib");
+smoothFrom_test = select2(ba.period(2*P) < P, -0.5, 0.5) : si.smoothFrom(0.25, ba.tau2pole(0.01)) with { P = int(ma.SR/10); };
+smoothFrom_input_test = x : si.smoothFrom(x, ba.tau2pole(0.01)) with { P = int(ma.SR/10); x = select2(ba.period(2*P) < P, -0.5, 0.5); };
+smoothFrom_slider_test = no.noise : si.smoothFrom(hslider("smoothFrom:init", 1, -1, 1, 0.01), ba.tau2pole(hslider("smoothFrom:tau", 0.02, 0, 0.2, 0.001)));
+smoothFrom_modulated_test = no.noise : si.smoothFrom(1, ba.tau2pole(0.0002*pow(100, tri))) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+smoothFrom_jump_test = no.noise : si.smoothFrom(1, ba.tau2pole(0.0002*pow(100, sq))) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+```
+
+----
+
 ### `(si.)smoothq`
 
 Smoothing with continuously variable curves from Exponential to Linear, with a constant time.

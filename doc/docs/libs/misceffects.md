@@ -1188,6 +1188,39 @@ softclipQuadratic_test = os.tosc(440) : ef.softclipQuadratic;
 
 ----
 
+### `(ef.)softKnee`
+
+A soft limiter without memory: the signal goes through unchanged up to the knee, then
+bends along a hyperbolic tangent towards the ceiling, which it never exceeds. The curve
+has no corner: at the knee its slope is 1 on both sides. Meant for the end of an
+instrument or of an effect, where it leaves the normal levels alone and holds the rare
+peaks. It is not antialiased.
+
+#### Usage
+
+```
+_ : softKnee(knee, ceiling) : _
+```
+
+Where:
+
+* `knee`: the level up to which the signal is unchanged, from 0; 0.7 for example
+* `ceiling`: the level that the output does not exceed, above `knee`; 1 for example. At
+  or below `knee`, the signal is clipped at `knee`
+
+#### Test
+```
+ba = library("basics.lib");
+ef = library("misceffects.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+softKnee_test = 2*os.tosc(440) : ef.softKnee(0.7, 1);
+softKnee_slider_test = 2*os.tosc(440) : ef.softKnee(hslider("softKnee:knee", 0.7, 0, 1, 0.01), hslider("softKnee:ceiling", 1, 0, 2, 0.01));
+softKnee_modulated_test = 2*os.tosc(440) : ef.softKnee(0.9*tri, 1) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+```
+
+----
+
 ### `(ef.)wavefold`
 
 Wavefolding nonlinearity.
