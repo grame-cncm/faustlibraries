@@ -2432,6 +2432,13 @@ Butterworth section is replaced below 21 Hz in single precision (5.3 Hz at
 single precision. When `a0` is 0 (a pole at `s = 0`, an integrator), the
 limit is on `t^2` (`t`) alone.
 
+A section with a small `a0` (overdamped, a pole near `s = 0`) reaches the
+limit at ordinary cutoffs: with `a1 = 1` and `a0 = 1e-6`, it is replaced in
+single precision below 5.1 kHz at 48 kHz, and 20 kHz at 192 kHz. Its slow
+pole could otherwise be rounded to just outside the unit circle, as it can
+be when `a0` is 0, where the section is not replaced. For a pole at or near
+`s = 0`, use `tf2s`.
+
 The coefficients do it, not a test on each sample: the state is cleared
 once `w1` has stayed there for two samples. `tf2s` and `tf1s` hold their
 states instead, so the two forms, and the single- and double-precision
