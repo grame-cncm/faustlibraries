@@ -115,6 +115,9 @@ noises_test = no.noises(4, 2);
 
 A deterministic noise burst with a dynamically adjustable seed, enabling consistent recall.
 Useful for noise variation sensitive applications like replicable/recallable percussion sounds and waveguide excitation.
+The same seed gives the same burst each time, and the bursts of two seeds are not correlated. Before noises.lib 1.10.1,
+those of two seeds were multiples of each other (a correlation of 1/3 between 1 and 3), and the seed 0 was silent: each
+seed now has another burst than before, at the same level.
 
 #### Usage
 
@@ -124,20 +127,23 @@ dnoise(t,sx) : _
 
 Where:
 
-* `t`: is a noise burst trigger
-* `sx`: defines the range of integer seed multipliers. 
+* `t`: is a noise burst trigger: the burst starts when it goes from 0 to 1, and lasts until it is 0 again
+* `sx`: defines the range of integer seed multipliers. It is read when a burst starts
 
 #### Test
 ```
 no = library("noises.lib");
 ba = library("basics.lib");
 ma = library("maths.lib");
+os = library("oscillators.lib");
 dnoise_test = (trigger, seedRange) : no.dnoise
 with {
   P = int(ma.SR/10);
   trigger = ba.spulse(64, ba.pulse(P));
   seedRange = select2(ba.period(2*P) < P, 20.0, 10.0);
 };
+// a tone, cut once the noises of the seeds 1 and 3 are found correlated
+dnoise_seeds_test = os.tosc(440)*((ba.time < 4000) | (abs(correlation) < 0.1)) with { correlation = 3*(no.dnoise(1, 1)*no.dnoise(1, 3) : + ~ _)/(ba.time + 1); };
 ```
 
 #### Example 

@@ -23,7 +23,7 @@ si = library("signals.lib");
 no = library("noises.lib"); // only for programs that import this file; its own code uses bare names
 
 declare name "Faust Noise Generator Library";
-declare version "1.10.0";
+declare version "1.10.1";
 
 //=============================Functions Reference========================================
 //========================================================================================
@@ -64,6 +64,15 @@ closed source license or any other license if you decide so.
 ************************************************************************
 ************************************************************************/
 
+// The first state of a generator, from its seed: the seed times 2^32/phi, scrambled by the
+// finalizer of MurmurHash3, so that the sequences of two neighbours start far apart. It is
+// never 0, where xorshift32 would stay.
+_seed_state(seed) = seed*(-1640531527) + 1 : mix(16, 65535, -2048144789) : mix(13, 524287, -1028477387) : fold(16, 65535) <: select2(==(0), _, 1)
+with {
+    fold(n, mask, h) = h xor ((h >> n) & mask);
+    mix(n, mask, k, h) = fold(n, mask, h)*k;
+};
+
 _noise_env(seed) = environment {
 
     RANDMAX = 2147483647.0; // = 2^31-1 = MAX_SIGNED_INT in 32 bits
@@ -83,10 +92,14 @@ _noise_env(seed) = environment {
     
     noises(N,i) = multinoise(N) : ba.selector(i,N);
 
+    // The seed sets where the burst starts, and not the increment: from 0, the sequence
+    // of an increment k*seed is k times that of seed, and the two are correlated.
     dnoise(t,sx) = random / RANDMAX
     with {
-        random = +(int(seed*sx)*int(t)) ~ *(1103515245*int(t));
-    }; 
+        random = draw ~ _;
+        draw(x) = on * select2(on > on', 1103515245*x + seed, _seed_state(int(seed*sx)));
+        on = int(t) != 0;
+    };
 
 };
 
@@ -183,6 +196,9 @@ noises(N,i) = _noise_env(12345).noises(N,i);
 //-----------------------`(no.)dnoise`------------------------
 // A deterministic noise burst with a dynamically adjustable seed, enabling consistent recall.
 // Useful for noise variation sensitive applications like replicable/recallable percussion sounds and waveguide excitation.
+// The same seed gives the same burst each time, and the bursts of two seeds are not correlated. Before noises.lib 1.10.1,
+// those of two seeds were multiples of each other (a correlation of 1/3 between 1 and 3), and the seed 0 was silent: each
+// seed now has another burst than before, at the same level.
 //
 // #### Usage
 //
@@ -192,20 +208,23 @@ noises(N,i) = _noise_env(12345).noises(N,i);
 //
 // Where:
 //
-// * `t`: is a noise burst trigger
-// * `sx`: defines the range of integer seed multipliers. 
+// * `t`: is a noise burst trigger: the burst starts when it goes from 0 to 1, and lasts until it is 0 again
+// * `sx`: defines the range of integer seed multipliers. It is read when a burst starts
 //
 // #### Test
 // ```
 // no = library("noises.lib");
 // ba = library("basics.lib");
 // ma = library("maths.lib");
+// os = library("oscillators.lib");
 // dnoise_test = (trigger, seedRange) : no.dnoise
 // with {
 //   P = int(ma.SR/10);
 //   trigger = ba.spulse(64, ba.pulse(P));
 //   seedRange = select2(ba.period(2*P) < P, 20.0, 10.0);
 // };
+// // a tone, cut once the noises of the seeds 1 and 3 are found correlated
+// dnoise_seeds_test = os.tosc(440)*((ba.time < 4000) | (abs(correlation) < 0.1)) with { correlation = 3*(no.dnoise(1, 1)*no.dnoise(1, 3) : + ~ _)/(ba.time + 1); };
 // ```
 //
 // #### Example 
@@ -287,13 +306,8 @@ declare seeded_noise author "GRAME";
 declare seeded_noise license "LicenseRef-LGPL-2.1-or-later-with-Faust-exception";
 seeded_noise(seed, trig) = draw ~ _ : /(2147483648.0)
 with {
-    draw(s) = select2(start, select2(trig > 0, s, xorshift32(s)), first);
+    draw(s) = select2(start, select2(trig > 0, s, xorshift32(s)), _seed_state(int(seed)));
     start = (1 - 1') | (int(seed) != int(seed)');
-    // The first state: the seed times 2^32/phi, scrambled by the finalizer of MurmurHash3, so
-    // that the sequences of two neighbours start far apart. Only 0 is not a state.
-    first = int(seed)*(-1640531527) + 1 : mix(16, 65535, -2048144789) : mix(13, 524287, -1028477387) : fold(16, 65535) <: select2(==(0), _, 1);
-    fold(n, mask, h) = h xor ((h >> n) & mask);
-    mix(n, mask, k, h) = fold(n, mask, h)*k;
 };
 
 

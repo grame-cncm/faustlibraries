@@ -20,6 +20,8 @@ with {
   trigger = ba.spulse(64, ba.pulse(P));
   seedRange = select2(ba.period(2*P) < P, 20.0, 10.0);
 };
+// a tone, cut once the noises of the seeds 1 and 3 are found correlated
+dnoise_seeds_test = os.tosc(440)*((ba.time < 4000) | (abs(correlation) < 0.1)) with { correlation = 3*(no.dnoise(1, 1)*no.dnoise(1, 3) : + ~ _)/(ba.time + 1); };
 
 //randomseed_test = no.randomseed;
 //rnoise_test = no.rnoise;
