@@ -1869,6 +1869,8 @@ dsf_osccN_test = os.dsf.osccN(220, 110, 0.6, 4);
 dsf_oscsN_test = os.dsf.oscsN(220, 110, 0.6, 4);
 dsf_osccNq_test = os.dsf.osccNq(220, 110, 0.6);
 dsf_oscsNq_test = os.dsf.oscsNq(220, 110, 0.6);
+dsf_osccNq_nyquist_test = os.dsf.osccNq(5000, 8000, 0.6);
+dsf_oscsNq_nyquist_test = os.dsf.oscsNq(5000, 8000, 0.6);
 dsf_oscc_slider_test = os.dsf.oscc(hslider("dsf_oscc:f0", 220, 20, 5000, 1), hslider("dsf_oscc:df", 110, 1, 5000, 1), hslider("dsf_oscc:a", 0.6, 0, 0.95, 0.01));
 dsf_oscc_modulated_test = os.dsf.oscc(220, 110, 0.95*tri) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
 dsf_oscs_slider_test = os.dsf.oscs(hslider("dsf_oscs:f0", 220, 20, 5000, 1), hslider("dsf_oscs:df", 110, 1, 5000, 1), hslider("dsf_oscs:a", 0.6, 0, 0.95, 0.01));
