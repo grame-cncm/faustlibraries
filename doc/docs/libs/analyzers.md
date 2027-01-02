@@ -560,6 +560,79 @@ spectralCentroid_windup_test = ba.if(ba.time < int(ma.SR/4), 1, os.tosc(1000)) :
  Sanfilippo, D. (2021). Time-Domain Adaptive Algorithms for Low- and High-Level 
  Audio Information Processing. Computer Music Journal, 45(1), 24-38.
 
+----
+
+### `(an.)spectralTendencyLog`
+
+
+This function measures the spectral tendency of a signal in the time
+domain: the cutoff of an adaptive crossover at which the RMS of the upper
+and lower parts of the spectrum are equal. It follows the principle of
+`spectralCentroid`, based on RMS measurements and adaptive crossover
+filtering, with the adaptation carried out on a logarithmic frequency
+scale. The error that adjusts the crossover cutoff is the log ratio of the
+upper and lower spectral RMS, and the integrated error is mapped
+exponentially to the cutoff, so that the integrator state is a position in
+octaves.
+
+The log ratio does not depend on the input level, hence the RMS of the
+input is not needed to normalise it, and, for a single tone, it is the
+distance between the tone and the cutoff in log frequency. With the
+exponential mapping, a given error moves the cutoff by the same interval at
+any frequency. The response of the adaptive loop then changes little with
+the cutoff and keeps its shape for any `t`, whereas the loop of
+`spectralCentroid` is less damped the lower the cutoff: a tone is followed
+steadily down to about `2/t` Hz. The two functions converge to the same
+cutoff.
+
+The output is the cutoff divided by 20480 Hz. It goes from 1/1024 (20 Hz)
+to 1 (20480 Hz), ten octaves, for sample rates of 44.1 kHz and above;
+multiply it by 20480 for a value in Hz. A band whose RMS is below .001
+(-60 dB) no longer adjusts the cutoff: when the input stops, the output
+stops moving once both bands have decayed below that level, instead of
+following the noise floor. The value it keeps is close to the last
+measurement when `t` is long relative to the period of the input: for a
+full-scale tone of `f` Hz, it is within about `10/(t*f)` octaves.
+
+#### Usage
+
+```
+_ : spectralTendencyLog(nonlinearity, t) : _
+```
+
+Where:
+
+* `nonlinearity`: exponent applied to the magnitude of the error, keeping
+ its sign. 1 gives a linear integration. Higher values improve stability
+ with short response times, but they slow down the convergence near the
+ balancing point and may reduce precision.
+* `t`: response time in seconds, of at least four samples (`4/ma.SR`). The
+ RMS measurements are one-pole lowpass filters with a cutoff of `1/t` Hz,
+ and `1/t` is the integration rate of the error.
+
+#### Example:
+
+ `process = os.osc(500) + os.osc(1000) + os.osc(2000) + os.osc(4000) + os.osc(8000) : an.spectralTendencyLog(1, .04);`
+
+#### Test
+```
+an = library("analyzers.lib");
+ba = library("basics.lib");
+ma = library("maths.lib");
+os = library("oscillators.lib");
+spectralTendencyLog_test = os.tosc(440) + os.tosc(880) : an.spectralTendencyLog(1, 0.01);
+spectralTendencyLog_slider_test = os.tosc(440) + os.tosc(880) : an.spectralTendencyLog(hslider("spectralTendencyLog:nonlinearity", 1, 1, 3, 0.01), hslider("spectralTendencyLog:t", 0.01, 0.001, 1, 0.001));
+spectralTendencyLog_modulated_test = os.tosc(440) + os.tosc(880) : an.spectralTendencyLog(1, 0.002*pow(50, tri)) with { P = int(ma.SR/10); tri = 1 - abs(2*ba.period(P)/P - 1); };
+spectralTendencyLog_jump_test = ba.if(sq, os.tosc(200), os.tosc(5000)) : an.spectralTendencyLog(1, 0.01) with { P = int(ma.SR/10); sq = ba.period(2*P) < P; };
+spectralTendencyLog_windup_test = ba.if(ba.time < int(ma.SR/4), 1, os.tosc(1000)) : an.spectralTendencyLog(1, 0.01);
+spectralTendencyLog_hold_test = 0.01*os.tosc(5000)*(ba.time < int(3*ma.SR/4)) : an.spectralTendencyLog(1, 0.01);
+```
+
+#### References
+
+ Sanfilippo, D. (2021). Time-Domain Adaptive Algorithms for Low- and High-Level
+ Audio Information Processing. Computer Music Journal, 45(1), 24-38.
+
 ## Spectrum-Analyzers
 
 Spectrum-analyzers split the input signal into a bank of parallel signals, one for

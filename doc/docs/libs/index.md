@@ -72,6 +72,7 @@
 [(an.)zcr](analyzers.md#anzcr)
 [(an.)pitchTracker](analyzers.md#anpitchtracker)
 [(an.)spectralCentroid](analyzers.md#anspectralcentroid)
+[(an.)spectralTendencyLog](analyzers.md#anspectraltendencylog)
 [(an.)mth_octave_analyzer, (an.)mth_octave_analyzer3, (an.)mth_octave_analyzer5, (an.)mth_octave_analyzer6e, (an.)mth_octave_analyzer_default](analyzers.md#anmth_octave_analyzer,-anmth_octave_analyzer3,-anmth_octave_analyzer5,-anmth_octave_analyzer6e,-anmth_octave_analyzer_default)
 [(an.)mth_octave_analyzer_tpt_df, (an.)mth_octave_analyzer6e_tpt_df](analyzers.md#anmth_octave_analyzer_tpt_df,-anmth_octave_analyzer6e_tpt_df)
 [(an.)mth_octave_spectral_level6e, (an.)mth_octave_spectral_level_default, (an.)spectral_level](analyzers.md#anmth_octave_spectral_level6e,-anmth_octave_spectral_level_default,-anspectral_level)
